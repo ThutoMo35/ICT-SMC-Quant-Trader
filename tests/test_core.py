@@ -52,9 +52,17 @@ class ForecastTests(unittest.TestCase):
 
 
 class ScannerTests(unittest.TestCase):
-    def test_empty_until_warmup_complete(self):
-        bars = make_bars([100 + i * 0.1 for i in range(10)])
+    def test_empty_before_warmup_complete(self):
+        bars = make_bars([100, 100.1, 100.2, 100.3, 100.4])
         self.assertEqual(scan_bars(bars, ScannerConfig(lookback=5, atr_period=3)), [])
+
+    def test_detects_bearish_buy_side_sweep(self):
+        bars = make_bars([100, 100.1, 100.2, 100.3, 100.4, 100.5])
+        candidates = scan_bars(bars, ScannerConfig(lookback=5, atr_period=3))
+        self.assertTrue(any(
+            x.setup_type == "liquidity_sweep_reversal" and x.direction == "bearish"
+            for x in candidates
+        ))
 
     def test_scan_is_deterministic(self):
         closes = [100,100.2,100.1,100.4,100.3,100.5,100.4,100.7,100.6,100.8,
