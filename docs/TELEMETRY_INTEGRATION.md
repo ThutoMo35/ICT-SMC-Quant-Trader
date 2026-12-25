@@ -28,9 +28,10 @@ Important limitations:
 
 ## API
 - `GET /api/status` includes a compact telemetry summary.
-- `GET /api/telemetry/summary` returns persisted data counts and the latest account observation.
+- `GET /api/telemetry/summary` returns persisted data counts and the latest account observation, including a pseudonymous account key.
+- `GET /api/telemetry/performance?account_id=...&starting_equity=...` returns metrics for one account only; optionally add `&strategy_id=...`. It rejects mixed-currency history rather than combining unlike balances.
 
-The store provides Python methods for recording account snapshots, normalized closed trades and operational events, and querying closed trades for the performance-metrics engine.
+The store provides Python methods for recording account snapshots, normalized closed trades and operational events, querying closed trades, and computing account-/strategy-scoped performance metrics. Cross-account and cross-currency P&L aggregation is deliberately prohibited.
 
 ## Data quality and privacy
 - SQLite writes are idempotent using event keys; duplicate heartbeats/deal tickets are ignored.
