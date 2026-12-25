@@ -76,41 +76,47 @@ def _candidate(bar: MarketBar, kind: str, direction: str, score: int,
 
 
 def scan_crt(bars: Iterable[MarketBar], config: CRTConfig | None = None) -> list[SetupCandidate]:
-    """Detect a reference-candle boundary raid followed by a reclaim.
+    """Detect a reference range raid/reclaim within its configured validity window.
 
-    A high raid closing below reference high is bearish; a low raid closing
-    above reference low is bullish. The opposite boundary is a theoretical
-    range draw, not a promised target. Each later bar is compared with the
-    configured reference candle, within max_age_bars.
+    The reference range is built from the preceding N closed bars. Each later
+    bar up to max_age_bars can raid one side and reclaim it. The opposite
+    boundary is a theoretical draw, not a promised target.
     """
     cfg = config or CRTConfig()
     data = list(bars)
     _validate(data)
     found: list[SetupCandidate] = []
-    for i in range(cfg.reference_bars, len(data)):
-        ref_index = i - cfg.reference_bars
-        ref = data[ref_index]
-        bar = data[i]
-        age = i - ref_index
-        if age > cfg.max_age_bars or ref.high - ref.low < cfg.minimum_range:
+    for ref_end in range(cfg.reference_bars - 1, len(data) - 1):
+        reference = data[ref_end - cfg.reference_bars + 1:ref_end + 1]
+        ref_high = max(item.high for item in reference)
+        ref_low = min(item.low for item in reference)
+        if ref_high - ref_low < cfg.minimum_range:
             continue
-        if bar.high > ref.high and bar.close < ref.high:
-            found.append(_candidate(
-                bar, "crt_bearish_range_reversal", "bearish", 65,
-                {"crt": "high_raid_reclaim", "reference_time": ref.timestamp.isoformat(),
-                 "reference_high": ref.high, "reference_low": ref.low,
-                 "opposite_range_draw": ref.low, "sweep_extreme": bar.high},
-                ref.high, bar.high, cfg.rule_version, (ref.low, ref.high)))
-        if bar.low < ref.low and bar.close > ref.low:
-            found.append(_candidate(
-                bar, "crt_bullish_range_reversal", "bullish", 65,
-                {"crt": "low_raid_reclaim", "reference_time": ref.timestamp.isoformat(),
-                 "reference_high": ref.high, "reference_low": ref.low,
-                 "opposite_range_draw": ref.high, "sweep_extreme": bar.low},
-                ref.low, bar.low, cfg.rule_version, (ref.low, ref.high)))
+        ref_time = reference[0].timestamp.isoformat()
+        last_index = min(len(data), ref_end + cfg.max_age_bars + 1)
+        for i in range(ref_end + 1, last_index):
+            bar = data[i]
+            shared_evidence = {
+                "reference_time": ref_time,
+                "reference_bars": cfg.reference_bars,
+                "reference_high": ref_high,
+                "reference_low": ref_low,
+                "age_bars": i - ref_end,
+            }
+            if bar.high > ref_high and bar.close < ref_high:
+                found.append(_candidate(
+                    bar, "crt_bearish_range_reversal", "bearish", 65,
+                    {**shared_evidence, "crt": "high_raid_reclaim",
+                     "opposite_range_draw": ref_low, "sweep_extreme": bar.high},
+                    ref_high, bar.high, cfg.rule_version, (ref_low, ref_high)))
+            if bar.low < ref_low and bar.close > ref_low:
+                found.append(_candidate(
+                    bar, "crt_bullish_range_reversal", "bullish", 65,
+                    {**shared_evidence, "crt": "low_raid_reclaim",
+                     "opposite_range_draw": ref_high, "sweep_extreme": bar.low},
+                    ref_low, bar.low, cfg.rule_version, (ref_low, ref_high)))
     unique = {item.setup_id: item for item in found}
-    return sorted(unique.values(), key=lambda item: item.detected_at)
-
+    return sorted(unique.values(), key=lambda item: (item.detected_at, item.setup_id))
 
 def scan_orb(bars: Iterable[MarketBar], config: ORBConfig | None = None) -> list[SetupCandidate]:
     """Detect close-confirmed breaks of the first N bars after local session start.
