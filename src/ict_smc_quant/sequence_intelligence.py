@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from hashlib import blake2b
-from math import exp, isfinite, log, sin, sqrt
+from math import cos, exp, isfinite, log, sin, sqrt
 import re
 from typing import Iterable, Sequence
 
@@ -274,7 +274,7 @@ def positional_time_encoding(
     for index in range(dimensions):
         pair = index // 2
         angle = offset / (10000.0 ** (2.0 * pair / dimensions))
-        output.append(sin(angle) if index % 2 == 0 else __import__("math").cos(angle))
+        output.append(sin(angle) if index % 2 == 0 else cos(angle))
     return tuple(output)
 
 
