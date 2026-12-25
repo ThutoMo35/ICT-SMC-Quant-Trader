@@ -31,8 +31,8 @@ class TelemetryStore:
     """SQLite WAL telemetry store with idempotent event ingestion."""
 
     def __init__(self, path: str | Path):
-        self.path = str(path)
-        Path(self.path).expanduser().parent.mkdir(parents=True, exist_ok=True)
+        self.path = str(Path(path).expanduser())
+        Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
             db.executescript("""
                 PRAGMA journal_mode=WAL;
