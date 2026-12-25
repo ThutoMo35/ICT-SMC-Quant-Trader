@@ -41,6 +41,7 @@ class BrokerManagerState:
         self.mt4_snapshot: dict | None = None
         self.mt4_last_gap_ms: float | None = None
         self.mt5_snapshot: dict | None = None
+        self.mt5_last_ping_ms: float | None = None
         self.mt5_adapter = MetaTrader5ReadOnlyAdapter()
         self.mt5_config: BrokerConnectionConfig | None = None
         self.vault = SERVICE()
@@ -92,14 +93,17 @@ class BrokerManagerState:
                     self.mt5_snapshot = None
                 return
             ping_us = int(getattr(terminal, "ping_last", 0) or 0)
+            ping_ms = round(ping_us / 1000, 1)
             with self.lock:
+                ping_jitter = abs(ping_ms - self.mt5_last_ping_ms) if self.mt5_last_ping_ms is not None else None
+                self.mt5_last_ping_ms = ping_ms
                 if self.mt5_snapshot is not None:
                     self.mt5_snapshot.update({
                         "balance": float(account.balance), "equity": float(account.equity),
                         "free_margin": float(account.margin_free),
-                        "terminal_ping_ms": round(ping_us / 1000, 1),
+                        "terminal_ping_ms": ping_ms,
                         "received_epoch": time.time(), "heartbeat_interval_ms": 5000,
-                        "bridge_rtt_ms": None, "jitter_ms": None,
+                        "bridge_rtt_ms": None, "jitter_ms": round(ping_jitter, 1) if ping_jitter is not None else None,
                     })
         except Exception:
             return
