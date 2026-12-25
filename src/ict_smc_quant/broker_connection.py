@@ -1,0 +1,272 @@
+"""Broker discovery and read-only terminal handshakes.
+
+Passwords are resolved from a user-controlled secret vault at connection time.
+They are never part of a serializable config, log record, or persisted contract.
+This module intentionally exposes no order-placement or trade-modification API.
+"""
+from __future__ import annotations
+from dataclasses import dataclass
+from enum import Enum
+from typing import Mapping, Protocol, Sequence
+
+
+class TerminalKind(str, Enum):
+    MT4 = "mt4"
+    MT5 = "mt5"
+
+
+class ConnectionState(str, Enum):
+    DISCOVERED = "discovered"
+    NEEDS_SERVER_SELECTION = "needs_server_selection"
+    READY = "ready"
+    CONNECTED_READ_ONLY = "connected_read_only"
+    DISCONNECTED = "disconnected"
+    ERROR = "error"
+
+
+@dataclass(frozen=True, slots=True)
+class BrokerProfile:
+    broker_id: str
+    display_name: str
+    aliases: tuple[str, ...]
+    website: str | None = None
+
+
+# Brand hints only: the broker terminal remains authoritative for server selection.
+BROKER_DIRECTORY: tuple[BrokerProfile, ...] = (
+    BrokerProfile("ic_markets", "IC Markets", ("icmarkets", "international capital markets")),
+    BrokerProfile("pepperstone", "Pepperstone", ("pepper stone",)),
+    BrokerProfile("exness", "Exness", ("exness group",)),
+    BrokerProfile("xm", "XM", ("trading point", "xm global")),
+    BrokerProfile("fp_markets", "FP Markets", ("first prudential markets",)),
+    BrokerProfile("oanda", "OANDA", ()),
+    BrokerProfile("forex_com", "FOREX.com", ("gain capital", "forex com")),
+    BrokerProfile("avatrade", "AvaTrade", ("ava trade",)),
+    BrokerProfile("tickmill", "Tickmill", ()),
+    BrokerProfile("hfm", "HFM", ("hotforex", "hot forex")),
+    BrokerProfile("deriv", "Deriv", ("binary.com",)),
+    BrokerProfile("vantage", "Vantage", ("vantage markets",)),
+    BrokerProfile("roboforex", "RoboForex", ("robo forex",)),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class BrokerMatch:
+    profile: BrokerProfile
+    confidence: float
+    matched_alias: str
+
+
+def locate_broker(query: str, directory: Sequence[BrokerProfile] = BROKER_DIRECTORY) -> tuple[BrokerMatch, ...]:
+    """Resolve a typed broker name to ranked brand hints; never guesses a server."""
+    q = " ".join(query.casefold().replace("_", " ").replace("-", " ").split())
+    if not q:
+        return ()
+    matches: list[BrokerMatch] = []
+    for profile in directory:
+        names = (profile.display_name, *profile.aliases)
+        normalized = [(name, " ".join(name.casefold().replace("_", " ").replace("-", " ").split()))
+                      for name in names]
+        exact = [(original, candidate) for original, candidate in normalized if candidate == q]
+        partial = [(original, candidate) for original, candidate in normalized
+                   if candidate and (candidate in q or q in candidate)]
+        selected = exact[0] if exact else partial[0] if partial else None
+        if selected:
+            confidence = 1.0 if exact else min(0.95, 0.65 + 0.25 * len(selected[1]) / max(len(q), 1))
+            matches.append(BrokerMatch(profile, confidence, selected[0]))
+    return tuple(sorted(matches, key=lambda item: item.confidence, reverse=True))
+
+
+@dataclass(frozen=True, slots=True)
+class BrokerConnectionConfig:
+    terminal: TerminalKind
+    broker_name: str
+    server_name: str
+    login: str
+    credential_ref: str
+    terminal_path: str | None = None
+    account_label: str | None = None
+
+    def __post_init__(self) -> None:
+        for name in ("broker_name", "server_name", "login", "credential_ref"):
+            if not getattr(self, name).strip():
+                raise ValueError(f"{name} is required")
+        if self.terminal_path is not None and not self.terminal_path.strip():
+            raise ValueError("terminal_path cannot be blank")
+
+
+@dataclass(frozen=True, slots=True)
+class TerminalDiscovery:
+    terminal: TerminalKind
+    installed: bool
+    terminal_path: str | None
+    broker_name: str | None
+    server_name: str | None
+    logged_in: bool
+    details: str
+
+
+@dataclass(frozen=True, slots=True)
+class BrokerAccountSnapshot:
+    terminal: TerminalKind
+    broker_name: str
+    server_name: str
+    login: str
+    currency: str
+    balance: float
+    equity: float
+    margin_free: float
+    leverage: int
+    connected: bool
+    trading_allowed: bool
+    observed_at_utc: str
+
+
+@dataclass(frozen=True, slots=True)
+class HandshakeResult:
+    state: ConnectionState
+    terminal: TerminalKind
+    broker_matches: tuple[BrokerMatch, ...]
+    discovery: TerminalDiscovery | None
+    account: BrokerAccountSnapshot | None
+    message: str
+
+
+class SecretProvider(Protocol):
+    """User-controlled OS keychain/vault; implementations must not log secrets."""
+    def get_secret(self, credential_ref: str) -> str: ...
+
+
+class ReadOnlyBrokerAdapter(Protocol):
+    terminal: TerminalKind
+    def discover(self) -> TerminalDiscovery: ...
+    def connect_read_only(self, config: BrokerConnectionConfig,
+                          secret_provider: SecretProvider) -> BrokerAccountSnapshot: ...
+    def disconnect(self) -> None: ...
+
+
+class MetaTrader5ReadOnlyAdapter:
+    """Official MT5 Python bridge; requires a supported Windows terminal host.
+
+    Only terminal initialization and account metadata reads are exposed. There
+    is deliberately no order_send or trade-modification method in this adapter.
+    """
+    terminal = TerminalKind.MT5
+
+    def __init__(self) -> None:
+        self._mt5 = None
+        self._connected = False
+
+    def _library(self):
+        if self._mt5 is None:
+            try:
+                import MetaTrader5 as mt5
+            except ImportError as exc:
+                raise RuntimeError(
+                    "MT5 bridge unavailable: install the 'mt5' optional extra "
+                    "on the Windows machine running the MetaTrader 5 terminal"
+                ) from exc
+            self._mt5 = mt5
+        return self._mt5
+
+    def discover(self) -> TerminalDiscovery:
+        mt5 = self._library()
+        info = mt5.terminal_info()
+        if info is None:
+            return TerminalDiscovery(self.terminal, False, None, None, None, False,
+                                     f"MT5 terminal not detected: {mt5.last_error()}")
+        account = mt5.account_info()
+        return TerminalDiscovery(
+            self.terminal, True, getattr(info, "path", None),
+            getattr(account, "company", None) if account else None,
+            getattr(account, "server", None) if account else None,
+            account is not None,
+            "Detected terminal; account metadata is read-only.",
+        )
+
+    def connect_read_only(self, config: BrokerConnectionConfig,
+                          secret_provider: SecretProvider) -> BrokerAccountSnapshot:
+        mt5 = self._library()
+        password = secret_provider.get_secret(config.credential_ref)
+        kwargs = {"login": int(config.login), "password": password, "server": config.server_name}
+        if config.terminal_path:
+            kwargs["path"] = config.terminal_path
+        try:
+            if not mt5.initialize(**kwargs):
+                raise RuntimeError(f"MT5 handshake failed: {mt5.last_error()}")
+            account = mt5.account_info()
+            if account is None:
+                raise RuntimeError(f"MT5 connected but account_info unavailable: {mt5.last_error()}")
+            if str(account.login) != str(config.login):
+                raise RuntimeError("MT5 returned a different account login; connection rejected")
+            if str(account.server).casefold() != config.server_name.casefold():
+                raise RuntimeError("Connected server does not match the selected server")
+            from datetime import datetime, timezone
+            self._connected = True
+            return BrokerAccountSnapshot(
+                terminal=self.terminal, broker_name=str(account.company),
+                server_name=str(account.server), login=str(account.login),
+                currency=str(account.currency), balance=float(account.balance),
+                equity=float(account.equity), margin_free=float(account.margin_free),
+                leverage=int(account.leverage), connected=True,
+                trading_allowed=bool(getattr(account, "trade_allowed", False)),
+                observed_at_utc=datetime.now(timezone.utc).isoformat(),
+            )
+        finally:
+            password = None  # Best-effort reference release; Python cannot guarantee zeroization.
+
+    def disconnect(self) -> None:
+        if self._mt5 is not None and self._connected:
+            self._mt5.shutdown()
+        self._connected = False
+
+
+class MT4ReadOnlyBridgeAdapter:
+    """MT4 fails closed until a separately installed local read-only EA bridge exists."""
+    terminal = TerminalKind.MT4
+
+    def discover(self) -> TerminalDiscovery:
+        return TerminalDiscovery(self.terminal, False, None, None, None, False,
+                                 "MT4 requires the signed local read-only EA bridge; not installed.")
+
+    def connect_read_only(self, config: BrokerConnectionConfig,
+                          secret_provider: SecretProvider) -> BrokerAccountSnapshot:
+        raise RuntimeError(
+            "MT4 handshake is not yet available. Install and pair the local "
+            "read-only MT4 bridge before attempting a connection."
+        )
+
+    def disconnect(self) -> None:
+        return None
+
+
+class BrokerHandshakeService:
+    """Broker-name matching plus terminal discovery; server selection is explicit."""
+    def __init__(self, adapters: Mapping[TerminalKind, ReadOnlyBrokerAdapter]) -> None:
+        self._adapters = dict(adapters)
+
+    def discover(self, terminal: TerminalKind, broker_query: str = "") -> HandshakeResult:
+        adapter = self._adapters[terminal]
+        matches = locate_broker(broker_query) if broker_query else ()
+        discovery = adapter.discover()
+        if not discovery.installed:
+            return HandshakeResult(ConnectionState.DISCONNECTED, terminal, matches,
+                                   discovery, None, discovery.details)
+        if discovery.server_name and discovery.logged_in:
+            return HandshakeResult(ConnectionState.READY, terminal, matches,
+                                   discovery, None,
+                                   "Terminal detected. Confirm broker/server and account before read-only handshake.")
+        return HandshakeResult(ConnectionState.NEEDS_SERVER_SELECTION, terminal, matches,
+                               discovery, None,
+                               "Terminal detected. Select the exact broker server from the terminal's server list.")
+
+    def connect(self, config: BrokerConnectionConfig, secret_provider: SecretProvider) -> HandshakeResult:
+        adapter = self._adapters[config.terminal]
+        matches = locate_broker(config.broker_name)
+        account = adapter.connect_read_only(config, secret_provider)
+        return HandshakeResult(ConnectionState.CONNECTED_READ_ONLY, config.terminal,
+                               matches, adapter.discover(), account,
+                               "Read-only broker handshake completed. No trading operation was performed.")
+
+    def disconnect(self, terminal: TerminalKind) -> None:
+        self._adapters[terminal].disconnect()
