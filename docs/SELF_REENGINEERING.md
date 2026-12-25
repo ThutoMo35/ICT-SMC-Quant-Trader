@@ -48,3 +48,9 @@ Every evaluation must retain dataset/version and time cutoffs, feature/model/con
 
 ## Safety boundary
 This is research and demo/read-only infrastructure. There are no order APIs in this pipeline. The independent hard risk governor remains the sole authority for any future execution authorization. No self-learning component can weaken, override or bypass it. Live trading remains disabled and requires a separate explicit authorization and independent release gate.
+
+
+## Measured telemetry feedback
+The pipeline exposes `observe_telemetry(telemetry_store, account_id, starting_equity, actor, strategy_id)`. It reads account-/strategy-scoped persisted broker outcomes, records a timestamped observation and emits investigation flags such as missing closed-trade history, incomplete cost coverage, non-positive realized expectancy, broker connection degradation, expectancy deterioration and drawdown expansion.
+
+These flags create research observations only. They do not change strategy parameters, create orders or satisfy walk-forward approval gates. A measured broker history is not automatically a valid out-of-sample experiment: challenger evaluation still requires separate chronological replay evidence, realistic costs, sample-size checks, robustness testing and human approval. This separation prevents in-sample/live observations from being misrepresented as independent validation.

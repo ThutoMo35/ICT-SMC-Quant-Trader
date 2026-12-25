@@ -10,12 +10,15 @@ from math import isfinite
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+import os
+from datetime import timedelta
+from urllib.parse import parse_qs, urlparse
 
 from .broker_connection import (
     BrokerConnectionConfig, MetaTrader5ReadOnlyAdapter, OSKeyringSecretProvider,
     TerminalKind, locate_broker,
 )
+from .telemetry import TelemetryStore
 
 UI_PATH = Path(__file__).with_name("broker_manager.html")
 PAIRING_REF = "mt4-readonly-bridge-pairing-token"
@@ -42,7 +45,7 @@ def latency_status(snapshot: dict | None, now: float | None = None) -> dict:
 
 
 class BrokerManagerState:
-    def __init__(self):
+    def __init__(self, telemetry_store: TelemetryStore | None = None):
         self.lock = threading.RLock()
         self.mt4_snapshot: dict | None = None
         self.mt4_last_gap_ms: float | None = None
@@ -51,6 +54,72 @@ class BrokerManagerState:
         self.mt5_adapter = MetaTrader5ReadOnlyAdapter()
         self.mt5_config: BrokerConnectionConfig | None = None
         self.vault = SERVICE()
+        db_path = os.environ.get("ICTSMC_TELEMETRY_DB", str(Path.home() / ".ict_smc_quant" / "telemetry.sqlite3"))
+        self.telemetry = telemetry_store or TelemetryStore(db_path)
+        self._mt5_history_deals_seen: set[str] = set()
+        self._mt5_history_last_sync_epoch = 0.0
+
+    def _record_snapshot(self, snapshot: dict | None) -> None:
+        if not snapshot:
+            return
+        latency = latency_status(snapshot)
+        inserted = self.telemetry.record_account_snapshot(snapshot, latency)
+        if inserted:
+            self.telemetry.record_operational_event(
+                source=snapshot.get("terminal", "broker"), component="broker_connection",
+                event_type="heartbeat", severity=("warning" if latency["state"] != "healthy" else "info"),
+                detail="Broker heartbeat state: " + str(latency["state"]),
+                metric_name="terminal_ping_ms", metric_value=latency.get("terminal_ping_ms"),
+                unit="ms", raw={"latency": latency, "is_demo": snapshot.get("is_demo", False)},
+            )
+
+    def _sync_mt5_closed_deals(self, mt5) -> None:
+        if not getattr(mt5, "history_deals_get", None):
+            return
+        now_epoch = time.time()
+        if now_epoch - self._mt5_history_last_sync_epoch < 30:
+            return
+        self._mt5_history_last_sync_epoch = now_epoch
+        now = datetime.now(timezone.utc)
+        try:
+            deals = mt5.history_deals_get(now - timedelta(days=30), now)
+        except Exception as exc:
+            self.telemetry.record_operational_event(source="MT5", component="trade_history",
+                event_type="history_read_error", severity="warning", detail=type(exc).__name__)
+            return
+        if deals is None:
+            return
+        exits = (getattr(mt5, "DEAL_ENTRY_OUT", 1), getattr(mt5, "DEAL_ENTRY_OUT_BY", 3), getattr(mt5, "DEAL_ENTRY_INOUT", 2))
+        for deal in deals:
+            if getattr(deal, "entry", None) not in exits:
+                continue
+            ticket = str(getattr(deal, "ticket", ""))
+            if not ticket or ticket in self._mt5_history_deals_seen or not self.mt5_snapshot:
+                continue
+            account = dict(self.mt5_snapshot)
+            deal_time = datetime.fromtimestamp(int(deal.time), timezone.utc).isoformat()
+            buy = getattr(mt5, "DEAL_TYPE_BUY", 0)
+            trade = {
+                "terminal": "MT5", "server": account["server"], "login": account["login"],
+                "broker_company": account["broker_company"], "currency": account["currency"],
+                "ticket": ticket, "position_id": str(getattr(deal, "position_id", "")),
+                "instrument": str(getattr(deal, "symbol", "unknown")),
+                "direction": "short" if getattr(deal, "type", None) == buy else "long",
+                "closed_at_utc": deal_time, "volume": float(getattr(deal, "volume", 0.0)),
+                "gross_pnl": float(getattr(deal, "profit", 0.0)),
+                "commission": float(getattr(deal, "commission", 0.0)) + float(getattr(deal, "fee", 0.0)),
+                "swap": float(getattr(deal, "swap", 0.0)), "funding": 0.0,
+                "costs_complete": False, "strategy_id": "unattributed", "source": "MT5_HISTORY_DEAL",
+            }
+            try:
+                self.telemetry.record_closed_trade(trade)
+                self._mt5_history_deals_seen.add(ticket)
+            except (TypeError, ValueError, KeyError):
+                self.telemetry.record_operational_event(source="MT5", component="trade_history",
+                    event_type="invalid_deal", severity="warning",
+                    detail="Broker history deal failed telemetry validation",
+                    event_key="mt5-invalid-deal-" + ticket)
+
 
     def pair_mt4(self) -> str:
         token = secrets.token_urlsafe(32)
@@ -94,6 +163,8 @@ class BrokerManagerState:
                 "trading_allowed": bool(payload.get("trading_allowed", False)),
             }
 
+        self._record_snapshot(dict(self.mt4_snapshot))
+
     def refresh_mt5(self) -> None:
         if self.mt5_adapter is None or not getattr(self.mt5_adapter, "_connected", False):
             return
@@ -116,11 +187,20 @@ class BrokerManagerState:
                         "balance": float(account.balance), "equity": float(account.equity),
                         "free_margin": float(account.margin_free),
                         "terminal_ping_ms": ping_ms,
-                        "received_epoch": time.time(), "heartbeat_interval_ms": 5000,
+                        "received_epoch": time.time(), "observed_at_utc": datetime.now(timezone.utc).isoformat(),
+                        "heartbeat_interval_ms": 5000,
                         "bridge_rtt_ms": None, "jitter_ms": round(ping_jitter, 1) if ping_jitter is not None else None,
                     })
-        except Exception:
-            return
+                    snapshot = dict(self.mt5_snapshot)
+                else:
+                    snapshot = None
+            self._record_snapshot(snapshot)
+            self._sync_mt5_closed_deals(mt5)
+        except Exception as exc:
+            self.telemetry.record_operational_event(
+                source="broker-manager", component="mt5_poll", event_type="poll_error",
+                severity="warning", detail=type(exc).__name__,
+            )
 
     def status(self) -> dict:
         self.refresh_mt5()
@@ -133,6 +213,7 @@ class BrokerManagerState:
             "broker_matches": [m.profile.display_name for m in locate_broker(
                 (mt4 or {}).get("broker_company", (mt5 or {}).get("broker_company", "")))],
             "execution_mode": "READ_ONLY_DEMO_VALIDATION",
+            "telemetry": self.telemetry.summary(),
         }
 
 
@@ -167,6 +248,21 @@ def make_handler(state: BrokerManagerState):
                 self.wfile.write(body)
             elif path == "/api/status":
                 self._json(200, state.status())
+            elif path == "/api/telemetry/summary":
+                self._json(200, state.telemetry.summary())
+            elif path == "/api/telemetry/performance":
+                query = parse_qs(urlparse(self.path).query)
+                account_id = query.get("account_id", [""])[0]
+                equity_text = query.get("starting_equity", [""])[0]
+                if not account_id or not equity_text:
+                    return self._json(400, {"error": "account_id and starting_equity query parameters are required"})
+                try:
+                    result = state.telemetry.performance_for_account(
+                        account_id, float(equity_text), query.get("strategy_id", [None])[0]
+                    )
+                except (TypeError, ValueError) as exc:
+                    return self._json(400, {"error": str(exc)})
+                self._json(200, result)
             else:
                 self._json(404, {"error": "Not found"})
 
@@ -219,6 +315,7 @@ def make_handler(state: BrokerManagerState):
                             "jitter_ms": None,
                             "observed_at_utc": result.observed_at_utc,
                         }
+                    state._record_snapshot(dict(state.mt5_snapshot))
                     return self._json(200, {"connected": True, "mode": "READ_ONLY_DEMO",
                         "account": state.mt5_snapshot})
                 if path == "/api/mt5/disconnect":

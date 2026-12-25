@@ -1,4 +1,7 @@
 import time
+import tempfile
+from pathlib import Path
+from ict_smc_quant.telemetry import TelemetryStore
 import pytest
 from ict_smc_quant.broker_manager import BrokerManagerState, latency_status
 
@@ -21,6 +24,8 @@ def state():
     s.mt5_adapter = None
     s.mt5_config = None
     s.vault = FakeVault()
+    s._tmp = tempfile.TemporaryDirectory()
+    s.telemetry = TelemetryStore(Path(s._tmp.name) / 'telemetry.sqlite3')
     return s
 
 
@@ -40,6 +45,7 @@ def test_mt4_pair_and_demo_heartbeat():
     s.accept_mt4(token, payload(), time.time())
     assert s.status()["mt4"]["server"] == "Demo-Server"
     assert s.status()["execution_mode"] == "READ_ONLY_DEMO_VALIDATION"
+    assert s.telemetry.summary()["account_snapshots"] == 1
 
 
 def test_mt4_rejects_wrong_pairing_token():

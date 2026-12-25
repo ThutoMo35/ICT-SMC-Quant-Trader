@@ -10,6 +10,7 @@ from .crt_orb import CRTConfig, ORBConfig, scan_crt, scan_orb
 from .forecast import forecast_baselines
 from .scanner import ScannerConfig, scan_bars
 from .self_improvement import (EvaluationEvidence, GateConfig, ImprovementStage, SelfReengineeringPipeline)
+from .telemetry import TelemetryStore, stable_account_id
 
 __all__ = [
     "BrokerRule", "BrokerTermsProfile", "ComplianceDecision", "Permission", "TermsEvidence", "arbitrage_gate", "assess_activity",
@@ -19,5 +20,5 @@ __all__ = [
     "locate_broker", "ForecastRecord", "MarketBar", "SetupCandidate",
     "CRTConfig", "ORBConfig", "scan_crt", "scan_orb", "forecast_baselines",
     "ScannerConfig", "scan_bars", "EvaluationEvidence", "GateConfig",
-    "ImprovementStage", "SelfReengineeringPipeline",
+    "ImprovementStage", "SelfReengineeringPipeline", "TelemetryStore", "stable_account_id",
 ]

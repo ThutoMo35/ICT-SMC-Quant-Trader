@@ -1,0 +1,57 @@
+# Broker and operational telemetry integration
+
+## What is connected in this milestone
+
+The broker manager now persists observations into a local SQLite database in WAL mode. Default path:
+
+`~/.ict_smc_quant/telemetry.sqlite3`
+
+Override with the `ICTSMC_TELEMETRY_DB` environment variable. The manager remains loopback-only and demo/read-only.
+
+### MT4
+The existing paired MT4 EA heartbeat now feeds persistent account snapshots and operational events:
+- balance, equity, free margin, currency and leverage;
+- broker/server labels and a pseudonymous account key;
+- terminal ping, local bridge round-trip duration, heartbeat timing and derived jitter/health state.
+
+MT4 closed-trade history is not yet ingested. MT4 broker server timestamps need an explicit timezone/DST conversion policy before they can be safely represented as UTC. This release intentionally does not guess that conversion.
+
+### MT5
+When an MT5 demo terminal is connected, the manager persists account snapshots and polls the broker's recent deal history. Closing deals are ingested idempotently by deal ticket. Broker-reported profit, commission/fee and swap are preserved as signed components and normalized to the cost convention used by the existing performance calculator.
+
+Important limitations:
+- MT5 history ingestion is best-effort and depends on the terminal returning history.
+- A closing deal is a deal-level observation; partial exits are separate records, not silently merged into a reconstructed round-trip position.
+- Strategy attribution remains `unattributed` unless a trustworthy mapping exists. Magic numbers are not guessed into strategy IDs.
+- Spread and slippage are not reliably available from this history path; records are flagged as incomplete-cost observations. Net P&L is therefore explicitly labelled `PARTIAL_COSTS_NOT_FINAL` where appropriate.
+- Broker-reported values are in the account's deposit currency. Cross-currency aggregation is not implemented.
+
+## API
+- `GET /api/status` includes a compact telemetry summary.
+- `GET /api/telemetry/summary` returns persisted data counts and the latest account observation, including a pseudonymous account key.
+- `GET /api/telemetry/performance?account_id=...&starting_equity=...` returns metrics for one account only; optionally add `&strategy_id=...`. It rejects mixed-currency history rather than combining unlike balances.
+
+The store provides Python methods for recording account snapshots, normalized closed trades and operational events, querying closed trades, and computing account-/strategy-scoped performance metrics. Cross-account and cross-currency P&L aggregation is deliberately prohibited.
+
+## Data quality and privacy
+- SQLite writes are idempotent using event keys; duplicate heartbeats/deal tickets are ignored.
+- Account login numbers are not written into raw JSON payloads. A deterministic pseudonymous account key is used to join observations for the same terminal/server/login.
+- Strategy attribution is never inferred from broker name, instrument, or magic number without an explicit mapping.
+- Missing costs remain marked incomplete; unknown is not treated as zero-cost evidence for promotion.
+- Synthetic, backtest, demo and live sources must be separated in downstream analysis. This milestone accepts demo terminal telemetry only through the existing pairing/connect paths.
+- The database is local and should be protected with OS account permissions, backups and retention controls. No cloud upload is performed.
+
+## Self-improvement integration boundary
+
+This telemetry store is the evidence source for the next adapter layer. It does not itself generate candidate strategies or promote them. The self-reengineering pipeline must consume only quality-checked, time-bounded evidence and retain source, account, strategy attribution, currency, cost coverage and sample-size metadata.
+
+No automatic live trading, order placement, modification or cancellation is added. The independent hard risk governor remains separate and unchanged.
+
+## Validation still required on real terminals
+
+CI can validate schema, deduplication, metric normalization and mocked ingestion. It cannot prove broker data correctness. Before relying on results:
+1. Pair an MT4 demo terminal and verify heartbeat snapshots and jitter.
+2. Connect an MT5 demo terminal and compare ingested closing deals with terminal account history.
+3. Test partial closes, commissions, swap, fees, duplicate polling, reconnect and terminal clock behavior.
+4. Reconcile broker history totals against statement exports.
+5. Implement explicit MT4 broker-timezone configuration and strategy-ID mapping before enabling MT4 trade-history performance analytics.
