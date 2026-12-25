@@ -45,6 +45,7 @@ def test_mt4_pair_and_demo_heartbeat():
     s.accept_mt4(token, payload(), time.time())
     assert s.status()["mt4"]["server"] == "Demo-Server"
     assert s.status()["execution_mode"] == "READ_ONLY_DEMO_VALIDATION"
+    assert s.telemetry.summary()["account_snapshots"] == 1
 
 
 def test_mt4_rejects_wrong_pairing_token():
