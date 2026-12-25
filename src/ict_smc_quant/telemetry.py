@@ -259,11 +259,33 @@ class TelemetryStore:
             "latest_snapshot": dict(latest) if latest else None,
             "data_status": "NO_BROKER_DATA_YET" if snapshot_count == 0 and trade_count == 0 else "OBSERVED_DATA",
         }
-        if trade_count and starting_equity > 0:
-            result["performance"] = asdict(performance_metrics(
-                self.closed_trades(), starting_equity
-            ))
         return result
+
+    def performance_for_account(self, account_id: str, starting_equity: float,
+                                strategy_id: str | None = None) -> dict:
+        if not account_id or starting_equity <= 0:
+            raise ValueError("account_id and positive starting_equity are required")
+        trades = self.closed_trades(account_id=account_id, strategy_id=strategy_id)
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT DISTINCT currency FROM closed_trades WHERE account_id=?",
+                (account_id,),
+            ).fetchall()
+            incomplete = db.execute(
+                "SELECT COUNT(*) FROM closed_trades WHERE account_id=? AND costs_complete=0",
+                (account_id,),
+            ).fetchone()[0]
+        currencies = {str(row[0]) for row in rows}
+        if len(currencies) > 1:
+            raise ValueError("Account history contains multiple currencies; refusing mixed-currency metrics")
+        return {
+            "account_id": account_id,
+            "strategy_id": strategy_id or "all",
+            "currency": next(iter(currencies), None),
+            "performance": asdict(performance_metrics(trades, starting_equity)),
+            "trades_with_incomplete_costs": incomplete,
+            "net_pnl_status": "PARTIAL_COSTS_NOT_FINAL" if incomplete else ("COMPLETE_REPORTED_COMPONENTS" if trades else "NO_TRADE_DATA"),
+        }
 
     def latest_account_id(self) -> str | None:
         with self._connect() as db:
