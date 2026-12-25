@@ -6,6 +6,7 @@ using a one-time-displayed token stored in the OS keychain.
 """
 from __future__ import annotations
 import json, secrets, threading, time
+from math import isfinite
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -65,10 +66,18 @@ class BrokerManagerState:
         required = ("broker_company", "server", "login", "currency", "balance", "equity")
         if any(payload.get(k) in (None, "") for k in required):
             raise ValueError("MT4 heartbeat is missing required account metadata")
+        try:
+            numeric = [float(payload.get(k, 0)) for k in ("balance", "equity", "free_margin", "terminal_ping_ms", "bridge_rtt_ms")]
+            expected_gap = float(payload.get("heartbeat_interval_ms", 5000))
+            if not all(isfinite(value) for value in numeric + [expected_gap]):
+                raise ValueError("MT4 telemetry contains a non-finite numeric value")
+            if any(value < 0 for value in numeric) or not 1000 <= expected_gap <= 30000:
+                raise ValueError("MT4 telemetry contains an invalid metric or heartbeat interval")
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Invalid MT4 telemetry values") from exc
         with self.lock:
             previous = self.mt4_snapshot
             gap = (received - previous["received_epoch"]) * 1000 if previous else None
-            expected_gap = float(payload.get("heartbeat_interval_ms", 5000))
             jitter = abs(gap - expected_gap) if gap is not None else None
             self.mt4_last_gap_ms = jitter
             self.mt4_snapshot = {
