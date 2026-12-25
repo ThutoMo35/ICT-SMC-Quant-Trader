@@ -18,10 +18,15 @@ reference. Select the exact server shown in the terminal. Broker-brand matching
 does not guess server names. Current code does not submit or modify orders.
 
 For MT5 on the Windows machine running the terminal, install the optional
-dependency with: python -m pip install -e ".[mt5]"
+dependency with: python -m pip install -e ".[mt5]". Then install the package
+and run the interactive pairing prompt with: python -m pip install -e . and
+ict-smc-broker connect. Password entry is hidden and saved in the OS keychain.
+Do not put passwords in command-line arguments.
 
-MT4 requires a separately developed and security-reviewed local read-only EA
-bridge; the current adapter intentionally fails closed.
+The CLI accepts typed broker names, shows matching brand suggestions, and
+requires the exact server name from the terminal. It does not invent server
+names. MT4 requires a separately developed and security-reviewed local
+read-only EA bridge; the current adapter intentionally fails closed.
 
 ## Tests
 Run python -m pip install -e ., then python -m compileall -q src tests,
