@@ -1,10 +1,10 @@
 """Dependency-free statistical forecasting baselines; not trade signals."""
 from __future__ import annotations
 from datetime import datetime, timezone
+from hashlib import sha256
 from math import sqrt
 from statistics import mean
 from typing import Iterable
-from uuid import uuid4
 from .contracts import ForecastDirection, ForecastRecord, MarketBar
 
 
@@ -43,6 +43,8 @@ def forecast_baselines(bars: Iterable[MarketBar], horizon_bars: int = 1,
         raise ValueError("forecast baselines accept closed bars only")
     if any(data[i].timestamp >= data[i + 1].timestamp for i in range(len(data) - 1)):
         raise ValueError("bars must be strictly chronological")
+    if len({(b.instrument, b.venue, b.timeframe) for b in data}) > 1:
+        raise ValueError("forecast_baselines accepts one instrument/venue/timeframe series")
     closes = [bar.close for bar in data]
     returns = _returns(closes)
     avg = mean(returns) if returns else 0.0
@@ -52,19 +54,25 @@ def forecast_baselines(bars: Iterable[MarketBar], horizon_bars: int = 1,
     hi = _quantile(returns, 0.95) * sqrt(horizon_bars)
     issued = issued_at or datetime.now(timezone.utc)
     cutoff = data[-1].timestamp
+    receipt_cutoff = data[-1].received_at
     if issued.utcoffset() is None or issued.utcoffset().total_seconds() != 0:
         raise ValueError("issued_at must be UTC")
-    if cutoff > issued:
-        raise ValueError("last input bar cannot be after forecast issue time")
+    if receipt_cutoff > issued:
+        raise ValueError("last input bar was received after forecast issue time")
+    mean_horizon = (1.0 + avg) ** horizon_bars - 1.0
     outputs = []
     for model_name, expected in (("naive_random_walk", 0.0),
-                                 ("historical_mean", avg * horizon_bars)):
+                                 ("historical_mean", mean_horizon)):
         direction = (ForecastDirection.BULLISH if expected > 0 else
                      ForecastDirection.BEARISH if expected < 0 else ForecastDirection.NEUTRAL)
+        identity = "|".join((data[-1].instrument, data[-1].venue, data[-1].timeframe,
+                             str(horizon_bars), cutoff.isoformat(), model_name, "baseline-v1"))
+        forecast_id = sha256(identity.encode()).hexdigest()[:32]
         outputs.append(ForecastRecord(
-            forecast_id=str(uuid4()), instrument=data[-1].instrument, venue=data[-1].venue,
+            forecast_id=forecast_id, instrument=data[-1].instrument, venue=data[-1].venue,
             timeframe=data[-1].timeframe, horizon_bars=horizon_bars, issued_at=issued,
-            data_cutoff_at=cutoff, model_name=model_name, model_version="baseline-v1",
+            data_cutoff_at=cutoff, data_received_cutoff_at=receipt_cutoff,
+            model_name=model_name, model_version="baseline-v1",
             expected_return=expected, volatility_forecast=ewma * sqrt(horizon_bars),
             lower_quantile=lo, median_quantile=med, upper_quantile=hi,
             predicted_direction=direction, confidence=None,
