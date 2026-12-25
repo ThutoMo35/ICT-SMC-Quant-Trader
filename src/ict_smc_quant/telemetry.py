@@ -241,7 +241,7 @@ class TelemetryStore:
             strategy_id=row["strategy_id"], account_id=row["account_id"],
         ) for row in rows]
 
-    def summary(self, starting_equity: float = 0.0) -> dict:
+    def summary(self) -> dict:
         with self._connect() as db:
             trade_count = db.execute("SELECT COUNT(*) FROM closed_trades").fetchone()[0]
             account_count = db.execute("SELECT COUNT(DISTINCT account_id) FROM account_snapshots").fetchone()[0]
