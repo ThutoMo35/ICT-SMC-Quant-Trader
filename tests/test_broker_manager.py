@@ -1,4 +1,7 @@
 import time
+import tempfile
+from pathlib import Path
+from ict_smc_quant.telemetry import TelemetryStore
 import pytest
 from ict_smc_quant.broker_manager import BrokerManagerState, latency_status
 
@@ -21,6 +24,8 @@ def state():
     s.mt5_adapter = None
     s.mt5_config = None
     s.vault = FakeVault()
+    s._tmp = tempfile.TemporaryDirectory()
+    s.telemetry = TelemetryStore(Path(s._tmp.name) / 'telemetry.sqlite3')
     return s
 
 
