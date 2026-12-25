@@ -18,7 +18,9 @@ server values.
 - Do not ask users to paste broker passwords into ChatGPT, GitHub issues, logs,
   source files, committed environment files or analytics.
 - Store secrets only in an OS keychain or dedicated encrypted vault. The
-  application stores a non-secret credential reference.
+  application stores a non-secret credential reference. OSKeyringSecretProvider
+  supports explicit store/get/delete operations and refuses a null or fail
+  backend rather than silently using a plaintext fallback.
 - Read-only access is the default. No withdrawal permissions.
 - Never log passwords, tokens, full account identifiers or raw secret-provider
   responses. Mask account identifiers in UI and audit events.
@@ -30,7 +32,7 @@ server values.
 ## MT5
 The official MetaTrader5 Python package is optional and supported on the
 Windows host running the MT5 terminal. Install with pip install .[mt5] on that
-host. The current adapter initializes the terminal and reads account metadata.
+host. The broker extra (pip install .[broker]) provides OS keychain support. The current adapter initializes the terminal and reads account metadata.
 Production integration still needs a supervised local service, OS keychain
 implementation, heartbeat, reconnect/backoff, account-change detection and
 contract tests against broker demo terminals.
