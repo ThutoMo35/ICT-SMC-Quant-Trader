@@ -30,6 +30,11 @@ def connect_interactive() -> int:
         print("Choose MT5 or MT4.")
         return 2
 
+    if terminal is TerminalKind.MT4:
+        print("MT4 pairing is not available yet. The read-only MT4 bridge must be installed and security-reviewed first.")
+        print("No password was requested or stored.")
+        return 3
+
     broker_name = input("Broker name (type any broker): ").strip()
     matches = locate_broker(broker_name)
     if matches:
@@ -96,12 +101,17 @@ def connect_interactive() -> int:
     return 0
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry point; return conventional exit codes for console-script wrappers."""
     parser = argparse.ArgumentParser(prog="ict-smc-broker")
     parser.add_argument("command", choices=("connect",), nargs="?", default="connect")
-    args = parser.parse_args()
-    raise SystemExit(connect_interactive())
+    parser.parse_args(argv)
+    try:
+        return connect_interactive()
+    except (EOFError, KeyboardInterrupt):
+        print("\\nConnection cancelled; no further action was taken.")
+        return 130
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

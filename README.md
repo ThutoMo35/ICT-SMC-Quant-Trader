@@ -30,7 +30,7 @@ read-only EA bridge; the current adapter intentionally fails closed.
 
 ## Tests
 Run python -m pip install -e ., then python -m compileall -q src tests,
-python -m unittest discover -s tests -v and python -m pip check.
+python -m pytest -q and python -m pip check.
 
 All scanner outputs are research candidates. Evidence scores are not calibrated
 win probabilities. No demo or live trading is enabled by these modules.
