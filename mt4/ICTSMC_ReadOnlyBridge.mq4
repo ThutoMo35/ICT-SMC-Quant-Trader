@@ -6,6 +6,8 @@
 #property version   "1.00"
 #property description "Read-only MT4 demo telemetry bridge; no order operations."
 
+int g_lastBridgeRttMs = 0;
+
 input string ManagerUrl = "http://127.0.0.1:8765/api/mt4/heartbeat";
 input string PairingToken = "";
 input int HeartbeatSeconds = 5;
@@ -59,6 +61,7 @@ void OnTimer()
       + "\"is_demo\":true,"
       + "\"trading_allowed\":" + (IsTradeAllowed() ? "true" : "false") + ","
       + "\"terminal_ping_ms\":" + IntegerToString((int)(ping / 1000)) + ","
+      + "\"bridge_rtt_ms\":" + IntegerToString(g_lastBridgeRttMs) + ","
       + "\"heartbeat_interval_ms\":" + IntegerToString(MathMax(2, HeartbeatSeconds) * 1000)
       + "}";
    char data[], result[];
