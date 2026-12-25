@@ -10,7 +10,8 @@ requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]
-mt5 = ["MetaTrader5>=5.0.45"]
+broker = ["keyring>=25"]
+mt5 = ["MetaTrader5>=5.0.45", "keyring>=25"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
