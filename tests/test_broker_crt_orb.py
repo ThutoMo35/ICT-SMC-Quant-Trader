@@ -36,6 +36,42 @@ class BrokerTests(unittest.TestCase):
         self.assertFalse(discovery.installed)
         self.assertIn("not installed", discovery.details)
 
+    def test_keyring_secret_round_trip(self):
+        from ict_smc_quant.broker_connection import OSKeyringSecretProvider
+        class Backend:
+            priority = 1
+        class FakeKeyring:
+            values = {}
+            @staticmethod
+            def get_keyring():
+                return Backend()
+            @classmethod
+            def set_password(cls, service, username, password):
+                cls.values[(service, username)] = password
+            @classmethod
+            def get_password(cls, service, username):
+                return cls.values.get((service, username))
+            @classmethod
+            def delete_password(cls, service, username):
+                del cls.values[(service, username)]
+        vault = OSKeyringSecretProvider(FakeKeyring)
+        vault.store_secret("account-ref-1", "test-secret")
+        self.assertEqual(vault.get_secret("account-ref-1"), "test-secret")
+        vault.delete_secret("account-ref-1")
+        with self.assertRaises(RuntimeError):
+            vault.get_secret("account-ref-1")
+
+    def test_keyring_refuses_insecure_backend(self):
+        from ict_smc_quant.broker_connection import OSKeyringSecretProvider
+        class Backend:
+            priority = 0
+        class FakeKeyring:
+            @staticmethod
+            def get_keyring():
+                return Backend()
+        with self.assertRaises(RuntimeError):
+            OSKeyringSecretProvider(FakeKeyring).store_secret("ref", "secret")
+
 
 class CRTTests(unittest.TestCase):
     def test_bearish_crt_high_raid_reclaim(self):
