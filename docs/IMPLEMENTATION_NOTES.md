@@ -3,7 +3,7 @@
 ## Scope
 This branch adds immutable UTC-aware market, forecast and setup contracts;
 naive random-walk and historical-mean return baselines; EWMA volatility and
-empirical return quantiles; deterministic rolling-range liquidity sweep,
+empirical return quantiles; deterministic rolling-range IRL/ERL sweeps,
 three-candle FVG, BOS and displacement/CISD-proxy detection; walk-forward
 historical replay; unit tests; and GitHub Actions CI.
 
@@ -15,44 +15,71 @@ Forecast models are benchmarks only and do not authorize demo or live decisions.
 
 ## Data assumptions
 - Input bars must be closed, strictly chronological and UTC timestamped.
-- Each scanner invocation accepts one instrument, venue and timeframe series.
-- Volume semantics distinguish tick, exchange-traded and unknown. Unknown
-  volume semantics receive no volume evidence bonus.
-- Event timestamp is market time; received_at records ingestion time.
-- Forecast cutoff is the last input bar timestamp and cannot exceed issue time.
+- Each scanner and forecast invocation accepts one instrument, venue and
+  timeframe series.
+- Event time and receipt time are both retained. A forecast cannot be issued
+  before its latest input bar was received.
+- Volume semantics distinguish tick, exchange-traded and unknown. Exchange
+  traded volume receives a larger evidence contribution than tick volume;
+  unknown volume receives none.
+- Forecast cutoff is the last market event timestamp; a separate receipt
+  cutoff records when that observation became available.
+- Forecast IDs and setup IDs are deterministic for identical inputs and rules.
 
 ## Deterministic rules
-- Liquidity sweep: current bar takes a rolling prior high/low and closes back
-  inside that prior range.
+- ERL: a current bar sweeps the outer rolling-range high/low and closes back
+  inside that boundary.
+- IRL: a current bar sweeps the nested shorter rolling-range high/low and
+  closes back inside, without also qualifying as an ERL sweep.
+- The shorter internal range is a documented computational convention; it is
+  not asserted to be the only or universal ICT definition of IRL/ERL.
 - FVG: current bar low exceeds the high two bars earlier (bullish), or current
   high is below the low two bars earlier (bearish).
 - BOS: current close breaks the prior rolling high/low.
 - CISD proxy: a displacement candle closes beyond the previous candle's
   opposite extreme. This is a narrow mechanical proxy, not a complete
   discretionary ICT definition.
-- IRL/ERL classification, full CHoCH state, order-block provenance, session
-  killzones, bid/ask delta and multi-timeframe confluence remain follow-on work.
+- Score components are explicit evidence contributions. Regime and execution
+  components remain zero until those inputs are actually measured. The score
+  is not a win probability.
+
+## Validation history
+- Initial CI compile and package installation passed; the first unit-test run
+  exposed a fixture that unintentionally created valid sweeps. The fixture was
+  corrected and a direct ERL sweep assertion was added.
+- The corrected baseline branch CI passed compile and unit tests. Subsequent
+  hardening added event/receipt cutoff validation, stable forecast IDs,
+  immutable metadata/evidence mappings and explicit IRL/ERL classification;
+  these changes require the latest CI run before promotion.
+- Tests use synthetic fixtures, not licensed market data. No empirical
+  performance or profitability claim is made.
 
 ## Known limitations
 - Quantile square-root horizon scaling is a transparent approximation, not a
   calibrated multi-step return distribution.
 - EWMA volatility uses squared returns and does not model leverage effects.
 - Historical-mean forecasts assume the supplied return sample is relevant.
-- No claim of predictive edge or profitability is made.
-- Tests use deterministic synthetic fixtures, not market-data validation.
-- No historical market dataset was supplied, so no empirical replay results
-  can be reported from this branch alone.
+- IRL/ERL are nested rolling-range proxies; discretionary dealing-range
+  construction and higher-timeframe context are not implemented.
+- CISD is a mechanical proxy. Full CHoCH state, order-block provenance,
+  session killzones, bid/ask delta and multi-timeframe confluence remain open.
+- No historical market dataset was supplied, so empirical market replay,
+  probability calibration and predictive-edge analysis remain outstanding.
 
-## Test history
-The first CI run exposed an incorrect warm-up test expectation: its synthetic
-rising candles formed valid rolling-high sweeps. The test was corrected to use
-a sample shorter than the required warm-up and a separate sweep-detection
-assertion was added. The corrected revision must pass CI before promotion.
+## Static security and architecture review
+- Runtime package currently has no third-party runtime dependencies.
+- No broker credentials, API keys, account endpoints or order-submission
+  methods are present.
+- Workflow actions are pinned to reviewed commit SHAs.
+- This is not a complete application security audit: no deployed service,
+  secrets handling, tenant isolation, database, API, UI or broker adapter exists
+  in this repository baseline to assess.
 
 ## Next gates
-1. Run CI and fix failures.
-2. Add real historical candle fixtures with source licensing and provenance.
-3. Add explicit IRL/ERL range model, CHoCH state and session-aware rules.
+1. Confirm the latest CI run passes.
+2. Add licensed historical candle fixtures with source provenance.
+3. Add CHoCH state, discretionary range construction and session-aware rules.
 4. Add calibrated probability models and proper forecast scoring.
 5. Benchmark ML challengers using purged/embargoed walk-forward splits.
-6. Require independent risk-governor approval before any demo recommendation.
+6. Integrate with a shared attribution database and independent risk governor.
+7. Require explicit approval before any demo recommendation is enabled.
