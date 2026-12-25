@@ -182,7 +182,8 @@ class BrokerManagerState:
                         "balance": float(account.balance), "equity": float(account.equity),
                         "free_margin": float(account.margin_free),
                         "terminal_ping_ms": ping_ms,
-                        "received_epoch": time.time(), "heartbeat_interval_ms": 5000,
+                        "received_epoch": time.time(), "observed_at_utc": datetime.now(timezone.utc).isoformat(),
+                        "heartbeat_interval_ms": 5000,
                         "bridge_rtt_ms": None, "jitter_ms": round(ping_jitter, 1) if ping_jitter is not None else None,
                     })
                     snapshot = dict(self.mt5_snapshot)
@@ -190,8 +191,11 @@ class BrokerManagerState:
                     snapshot = None
             self._record_snapshot(snapshot)
             self._sync_mt5_closed_deals(mt5)
-        except Exception:
-            return
+        except Exception as exc:
+            self.telemetry.record_operational_event(
+                source="broker-manager", component="mt5_poll", event_type="poll_error",
+                severity="warning", detail=type(exc).__name__,
+            )
 
     def status(self) -> dict:
         self.refresh_mt5()
