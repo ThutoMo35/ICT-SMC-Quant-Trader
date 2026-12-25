@@ -32,12 +32,13 @@ def replay_history(bars: Iterable[MarketBar], *, lookback_bars: int = 50,
     evaluated = skipped = 0
     for cutoff_index in range(lookback_bars - 1, len(data) - horizon_bars):
         history = data[:cutoff_index + 1]
-        issue_time = history[-1].timestamp
-        current, future = history[-1].close, data[cutoff_index + horizon_bars].close
-        if current <= 0:
+        issue_time = history[-1].received_at
+        current = history[-1].close
+        future_bar = data[cutoff_index + horizon_bars]
+        if current <= 0 or future_bar.received_at <= issue_time:
             skipped += 2
             continue
-        actual = future / current - 1.0
+        actual = future_bar.close / current - 1.0
         for record in forecast_baselines(history, horizon_bars, issued_at=issue_time):
             forecasts.append(replace(record, actual_return=actual, evaluation_status="evaluated"))
             evaluated += 1
