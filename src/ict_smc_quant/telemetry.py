@@ -243,6 +243,7 @@ class TelemetryStore:
             "account_count": account_count, "account_snapshots": snapshot_count,
             "closed_trades": trade_count, "unattributed_trades": unattrib,
             "trades_with_incomplete_costs": unknown_costs,
+            "net_pnl_status": "PARTIAL_COSTS_NOT_FINAL" if unknown_costs else ("COMPLETE_REPORTED_COMPONENTS" if trade_count else "NO_TRADE_DATA"),
             "operational_events": ops_count,
             "latest_snapshot": dict(latest) if latest else None,
             "data_status": "NO_BROKER_DATA_YET" if snapshot_count == 0 and trade_count == 0 else "OBSERVED_DATA",
