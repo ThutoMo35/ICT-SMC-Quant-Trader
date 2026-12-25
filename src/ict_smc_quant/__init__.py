@@ -9,6 +9,7 @@ from .risk_metrics import (ClosedTrade, PerformanceMetrics, TradePlan, build_tra
 from .crt_orb import CRTConfig, ORBConfig, scan_crt, scan_orb
 from .forecast import forecast_baselines
 from .scanner import ScannerConfig, scan_bars
+from .self_improvement import (EvaluationEvidence, GateConfig, ImprovementStage, SelfReengineeringPipeline)
 
 __all__ = [
     "BrokerRule", "BrokerTermsProfile", "ComplianceDecision", "Permission", "TermsEvidence", "arbitrage_gate", "assess_activity",
@@ -17,5 +18,6 @@ __all__ = [
     "MetaTrader5ReadOnlyAdapter", "MT4ReadOnlyBridgeAdapter", "OSKeyringSecretProvider", "TerminalKind",
     "locate_broker", "ForecastRecord", "MarketBar", "SetupCandidate",
     "CRTConfig", "ORBConfig", "scan_crt", "scan_orb", "forecast_baselines",
-    "ScannerConfig", "scan_bars",
+    "ScannerConfig", "scan_bars", "EvaluationEvidence", "GateConfig",
+    "ImprovementStage", "SelfReengineeringPipeline",
 ]
