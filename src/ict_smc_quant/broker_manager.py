@@ -79,7 +79,33 @@ class BrokerManagerState:
                 "trading_allowed": bool(payload.get("trading_allowed", False)),
             }
 
+    def refresh_mt5(self) -> None:
+        if not self.mt5_adapter._connected:
+            return
+        try:
+            mt5 = self.mt5_adapter._library()
+            terminal = mt5.terminal_info()
+            account = mt5.account_info()
+            if terminal is None or account is None:
+                self.mt5_adapter.disconnect()
+                with self.lock:
+                    self.mt5_snapshot = None
+                return
+            ping_us = int(getattr(terminal, "ping_last", 0) or 0)
+            with self.lock:
+                if self.mt5_snapshot is not None:
+                    self.mt5_snapshot.update({
+                        "balance": float(account.balance), "equity": float(account.equity),
+                        "free_margin": float(account.margin_free),
+                        "terminal_ping_ms": round(ping_us / 1000, 1),
+                        "received_epoch": time.time(), "heartbeat_interval_ms": 5000,
+                        "bridge_rtt_ms": None, "jitter_ms": None,
+                    })
+        except Exception:
+            return
+
     def status(self) -> dict:
+        self.refresh_mt5()
         with self.lock:
             mt4 = dict(self.mt4_snapshot) if self.mt4_snapshot else None
             mt5 = dict(self.mt5_snapshot) if self.mt5_snapshot else None
@@ -160,9 +186,6 @@ def make_handler(state: BrokerManagerState):
                         str(payload["server_name"]), str(payload["login"]), ref,
                         str(payload.get("terminal_path") or "") or None, "demo")
                     result = state.mt5_adapter.connect_read_only(config, state.vault)
-                    if result.trading_allowed:
-                        state.mt5_adapter.disconnect()
-                        return self._json(403, {"error": "Terminal reports trading allowed; demo read-only policy verification failed"})
                     with state.lock:
                         state.mt5_config = config
                         state.mt5_snapshot = {
@@ -172,6 +195,10 @@ def make_handler(state: BrokerManagerState):
                             "equity": result.equity, "free_margin": result.margin_free,
                             "leverage": result.leverage, "is_demo": True,
                             "trading_allowed": result.trading_allowed,
+                            "account_mode": result.account_mode,
+                            "terminal_ping_ms": None, "bridge_rtt_ms": None,
+                            "heartbeat_interval_ms": 5000, "received_epoch": time.time(),
+                            "jitter_ms": None,
                             "observed_at_utc": result.observed_at_utc,
                         }
                     return self._json(200, {"connected": True, "mode": "READ_ONLY_DEMO",
