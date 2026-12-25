@@ -36,7 +36,7 @@ def test_closed_trade_pnl_uses_signed_broker_cost_components(tmp_path):
     rows = store.closed_trades()
     assert len(rows) == 1
     assert rows[0].pnl_net == 10.5
-    summary = store.summary(starting_equity=1000)
+    summary = store.summary()
     assert summary["closed_trades"] == 1
     assert summary["unattributed_trades"] == 1
     assert summary["trades_with_incomplete_costs"] == 1
@@ -61,3 +61,44 @@ def test_invalid_closed_trade_is_rejected(tmp_path):
         assert "missing required fields" in str(exc)
     else:
         raise AssertionError("incomplete trade record must be rejected")
+
+
+
+def test_performance_metrics_are_scoped_to_one_account_and_currency(tmp_path):
+    store = TelemetryStore(tmp_path / "telemetry.sqlite3")
+    base = {
+        "terminal": "MT5", "server": "Demo-Server", "login": "123456",
+        "broker_company": "Example Broker", "currency": "USD",
+        "instrument": "EURUSD", "direction": "long", "volume": 0.1,
+        "gross_pnl": 12.0, "commission": -1.0, "swap": -0.5,
+        "costs_complete": False, "strategy_id": "baseline-v1",
+    }
+    for ticket, close_time in [("101", "2026-12-25T01:00:00+00:00"),
+                               ("102", "2026-12-25T02:00:00+00:00")]:
+        trade = dict(base, ticket=ticket, closed_at_utc=close_time)
+        store.record_closed_trade(trade)
+    account_id = stable_account_id("MT5", "Demo-Server", "123456")
+    result = store.performance_for_account(account_id, 1000, "baseline-v1")
+    assert result["currency"] == "USD"
+    assert result["performance"]["trade_count"] == 2
+    assert result["net_pnl_status"] == "PARTIAL_COSTS_NOT_FINAL"
+
+
+def test_performance_refuses_mixed_currencies_for_same_account(tmp_path):
+    store = TelemetryStore(tmp_path / "telemetry.sqlite3")
+    base = {
+        "terminal": "MT5", "server": "Demo-Server", "login": "123456",
+        "broker_company": "Example Broker", "instrument": "EURUSD",
+        "direction": "long", "volume": 0.1, "gross_pnl": 1.0,
+        "costs_complete": True, "strategy_id": "baseline-v1",
+    }
+    for ticket, currency in [("201", "USD"), ("202", "EUR")]:
+        store.record_closed_trade(dict(base, ticket=ticket, currency=currency,
+            closed_at_utc="2026-12-25T03:00:00+00:00"))
+    account_id = stable_account_id("MT5", "Demo-Server", "123456")
+    try:
+        store.performance_for_account(account_id, 1000)
+    except ValueError as exc:
+        assert "multiple currencies" in str(exc)
+    else:
+        raise AssertionError("mixed-currency aggregation must be rejected")
