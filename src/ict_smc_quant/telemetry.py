@@ -257,6 +257,7 @@ class TelemetryStore:
             "net_pnl_status": "PARTIAL_COSTS_NOT_FINAL" if unknown_costs else ("COMPLETE_REPORTED_COMPONENTS" if trade_count else "NO_TRADE_DATA"),
             "operational_events": ops_count,
             "latest_snapshot": dict(latest) if latest else None,
+            "latest_account_id": self.latest_account_id(),
             "data_status": "NO_BROKER_DATA_YET" if snapshot_count == 0 and trade_count == 0 else "OBSERVED_DATA",
         }
         return result
@@ -271,10 +272,16 @@ class TelemetryStore:
                 "SELECT DISTINCT currency FROM closed_trades WHERE account_id=?",
                 (account_id,),
             ).fetchall()
-            incomplete = db.execute(
-                "SELECT COUNT(*) FROM closed_trades WHERE account_id=? AND costs_complete=0",
-                (account_id,),
-            ).fetchone()[0]
+            if strategy_id:
+                incomplete = db.execute(
+                    "SELECT COUNT(*) FROM closed_trades WHERE account_id=? AND strategy_id=? AND costs_complete=0",
+                    (account_id, strategy_id),
+                ).fetchone()[0]
+            else:
+                incomplete = db.execute(
+                    "SELECT COUNT(*) FROM closed_trades WHERE account_id=? AND costs_complete=0",
+                    (account_id,),
+                ).fetchone()[0]
         currencies = {str(row[0]) for row in rows}
         if len(currencies) > 1:
             raise ValueError("Account history contains multiple currencies; refusing mixed-currency metrics")
