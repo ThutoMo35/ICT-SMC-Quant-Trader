@@ -74,6 +74,6 @@ void OnTimer()
       Print("Local bridge request failed. Add http://127.0.0.1:8765 to MT4 Tools > Options > Expert Advisors > Allow WebRequest. Error=", GetLastError());
       return;
    }
-   // RTT is added to the next telemetry sample in future bridge revisions.
+   g_lastBridgeRttMs = elapsed;
    if(code != 200) Print("Local bridge rejected heartbeat. HTTP=", code);
 }
