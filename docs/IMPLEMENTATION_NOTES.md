@@ -47,10 +47,9 @@ Forecast models are benchmarks only and do not authorize demo or live decisions.
 - Initial CI compile and package installation passed; the first unit-test run
   exposed a fixture that unintentionally created valid sweeps. The fixture was
   corrected and a direct ERL sweep assertion was added.
-- The corrected baseline branch CI passed compile and unit tests. Subsequent
-  hardening added event/receipt cutoff validation, stable forecast IDs,
-  immutable metadata/evidence mappings and explicit IRL/ERL classification;
-  these changes require the latest CI run before promotion.
+- The expanded implementation passed GitHub Actions compile and unit tests
+  on the corrected code revision. The final CI run is also checking the
+  immutable action pins and dependency-consistency step.
 - Tests use synthetic fixtures, not licensed market data. No empirical
   performance or profitability claim is made.
 
