@@ -1,0 +1,255 @@
+"""Loopback-only graphical broker manager and MT4 read-only bridge receiver.
+
+Run locally on the Windows host containing MetaTrader. No order APIs exist.
+The browser UI binds only to 127.0.0.1. MT4 must be a demo account and pair
+using a one-time-displayed token stored in the OS keychain.
+"""
+from __future__ import annotations
+import json, secrets, threading, time
+from math import isfinite
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+from .broker_connection import (
+    BrokerConnectionConfig, MetaTrader5ReadOnlyAdapter, OSKeyringSecretProvider,
+    TerminalKind, locate_broker,
+)
+
+UI_PATH = Path(__file__).with_name("broker_manager.html")
+PAIRING_REF = "mt4-readonly-bridge-pairing-token"
+SERVICE = OSKeyringSecretProvider
+
+
+def latency_status(snapshot: dict | None, now: float | None = None) -> dict:
+    if not snapshot:
+        return {"state": "not_connected", "heartbeat_age_ms": None, "bridge_rtt_ms": None,
+                "terminal_ping_ms": None, "jitter_ms": None}
+    now = time.time() if now is None else now
+    age = max(0.0, (now - float(snapshot.get("received_epoch", now))) * 1000)
+    interval = float(snapshot.get("heartbeat_interval_ms", 5000))
+    ping = snapshot.get("terminal_ping_ms")
+    bridge = snapshot.get("bridge_rtt_ms")
+    jitter = snapshot.get("jitter_ms")
+    severe_latency = (ping is not None and float(ping) >= 500) or (bridge is not None and float(bridge) >= 1000)
+    elevated_latency = (ping is not None and float(ping) >= 250) or (bridge is not None and float(bridge) >= 500) or (jitter is not None and float(jitter) >= 100)
+    state = "stale" if age > interval * 4 else "high_latency" if severe_latency else "lagging" if age > interval * 2 or elevated_latency else "healthy"
+    return {"state": state, "heartbeat_age_ms": round(age, 1),
+            "bridge_rtt_ms": snapshot.get("bridge_rtt_ms"),
+            "terminal_ping_ms": snapshot.get("terminal_ping_ms"),
+            "jitter_ms": snapshot.get("jitter_ms")}
+
+
+class BrokerManagerState:
+    def __init__(self):
+        self.lock = threading.RLock()
+        self.mt4_snapshot: dict | None = None
+        self.mt4_last_gap_ms: float | None = None
+        self.mt5_snapshot: dict | None = None
+        self.mt5_last_ping_ms: float | None = None
+        self.mt5_adapter = MetaTrader5ReadOnlyAdapter()
+        self.mt5_config: BrokerConnectionConfig | None = None
+        self.vault = SERVICE()
+
+    def pair_mt4(self) -> str:
+        token = secrets.token_urlsafe(32)
+        self.vault.store_secret(PAIRING_REF, token)
+        return token
+
+    def accept_mt4(self, token: str, payload: dict, received: float) -> None:
+        expected = self.vault.get_secret(PAIRING_REF)
+        if not secrets.compare_digest(token, expected):
+            raise PermissionError("MT4 bridge pairing token rejected")
+        if payload.get("is_demo") is not True:
+            raise PermissionError("Only MT4 demo accounts are accepted during integration testing")
+        required = ("broker_company", "server", "login", "currency", "balance", "equity")
+        if any(payload.get(k) in (None, "") for k in required):
+            raise ValueError("MT4 heartbeat is missing required account metadata")
+        try:
+            numeric = [float(payload.get(k, 0)) for k in ("balance", "equity", "free_margin", "terminal_ping_ms", "bridge_rtt_ms")]
+            expected_gap = float(payload.get("heartbeat_interval_ms", 5000))
+            if not all(isfinite(value) for value in numeric + [expected_gap]):
+                raise ValueError("MT4 telemetry contains a non-finite numeric value")
+            if any(value < 0 for value in numeric) or not 1000 <= expected_gap <= 30000:
+                raise ValueError("MT4 telemetry contains an invalid metric or heartbeat interval")
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Invalid MT4 telemetry values") from exc
+        with self.lock:
+            previous = self.mt4_snapshot
+            gap = (received - previous["received_epoch"]) * 1000 if previous else None
+            jitter = abs(gap - expected_gap) if gap is not None else None
+            self.mt4_last_gap_ms = jitter
+            self.mt4_snapshot = {
+                "terminal": "MT4", "broker_company": str(payload["broker_company"])[:160],
+                "server": str(payload["server"])[:160], "login": str(payload["login"])[:80],
+                "currency": str(payload["currency"])[:12], "balance": float(payload["balance"]),
+                "equity": float(payload["equity"]), "free_margin": float(payload.get("free_margin", 0)),
+                "leverage": int(payload.get("leverage", 0)), "is_demo": True,
+                "terminal_ping_ms": max(0, int(payload.get("terminal_ping_ms", 0))),
+                "bridge_rtt_ms": max(0, int(payload.get("bridge_rtt_ms", 0))),
+                "heartbeat_interval_ms": expected_gap, "received_epoch": received,
+                "observed_at_utc": datetime.now(timezone.utc).isoformat(),
+                "jitter_ms": round(jitter, 1) if jitter is not None else None,
+                "trading_allowed": bool(payload.get("trading_allowed", False)),
+            }
+
+    def refresh_mt5(self) -> None:
+        if self.mt5_adapter is None or not getattr(self.mt5_adapter, "_connected", False):
+            return
+        try:
+            mt5 = self.mt5_adapter._library()
+            terminal = mt5.terminal_info()
+            account = mt5.account_info()
+            if terminal is None or account is None:
+                self.mt5_adapter.disconnect()
+                with self.lock:
+                    self.mt5_snapshot = None
+                return
+            ping_us = int(getattr(terminal, "ping_last", 0) or 0)
+            ping_ms = round(ping_us / 1000, 1)
+            with self.lock:
+                ping_jitter = abs(ping_ms - self.mt5_last_ping_ms) if self.mt5_last_ping_ms is not None else None
+                self.mt5_last_ping_ms = ping_ms
+                if self.mt5_snapshot is not None:
+                    self.mt5_snapshot.update({
+                        "balance": float(account.balance), "equity": float(account.equity),
+                        "free_margin": float(account.margin_free),
+                        "terminal_ping_ms": ping_ms,
+                        "received_epoch": time.time(), "heartbeat_interval_ms": 5000,
+                        "bridge_rtt_ms": None, "jitter_ms": round(ping_jitter, 1) if ping_jitter is not None else None,
+                    })
+        except Exception:
+            return
+
+    def status(self) -> dict:
+        self.refresh_mt5()
+        with self.lock:
+            mt4 = dict(self.mt4_snapshot) if self.mt4_snapshot else None
+            mt5 = dict(self.mt5_snapshot) if self.mt5_snapshot else None
+        return {
+            "mt4": mt4, "mt4_latency": latency_status(mt4),
+            "mt5": mt5, "mt5_latency": latency_status(mt5),
+            "broker_matches": [m.profile.display_name for m in locate_broker(
+                (mt4 or {}).get("broker_company", (mt5 or {}).get("broker_company", "")))],
+            "execution_mode": "READ_ONLY_DEMO_VALIDATION",
+        }
+
+
+def make_handler(state: BrokerManagerState):
+    class Handler(BaseHTTPRequestHandler):
+        server_version = "ICTSMC-BrokerManager/0.1"
+        def _json(self, code: int, data: dict):
+            raw = json.dumps(data).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def _local_host(self):
+            host = self.headers.get("Host", "")
+            return host.startswith(("127.0.0.1:", "localhost:", "[::1]:")) or host in ("127.0.0.1", "localhost", "[::1]")
+
+        def do_GET(self):
+            if not self._local_host():
+                return self._json(403, {"error": "Loopback host only"})
+            path = urlparse(self.path).path
+            if path == "/":
+                body = UI_PATH.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            elif path == "/api/status":
+                self._json(200, state.status())
+            else:
+                self._json(404, {"error": "Not found"})
+
+        def do_POST(self):
+            if not self._local_host():
+                return self._json(403, {"error": "Loopback host only"})
+            origin = self.headers.get("Origin")
+            if origin and not origin.startswith(("http://127.0.0.1:", "http://localhost:")):
+                return self._json(403, {"error": "Cross-origin request rejected"})
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length <= 0 or length > 16384:
+                    return self._json(413, {"error": "Invalid request size"})
+                payload = json.loads(self.rfile.read(length))
+                path = urlparse(self.path).path
+                if path == "/api/mt4/pair":
+                    token = state.pair_mt4()
+                    return self._json(200, {"pairing_token": token,
+                        "instructions": "Copy once into the MT4 EA PairingToken input. It is stored in the OS keychain."})
+                if path == "/api/mt4/heartbeat":
+                    token = self.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+                    state.accept_mt4(token, payload, time.time())
+                    return self._json(200, {"accepted": True, "mode": "READ_ONLY"})
+                if path == "/api/mt5/connect":
+                    if payload.get("environment") != "demo":
+                        return self._json(403, {"error": "Only explicitly selected demo accounts may be paired in this milestone"})
+                    fields = ("broker_name", "server_name", "login", "password")
+                    if any(not str(payload.get(k, "")).strip() for k in fields):
+                        return self._json(400, {"error": "Broker, exact server, login and password are required"})
+                    import hashlib
+                    ref = "broker-credential-" + hashlib.sha256(
+                        f"mt5|{payload['server_name']}|{payload['login']}".encode()).hexdigest()[:24]
+                    state.vault.store_secret(ref, str(payload["password"]))
+                    config = BrokerConnectionConfig(TerminalKind.MT5, str(payload["broker_name"]),
+                        str(payload["server_name"]), str(payload["login"]), ref,
+                        str(payload.get("terminal_path") or "") or None, "demo")
+                    result = state.mt5_adapter.connect_read_only(config, state.vault)
+                    with state.lock:
+                        state.mt5_config = config
+                        state.mt5_snapshot = {
+                            "terminal": "MT5", "broker_company": result.broker_name,
+                            "server": result.server_name, "login": result.login,
+                            "currency": result.currency, "balance": result.balance,
+                            "equity": result.equity, "free_margin": result.margin_free,
+                            "leverage": result.leverage, "is_demo": True,
+                            "trading_allowed": result.trading_allowed,
+                            "account_mode": result.account_mode,
+                            "terminal_ping_ms": None, "bridge_rtt_ms": None,
+                            "heartbeat_interval_ms": 5000, "received_epoch": time.time(),
+                            "jitter_ms": None,
+                            "observed_at_utc": result.observed_at_utc,
+                        }
+                    return self._json(200, {"connected": True, "mode": "READ_ONLY_DEMO",
+                        "account": state.mt5_snapshot})
+                if path == "/api/mt5/disconnect":
+                    state.mt5_adapter.disconnect()
+                    with state.lock:
+                        state.mt5_snapshot = None
+                    return self._json(200, {"disconnected": True})
+                return self._json(404, {"error": "Not found"})
+            except PermissionError as exc:
+                return self._json(403, {"error": str(exc)})
+            except Exception as exc:
+                return self._json(400, {"error": str(exc)})
+
+        def log_message(self, fmt, *args):
+            # Avoid logging request bodies, tokens, credentials or account identifiers.
+            return
+    return Handler
+
+
+def serve(host: str = "127.0.0.1", port: int = 8765):
+    if host not in ("127.0.0.1", "localhost"):
+        raise ValueError("Broker manager must bind to loopback only")
+    server = ThreadingHTTPServer((host, port), make_handler(BrokerManagerState()))
+    print(f"Local broker manager: http://127.0.0.1:{server.server_port}")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    serve()

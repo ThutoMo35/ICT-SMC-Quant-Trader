@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ICT-SMC Quant Trader · Broker Manager</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--line:#26364e;--muted:#9aaac0;--text:#e8eef8;--accent:#63b3ed;--good:#39c58a;--warn:#f0b35c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:24px;margin:0}h2{font-size:17px;margin:0 0 14px}.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin:18px 0}.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}.status{font-size:12px;border:1px solid var(--line);padding:5px 9px;border-radius:99px}.healthy{color:var(--good)}.lagging,.stale{color:var(--warn)}.high_latency{color:#ff7070}label{display:block;color:var(--muted);font-size:13px;margin:10px 0 5px}input,select{width:100%;padding:11px;border-radius:8px;border:1px solid var(--line);background:#0b1424;color:var(--text)}button{padding:10px 14px;border:0;border-radius:8px;background:var(--accent);color:#07111d;font-weight:650;margin-top:12px;cursor:pointer}button.secondary{background:#26364e;color:var(--text)}.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}.metric{font-size:23px;font-weight:700;margin-top:8px}.small{font-size:12px;color:var(--muted)}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#08101d;padding:12px;border-radius:8px}.notice{border-left:3px solid var(--warn);padding:10px 12px;background:#211b12;color:#f2d5a7;border-radius:4px}#pairToken{display:none}footer{margin:20px 0;color:var(--muted);font-size:12px}
+</style></head><body><main>
+<header><div><h1>Broker & Account Manager</h1><div class="muted">Local terminal discovery · read-only demo pairing</div></div><span class="status">ORDER ROUTES DISABLED</span></header>
+<div class="notice" style="margin-top:18px">This milestone accepts demo accounts only. The manager has no order placement, modification or close endpoints. Do not paste credentials into ChatGPT.</div>
+<section class="grid">
+<div class="card"><h2>MT5 demo account</h2>
+<label>Broker (auto-detected after handshake; editable)</label><input id="broker" placeholder="Broker company">
+<label>Exact server name from MT5</label><input id="server" placeholder="Broker-Demo">
+<label>Account login</label><input id="login" autocomplete="off">
+<label>Password (sent only to this loopback service; stored in OS keychain)</label><input id="password" type="password" autocomplete="new-password">
+<label>Terminal executable path (optional)</label><input id="path" placeholder="Auto-detect">
+<label>Environment</label><select id="environment"><option value="demo">Demo only</option><option value="live" disabled>Live pairing disabled</option></select>
+<button onclick="connectMT5()">Connect MT5 read-only</button><button class="secondary" onclick="disconnectMT5()">Disconnect</button>
+</div>
+<div class="card"><h2>MT4 demo bridge</h2><p class="muted">Install the supplied EA in MT4, enable WebRequest for http://127.0.0.1:8765, then pair.</p>
+<button onclick="pairMT4()">Generate one-time pairing token</button>
+<div id="pairToken"><label>Copy this token into the EA's PairingToken input</label><pre id="tokenValue"></pre></div>
+<p class="small">The token is stored in the OS keychain. It is displayed once. The EA refuses non-demo accounts.</p>
+</div>
+</section>
+<section class="grid">
+<div class="card"><h2>MT4 connection & latency</h2><div id="mt4State" class="status">Not connected</div><div class="metric" id="mt4Ping">—</div><div class="small" id="mt4Details">Waiting for demo bridge heartbeat</div></div>
+<div class="card"><h2>MT5 connection & latency</h2><div id="mt5State" class="status">Not connected</div><div class="metric" id="mt5Ping">—</div><div class="small" id="mt5Details">Connect a demo terminal to begin</div></div>
+</section>
+<div class="card"><h2>Broker identification & research status</h2><div id="brokerResearch" class="muted">Broker company and server will be detected from the terminal handshake. Legal entity, regulator, account type and current terms must then be verified against the exact contracting entity's primary documents.</div></div>
+<footer>Latency is measured from terminal-reported server ping, EA-to-local-service request duration and heartbeat timing. Local bridge RTT is not the same as broker network latency.</footer>
+</main>
+<script>
+async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const j=await r.json();if(!r.ok)throw new Error(j.error||'Request failed');return j}
+function showErr(e){alert(e.message||String(e))}
+async function connectMT5(){try{const d=await api('/api/mt5/connect',{broker_name:broker.value,server_name:server.value,login:login.value,password:password.value,terminal_path:path.value,environment:environment.value});password.value='';await refresh();alert('MT5 connected in read-only demo mode.')}catch(e){password.value='';showErr(e)}}
+async function disconnectMT5(){try{await api('/api/mt5/disconnect',{});await refresh()}catch(e){showErr(e)}}
+async function pairMT4(){try{const d=await api('/api/mt4/pair',{});tokenValue.textContent=d.pairing_token;pairToken.style.display='block'}catch(e){showErr(e)}}
+function render(prefix,lat,account){const state=document.getElementById(prefix+'State'),ping=document.getElementById(prefix+'Ping'),details=document.getElementById(prefix+'Details');state.textContent=lat.state;state.className='status '+lat.state;ping.textContent=lat.terminal_ping_ms==null?'—':lat.terminal_ping_ms+' ms terminal ping';details.textContent=account?account.broker_company+' · '+account.server+' · '+account.currency+' · heartbeat age '+lat.heartbeat_age_ms+' ms · bridge RTT '+(lat.bridge_rtt_ms??'—')+' ms · jitter '+(lat.jitter_ms??'—')+' ms':'No account telemetry'}
+async function refresh(){try{const s=await api('/api/status');render('mt4',s.mt4_latency,s.mt4);render('mt5',s.mt5_latency,s.mt5);const a=s.mt4||s.mt5;if(a){broker.value=broker.value||a.broker_company;server.value=server.value||a.server;brokerResearch.textContent='Detected broker: '+a.broker_company+'; server: '+a.server+'. Research state: UNVERIFIED until exact legal entity, regulator, account schedule and current agreement are source-checked.'}}catch(e){console.warn(e)}}
+setInterval(refresh,2000);refresh();
+</script></body></html>

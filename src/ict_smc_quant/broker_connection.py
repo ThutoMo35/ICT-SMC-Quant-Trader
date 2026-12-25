@@ -120,6 +120,7 @@ class BrokerAccountSnapshot:
     connected: bool
     trading_allowed: bool
     observed_at_utc: str
+    account_mode: str = "unknown"
 
 
 @dataclass(frozen=True, slots=True)
@@ -247,6 +248,13 @@ class MetaTrader5ReadOnlyAdapter:
             if str(account.server).casefold() != config.server_name.casefold():
                 raise RuntimeError("Connected server does not match the selected server")
             from datetime import datetime, timezone
+            mode_value = getattr(account, "trade_mode", None)
+            demo_value = getattr(mt5, "ACCOUNT_TRADE_MODE_DEMO", None)
+            account_mode = "demo" if demo_value is not None and mode_value == demo_value else ("real" if mode_value is not None else "unknown")
+            if config.account_label == "demo" and account_mode != "demo":
+                raise RuntimeError("Selected demo profile but MT5 reports a non-demo or unknown account mode")
+            if config.account_label == "live":
+                raise RuntimeError("Live account pairing is disabled in this release")
             self._connected = True
             return BrokerAccountSnapshot(
                 terminal=self.terminal, broker_name=str(account.company),
@@ -256,6 +264,7 @@ class MetaTrader5ReadOnlyAdapter:
                 leverage=int(account.leverage), connected=True,
                 trading_allowed=bool(getattr(account, "trade_allowed", False)),
                 observed_at_utc=datetime.now(timezone.utc).isoformat(),
+                account_mode=account_mode,
             )
         except Exception:
             if initialized:
