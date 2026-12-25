@@ -137,6 +137,49 @@ class SecretProvider(Protocol):
     def get_secret(self, credential_ref: str) -> str: ...
 
 
+class OSKeyringSecretProvider:
+    """Store and retrieve broker passwords through the host OS keychain.
+
+    The UI should call store_secret only after an explicit user action. The
+    credential_ref is a non-secret opaque key; passwords never enter config
+    objects or logs. Refuses null/fail keyring backends.
+    """
+    SERVICE_NAME = "ict-smc-quant-trader"
+
+    def __init__(self, keyring_module=None) -> None:
+        self._keyring_module = keyring_module
+
+    def _keyring(self):
+        if self._keyring_module is None:
+            try:
+                import keyring
+            except ImportError as exc:
+                raise RuntimeError("Install the 'broker' optional extra for OS keychain support") from exc
+            self._keyring_module = keyring
+        backend = self._keyring_module.get_keyring()
+        if getattr(backend, "priority", 0) <= 0:
+            raise RuntimeError("No secure OS keychain backend is available; refusing plaintext fallback")
+        return self._keyring_module
+
+    def store_secret(self, credential_ref: str, secret: str) -> None:
+        if not credential_ref.strip() or not secret:
+            raise ValueError("credential_ref and secret are required")
+        self._keyring().set_password(self.SERVICE_NAME, credential_ref, secret)
+
+    def get_secret(self, credential_ref: str) -> str:
+        if not credential_ref.strip():
+            raise ValueError("credential_ref is required")
+        secret = self._keyring().get_password(self.SERVICE_NAME, credential_ref)
+        if not secret:
+            raise RuntimeError("No saved broker credential exists for this reference")
+        return secret
+
+    def delete_secret(self, credential_ref: str) -> None:
+        if not credential_ref.strip():
+            raise ValueError("credential_ref is required")
+        self._keyring().delete_password(self.SERVICE_NAME, credential_ref)
+
+
 class ReadOnlyBrokerAdapter(Protocol):
     terminal: TerminalKind
     def discover(self) -> TerminalDiscovery: ...
