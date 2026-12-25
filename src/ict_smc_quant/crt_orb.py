@@ -61,7 +61,8 @@ def _candidate(bar: MarketBar, kind: str, direction: str, score: int,
                evidence: dict, reference: float, invalidation: float,
                rule_version: str, zone: tuple[float, float] | None = None) -> SetupCandidate:
     identity = "|".join((bar.instrument, bar.venue, bar.timeframe,
-                         bar.timestamp.isoformat(), kind, direction, rule_version))
+                         bar.timestamp.isoformat(), kind, direction, rule_version,
+                         str(evidence.get("reference_time", ""))))
     return SetupCandidate(
         setup_id=sha256(identity.encode()).hexdigest()[:24],
         instrument=bar.instrument, venue=bar.venue, timeframe=bar.timeframe,
