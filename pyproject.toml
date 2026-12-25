@@ -15,6 +15,7 @@ mt5 = ["MetaTrader5>=5.0.45", "keyring>=25"]
 
 [project.scripts]
 ict-smc-broker = "ict_smc_quant.broker_cli:main"
+ict-smc-broker-manager = "ict_smc_quant.broker_manager:serve"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -22,3 +23,6 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
+
+[tool.setuptools.package-data]
+ict_smc_quant = ["broker_manager.html"]
