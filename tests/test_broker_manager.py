@@ -62,3 +62,16 @@ def test_latency_states_and_metrics():
             "bridge_rtt_ms": 12, "terminal_ping_ms": 34, "jitter_ms": 3}
     assert latency_status(snap, 101.0)["state"] == "healthy"
     assert latency_status(snap, 112.0)["state"] == "stale"
+
+
+def test_mt4_rejects_non_finite_telemetry():
+    s = state()
+    s.vault.store_secret("mt4-readonly-bridge-pairing-token", "correct")
+    with pytest.raises(ValueError):
+        s.accept_mt4("correct", payload(balance=float("nan")), time.time())
+
+
+def test_latency_flags_high_ping():
+    snap = {"received_epoch": 100.0, "heartbeat_interval_ms": 5000,
+            "bridge_rtt_ms": 10, "terminal_ping_ms": 650, "jitter_ms": 5}
+    assert latency_status(snap, 100.5)["state"] == "high_latency"
