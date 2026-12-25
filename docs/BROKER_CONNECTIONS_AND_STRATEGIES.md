@@ -1,10 +1,11 @@
 # Broker connections, CRT and ORB
 
 ## Connection model
-The intended user workflow is: choose MT4 or MT5; type a broker brand or select a
-match; discover the local terminal; choose the exact server shown by that
-terminal (demo/live labels matter); enter the account login; select or create a
-credential reference in the app's OS keychain/vault; run a read-only handshake;
+The local CLI workflow is: run ict-smc-broker connect; choose MT4 or MT5; type
+a broker brand or review the brand matches; enter the exact server shown by the
+terminal (demo/live labels matter); enter the account login; provide the
+password through hidden terminal input; save it under a non-secret credential
+reference in the OS keychain; run a read-only handshake;
 verify returned login, company, server and account currency; then show connection
 health and freshness.
 
@@ -69,7 +70,8 @@ Implemented in this branch:
 - Unit tests and CI checks.
 
 Not yet implemented:
-- Actual app credential-entry UI and OS keychain integration.
+- Graphical app credential-entry UI; the current local CLI prompts securely and
+  uses the OS keychain.
 - Signed MT4 bridge and MT4 terminal discovery.
 - Background terminal service, heartbeat/reconnect and multi-account lifecycle.
 - Live market data streaming, shared database attribution and risk governor.
