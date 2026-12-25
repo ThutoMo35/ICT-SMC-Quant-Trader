@@ -43,6 +43,12 @@ Forecast models are benchmarks only and do not authorize demo or live decisions.
 - No historical market dataset was supplied, so no empirical replay results
   can be reported from this branch alone.
 
+## Test history
+The first CI run exposed an incorrect warm-up test expectation: its synthetic
+rising candles formed valid rolling-high sweeps. The test was corrected to use
+a sample shorter than the required warm-up and a separate sweep-detection
+assertion was added. The corrected revision must pass CI before promotion.
+
 ## Next gates
 1. Run CI and fix failures.
 2. Add real historical candle fixtures with source licensing and provenance.
