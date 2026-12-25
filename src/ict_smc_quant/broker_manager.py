@@ -28,7 +28,12 @@ def latency_status(snapshot: dict | None, now: float | None = None) -> dict:
     now = time.time() if now is None else now
     age = max(0.0, (now - float(snapshot.get("received_epoch", now))) * 1000)
     interval = float(snapshot.get("heartbeat_interval_ms", 5000))
-    state = "healthy" if age <= interval * 2 else "lagging" if age <= interval * 4 else "stale"
+    ping = snapshot.get("terminal_ping_ms")
+    bridge = snapshot.get("bridge_rtt_ms")
+    jitter = snapshot.get("jitter_ms")
+    severe_latency = (ping is not None and float(ping) >= 500) or (bridge is not None and float(bridge) >= 1000)
+    elevated_latency = (ping is not None and float(ping) >= 250) or (bridge is not None and float(bridge) >= 500) or (jitter is not None and float(jitter) >= 100)
+    state = "stale" if age > interval * 4 else "high_latency" if severe_latency else "lagging" if age > interval * 2 or elevated_latency else "healthy"
     return {"state": state, "heartbeat_age_ms": round(age, 1),
             "bridge_rtt_ms": snapshot.get("bridge_rtt_ms"),
             "terminal_ping_ms": snapshot.get("terminal_ping_ms"),
@@ -81,7 +86,7 @@ class BrokerManagerState:
             }
 
     def refresh_mt5(self) -> None:
-        if not self.mt5_adapter._connected:
+        if self.mt5_adapter is None or not getattr(self.mt5_adapter, "_connected", False):
             return
         try:
             mt5 = self.mt5_adapter._library()
