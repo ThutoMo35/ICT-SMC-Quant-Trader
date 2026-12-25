@@ -8,8 +8,8 @@ read-only MetaTrader broker handshake foundations.
 - Naive random-walk and historical-mean forecast baselines.
 - Deterministic ICT/SMC scanner: IRL/ERL sweeps, FVG, BOS and CISD proxy.
 - Candle Range Theory (CRT) and Opening Range Breakout (ORB) setup scanners.
-- Broker-name matching, terminal discovery and MT5 read-only handshake adapter.
-  MT4 remains unavailable until its local EA bridge exists.
+- Broker-name matching, terminal discovery, MT5 read-only adapter and MT4 demo telemetry bridge scaffold.
+- Controlled self-reengineering pipeline: immutable baseline, isolated challenger candidates, walk-forward/stress gates, human approval, audit trail and rollback.
 
 ## Broker connection security
 Never paste broker passwords into ChatGPT, GitHub or source code. The planned
@@ -47,3 +47,9 @@ ict-smc-broker-manager
 Open `http://127.0.0.1:8765`. MT5 demo pairing and the MT4 read-only demo EA bridge are supported as an integration scaffold. The MT4 EA source is in `mt4/ICTSMC_ReadOnlyBridge.mq4`; compile it in MetaEditor, allow WebRequest to the loopback manager URL, generate a pairing token in the UI and paste it into the EA inputs. Never expose the manager port outside loopback.
 
 The manager has no trade placement/modification/close endpoints. CI tests do not replace terminal-specific demo integration tests. Broker company/server detection is automatic from terminal metadata, but legal entity, regulator and current terms remain unverified until primary documents and the exact account jurisdiction are researched. See `docs/GRAPHICAL_BROKER_MANAGER_MT4_BRIDGE.md`.
+
+
+## Controlled self-reengineering
+The system can evaluate isolated challenger configurations through an evidence-gated improvement lifecycle. It cannot rewrite its own source code, replace the protected ICT/SMC baseline, alter risk settings or enable trading. Candidate promotion requires out-of-sample evidence, chronological walk-forward validation, realistic costs, robustness/risk checks and explicit human approval.
+
+See [docs/SELF_REENGINEERING.md](docs/SELF_REENGINEERING.md) for the complete lifecycle, metrics, gates and rollback process. The first implementation is available as `SelfReengineeringPipeline` in `ict_smc_quant.self_improvement`.
