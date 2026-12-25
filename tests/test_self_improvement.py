@@ -1,5 +1,6 @@
 import pytest
 
+from ict_smc_quant.telemetry import TelemetryStore, stable_account_id
 from ict_smc_quant.self_improvement import (
     EvaluationEvidence, GateConfig, ImprovementStage, SelfReengineeringPipeline,
 )
@@ -133,3 +134,35 @@ def test_audit_log_is_sequenced_and_references_evidence():
     take_to_stress(p, c)
     assert [e.sequence for e in p.audit_log] == list(range(1, len(p.audit_log) + 1))
     assert all(e.candidate_id == c.candidate_id for e in p.audit_log)
+
+
+
+def test_self_improvement_observes_measured_broker_telemetry(tmp_path):
+    store = TelemetryStore(tmp_path / "telemetry.sqlite3")
+    snapshot = {
+        "terminal": "MT5", "server": "Demo-Server", "login": "123456",
+        "broker_company": "Demo Broker", "currency": "USD", "is_demo": True,
+        "balance": 1000, "equity": 1010, "free_margin": 900, "leverage": 100,
+        "observed_at_utc": "2026-12-25T00:00:00+00:00",
+    }
+    store.record_account_snapshot(snapshot, {"state": "healthy"})
+    trade = {
+        "terminal": "MT5", "server": "Demo-Server", "login": "123456",
+        "broker_company": "Demo Broker", "currency": "USD", "ticket": "5001",
+        "instrument": "EURUSD", "direction": "long",
+        "closed_at_utc": "2026-12-25T01:00:00+00:00", "volume": 0.1,
+        "gross_pnl": 15.0, "commission": -1.0, "swap": 0.0,
+        "costs_complete": False, "strategy_id": "ict-baseline-v1",
+    }
+    store.record_closed_trade(trade)
+    account_id = stable_account_id("MT5", "Demo-Server", "123456")
+    p = pipeline()
+    observation = p.observe_telemetry(
+        store, account_id, 1000, "telemetry-monitor", "ict-baseline-v1"
+    )
+    assert observation["source"] == "PERSISTED_BROKER_TELEMETRY"
+    assert observation["performance"]["trade_count"] == 1
+    assert "incomplete_transaction_cost_coverage" in observation["research_flags"]
+    assert observation["performance"]["net_pnl"] == 14.0
+    assert p.status()["candidate_count"] == 0
+    assert p.audit_log[-1].stage == ImprovementStage.OBSERVED
