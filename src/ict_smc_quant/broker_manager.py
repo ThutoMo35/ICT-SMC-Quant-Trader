@@ -57,6 +57,7 @@ class BrokerManagerState:
         db_path = os.environ.get("ICTSMC_TELEMETRY_DB", str(Path.home() / ".ict_smc_quant" / "telemetry.sqlite3"))
         self.telemetry = telemetry_store or TelemetryStore(db_path)
         self._mt5_history_deals_seen: set[str] = set()
+        self._mt5_history_last_sync_epoch = 0.0
 
     def _record_snapshot(self, snapshot: dict | None) -> None:
         if not snapshot:
@@ -75,6 +76,10 @@ class BrokerManagerState:
     def _sync_mt5_closed_deals(self, mt5) -> None:
         if not getattr(mt5, "history_deals_get", None):
             return
+        now_epoch = time.time()
+        if now_epoch - self._mt5_history_last_sync_epoch < 30:
+            return
+        self._mt5_history_last_sync_epoch = now_epoch
         now = datetime.now(timezone.utc)
         try:
             deals = mt5.history_deals_get(now - timedelta(days=30), now)
