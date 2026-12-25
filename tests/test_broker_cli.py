@@ -1,5 +1,3 @@
-from unittest.mock import patch
-
 from ict_smc_quant import broker_cli
 
 
@@ -46,5 +44,10 @@ def test_main_handles_keyboard_interrupt(monkeypatch, capsys):
     assert "Connection cancelled" in capsys.readouterr().out
 
 
-def test_cli_help_exits_cleanly(capsys):
-    assert broker_cli.main(["--help"]) is None
+def test_cli_help_exits_cleanly():
+    try:
+        broker_cli.main(["--help"])
+    except SystemExit as exc:
+        assert exc.code == 0
+    else:
+        raise AssertionError("--help must exit after printing usage")
