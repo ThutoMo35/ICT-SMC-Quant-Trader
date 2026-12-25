@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+from datetime import datetime, timezone
 from hashlib import sha256
 import json
 from types import MappingProxyType
@@ -28,6 +29,7 @@ FORBIDDEN_DOMAINS = frozenset({
 
 
 class ImprovementStage(str, Enum):
+    OBSERVED = "observed"
     PROPOSED = "proposed"
     SHADOW_TESTED = "shadow_tested"
     WALK_FORWARD_VALIDATED = "walk_forward_validated"
@@ -137,6 +139,61 @@ class SelfReengineeringPipeline:
         self.audit_log: list[AuditEvent] = []
         self.active_candidate_id: str | None = None
         self._previous_active_candidate_id: str | None = None
+        self.telemetry_observations: list[dict] = []
+
+    def observe_telemetry(self, telemetry_store, account_id: str,
+                          starting_equity: float, actor: str,
+                          strategy_id: str | None = None) -> dict:
+        """Capture measured broker outcomes and emit research flags, never orders.
+
+        Operational observations may trigger investigation. They cannot bypass
+        independent walk-forward, stress and human-approval gates.
+        """
+        if not actor.strip():
+            raise ValueError("Telemetry observer identity is required")
+        account_metrics = telemetry_store.performance_for_account(
+            account_id, starting_equity, strategy_id
+        )
+        summary = telemetry_store.summary()
+        perf = account_metrics["performance"]
+        flags: list[str] = []
+        if perf["trade_count"] == 0:
+            flags.append("no_closed_trade_history")
+        if account_metrics["trades_with_incomplete_costs"]:
+            flags.append("incomplete_transaction_cost_coverage")
+        if strategy_id is None:
+            flags.append("strategy_attribution_not_isolated")
+        if perf["trade_count"] and perf["expectancy"] <= 0:
+            flags.append("non_positive_realized_expectancy")
+        latest = summary.get("latest_snapshot") or {}
+        if latest and latest.get("connection_state") != "healthy":
+            flags.append("broker_connection_degradation")
+        prior = next((item for item in reversed(self.telemetry_observations)
+                      if item["account_id"] == account_id and item["strategy_id"] == (strategy_id or "all")), None)
+        if prior:
+            old_expectancy = prior["performance"]["expectancy"]
+            if old_expectancy > 0 and perf["expectancy"] < old_expectancy * 0.8:
+                flags.append("realized_expectancy_deterioration")
+            if perf["max_drawdown_pct"] > prior["performance"]["max_drawdown_pct"] + 0.05:
+                flags.append("drawdown_expansion")
+        captured_at = datetime.now(timezone.utc).isoformat()
+        observation_id = "obs-" + sha256(
+            (account_id + "|" + str(strategy_id or "all") + "|" + captured_at).encode()
+        ).hexdigest()[:20]
+        observation = {
+            "observation_id": observation_id, "captured_at_utc": captured_at,
+            "account_id": account_id, "strategy_id": strategy_id or "all",
+            "currency": account_metrics.get("currency"),
+            "performance": perf,
+            "cost_coverage_status": account_metrics["net_pnl_status"],
+            "operational_event_count": summary.get("operational_events", 0),
+            "latest_snapshot": latest, "research_flags": flags,
+            "source": "PERSISTED_BROKER_TELEMETRY",
+        }
+        self.telemetry_observations.append(observation)
+        self._audit(observation_id, ImprovementStage.OBSERVED, actor,
+                    "Measured broker telemetry captured; flags: " + (", ".join(flags) or "none"))
+        return observation
 
     @property
     def protected_baseline_sha256(self) -> str:
