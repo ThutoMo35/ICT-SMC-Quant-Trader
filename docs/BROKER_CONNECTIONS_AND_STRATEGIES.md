@@ -76,3 +76,11 @@ Not yet implemented:
 - Any trading or order-routing operation.
 
 Never enter real broker credentials into this repository or chat.
+
+
+## Validation record
+The branch CI is configured to compile the package, run all unit tests and
+check dependency consistency. Synthetic CRT/ORB and broker-contract tests do
+not validate a real broker connection or strategy profitability. A real MT5
+handshake must be tested on the user's supported Windows host against a demo
+server. MT4 remains blocked until its bridge is implemented and reviewed.
