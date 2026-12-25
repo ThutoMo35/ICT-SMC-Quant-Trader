@@ -1,0 +1,178 @@
+"""Deterministic Candle Range Theory and Opening Range Breakout scanners."""
+from __future__ import annotations
+from dataclasses import dataclass
+from datetime import time
+from hashlib import sha256
+from typing import Iterable
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from .contracts import MarketBar, SetupCandidate, SetupState
+
+
+@dataclass(frozen=True, slots=True)
+class CRTConfig:
+    reference_bars: int = 1
+    max_age_bars: int = 12
+    minimum_range: float = 0.0
+    rule_version: str = "crt-range-v1"
+
+    def __post_init__(self) -> None:
+        if self.reference_bars < 1 or self.max_age_bars < 1:
+            raise ValueError("CRT reference_bars and max_age_bars must be positive")
+        if self.minimum_range < 0:
+            raise ValueError("minimum_range cannot be negative")
+
+
+@dataclass(frozen=True, slots=True)
+class ORBConfig:
+    timezone: str = "America/New_York"
+    session_start: str = "09:30"
+    opening_range_bars: int = 15
+    max_session_minutes: int = 390
+    breakout_buffer: float = 0.0
+    require_retest: bool = False
+    rule_version: str = "orb-session-v1"
+
+    def __post_init__(self) -> None:
+        try:
+            ZoneInfo(self.timezone)
+        except ZoneInfoNotFoundError as exc:
+            raise ValueError(f"unknown timezone: {self.timezone}") from exc
+        try:
+            hour, minute = (int(part) for part in self.session_start.split(":"))
+            time(hour, minute)
+        except (ValueError, TypeError) as exc:
+            raise ValueError("session_start must use HH:MM") from exc
+        if self.opening_range_bars < 1 or self.max_session_minutes < 1:
+            raise ValueError("ORB range bars and session duration must be positive")
+        if self.breakout_buffer < 0:
+            raise ValueError("breakout_buffer cannot be negative")
+
+
+def _validate(bars: list[MarketBar]) -> None:
+    if any(not b.is_closed for b in bars):
+        raise ValueError("strategy scanners accept closed bars only")
+    if any(b.timestamp >= bars[i + 1].timestamp for i, b in enumerate(bars[:-1])):
+        raise ValueError("bars must be strictly chronological")
+    if len({(b.instrument, b.venue, b.timeframe) for b in bars}) > 1:
+        raise ValueError("scan accepts one instrument/venue/timeframe series at a time")
+
+
+def _candidate(bar: MarketBar, kind: str, direction: str, score: int,
+               evidence: dict, reference: float, invalidation: float,
+               rule_version: str, zone: tuple[float, float] | None = None) -> SetupCandidate:
+    identity = "|".join((bar.instrument, bar.venue, bar.timeframe,
+                         bar.timestamp.isoformat(), kind, direction, rule_version,
+                         str(evidence.get("reference_time", ""))))
+    return SetupCandidate(
+        setup_id=sha256(identity.encode()).hexdigest()[:24],
+        instrument=bar.instrument, venue=bar.venue, timeframe=bar.timeframe,
+        setup_type=kind, direction=direction, detected_at=bar.timestamp,
+        evidence_score=min(100, score),
+        evidence={**evidence, "score_is_probability": False},
+        reference_level=reference, invalidation_level=invalidation,
+        entry_zone_low=zone[0] if zone else None,
+        entry_zone_high=zone[1] if zone else None,
+        state=SetupState.WATCHLIST, rule_version=rule_version,
+    )
+
+
+def scan_crt(bars: Iterable[MarketBar], config: CRTConfig | None = None) -> list[SetupCandidate]:
+    """Detect a reference range raid/reclaim within its configured validity window.
+
+    The reference range is built from the preceding N closed bars. Each later
+    bar up to max_age_bars can raid one side and reclaim it. The opposite
+    boundary is a theoretical draw, not a promised target.
+    """
+    cfg = config or CRTConfig()
+    data = list(bars)
+    _validate(data)
+    found: list[SetupCandidate] = []
+    for ref_end in range(cfg.reference_bars - 1, len(data) - 1):
+        reference = data[ref_end - cfg.reference_bars + 1:ref_end + 1]
+        ref_high = max(item.high for item in reference)
+        ref_low = min(item.low for item in reference)
+        if ref_high - ref_low < cfg.minimum_range:
+            continue
+        ref_time = reference[0].timestamp.isoformat()
+        last_index = min(len(data), ref_end + cfg.max_age_bars + 1)
+        for i in range(ref_end + 1, last_index):
+            bar = data[i]
+            shared_evidence = {
+                "reference_time": ref_time,
+                "reference_bars": cfg.reference_bars,
+                "reference_high": ref_high,
+                "reference_low": ref_low,
+                "age_bars": i - ref_end,
+            }
+            if bar.high > ref_high and bar.close < ref_high:
+                found.append(_candidate(
+                    bar, "crt_bearish_range_reversal", "bearish", 65,
+                    {**shared_evidence, "crt": "high_raid_reclaim",
+                     "opposite_range_draw": ref_low, "sweep_extreme": bar.high},
+                    ref_high, bar.high, cfg.rule_version, (ref_low, ref_high)))
+            if bar.low < ref_low and bar.close > ref_low:
+                found.append(_candidate(
+                    bar, "crt_bullish_range_reversal", "bullish", 65,
+                    {**shared_evidence, "crt": "low_raid_reclaim",
+                     "opposite_range_draw": ref_high, "sweep_extreme": bar.low},
+                    ref_low, bar.low, cfg.rule_version, (ref_low, ref_high)))
+    unique = {item.setup_id: item for item in found}
+    return sorted(unique.values(), key=lambda item: (item.detected_at, item.setup_id))
+
+def scan_orb(bars: Iterable[MarketBar], config: ORBConfig | None = None) -> list[SetupCandidate]:
+    """Detect close-confirmed breaks of the first N bars after local session start.
+
+    IANA timezone conversion handles DST. Market holidays and early closes are
+    not inferred; users must configure the correct exchange session calendar.
+    """
+    cfg = config or ORBConfig()
+    data = list(bars)
+    _validate(data)
+    zone = ZoneInfo(cfg.timezone)
+    hour, minute = (int(part) for part in cfg.session_start.split(":"))
+    sessions: dict[str, list[MarketBar]] = {}
+    for bar in data:
+        local = bar.timestamp.astimezone(zone)
+        if local.time().replace(tzinfo=None) < time(hour, minute):
+            continue
+        sessions.setdefault(local.date().isoformat(), []).append(bar)
+
+    found: list[SetupCandidate] = []
+    for session_date, session_bars in sessions.items():
+        if len(session_bars) <= cfg.opening_range_bars:
+            continue
+        opening = session_bars[:cfg.opening_range_bars]
+        range_high = max(item.high for item in opening)
+        range_low = min(item.low for item in opening)
+        range_end = opening[-1].timestamp
+        for bar in session_bars[cfg.opening_range_bars:]:
+            local = bar.timestamp.astimezone(zone)
+            elapsed = (local.hour * 60 + local.minute) - (hour * 60 + minute)
+            if elapsed > cfg.max_session_minutes:
+                break
+            if bar.close > range_high + cfg.breakout_buffer:
+                if cfg.require_retest and bar.low > range_high + cfg.breakout_buffer:
+                    continue
+                found.append(_candidate(
+                    bar, "orb_bullish_breakout", "bullish", 60,
+                    {"orb": "close_above_opening_range", "session_date": session_date,
+                     "timezone": cfg.timezone, "opening_range_end": range_end.isoformat(),
+                     "opening_range_high": range_high, "opening_range_low": range_low,
+                     "retest_required": cfg.require_retest},
+                    range_high, range_low, cfg.rule_version,
+                    (range_high, range_high + cfg.breakout_buffer)))
+                break
+            if bar.close < range_low - cfg.breakout_buffer:
+                if cfg.require_retest and bar.high < range_low - cfg.breakout_buffer:
+                    continue
+                found.append(_candidate(
+                    bar, "orb_bearish_breakout", "bearish", 60,
+                    {"orb": "close_below_opening_range", "session_date": session_date,
+                     "timezone": cfg.timezone, "opening_range_end": range_end.isoformat(),
+                     "opening_range_high": range_high, "opening_range_low": range_low,
+                     "retest_required": cfg.require_retest},
+                    range_low, range_high, cfg.rule_version,
+                    (range_low - cfg.breakout_buffer, range_low)))
+                break
+    unique = {item.setup_id: item for item in found}
+    return sorted(unique.values(), key=lambda item: item.detected_at)

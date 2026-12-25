@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ict-smc-quant-trader"
+version = "0.2.0"
+description = "Research-only ICT/SMC scanning, forecasting and broker handshake contracts"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+broker = ["keyring>=25"]
+mt5 = ["MetaTrader5>=5.0.45", "keyring>=25"]
+
+[project.scripts]
+ict-smc-broker = "ict_smc_quant.broker_cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
