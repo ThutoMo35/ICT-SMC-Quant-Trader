@@ -53,3 +53,9 @@ The manager has no trade placement/modification/close endpoints. CI tests do not
 The system can evaluate isolated challenger configurations through an evidence-gated improvement lifecycle. It cannot rewrite its own source code, replace the protected ICT/SMC baseline, alter risk settings or enable trading. Candidate promotion requires out-of-sample evidence, chronological walk-forward validation, realistic costs, robustness/risk checks and explicit human approval.
 
 See [docs/SELF_REENGINEERING.md](docs/SELF_REENGINEERING.md) for the complete lifecycle, metrics, gates and rollback process. The first implementation is available as `SelfReengineeringPipeline` in `ict_smc_quant.self_improvement`.
+
+
+## Broker and operational telemetry
+The broker manager persists demo-account snapshots, heartbeat/latency events and MT5 closing-deal observations into a local SQLite WAL database. MT5 deal ingestion is idempotent; incomplete cost coverage and unknown strategy attribution are explicitly flagged. MT4 heartbeat telemetry is persisted, while MT4 closed-trade history awaits broker-timezone normalization. See [docs/TELEMETRY_INTEGRATION.md](docs/TELEMETRY_INTEGRATION.md).
+
+Set `ICTSMC_TELEMETRY_DB` to override the default local database path. View persisted counts at `http://127.0.0.1:8765/api/telemetry/summary`. No telemetry is uploaded to a cloud service.
