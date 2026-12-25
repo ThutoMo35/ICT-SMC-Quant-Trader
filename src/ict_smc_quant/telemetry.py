@@ -10,6 +10,7 @@ from dataclasses import asdict
 from datetime import datetime, timezone, timedelta
 import hashlib
 import json
+from math import isfinite
 from pathlib import Path
 import sqlite3
 from typing import Any
@@ -127,6 +128,11 @@ class TelemetryStore:
         event_key = hashlib.sha256(
             f"{terminal}|{account_id}|{observed}|{snapshot.get('equity')}".encode()
         ).hexdigest()
+        numeric = [snapshot.get(k, 0) for k in ("balance", "equity", "free_margin", "leverage")]
+        if not all(isfinite(float(v)) for v in numeric):
+            raise ValueError("Account snapshot contains non-finite numeric values")
+        safe_snapshot = dict(snapshot)
+        safe_snapshot.pop("login", None)
         with self._connect() as db:
             cur = db.execute("""
                 INSERT OR IGNORE INTO account_snapshots
@@ -142,7 +148,7 @@ class TelemetryStore:
                   float(snapshot.get("free_margin", 0)), int(snapshot.get("leverage", 0)),
                   latency.get("terminal_ping_ms"), latency.get("bridge_rtt_ms"),
                   latency.get("jitter_ms"), latency.get("heartbeat_age_ms"),
-                  str(latency.get("state", "unknown")), self._json(snapshot)))
+                  str(latency.get("state", "unknown")), self._json(safe_snapshot)))
             return cur.rowcount == 1
 
     def record_closed_trade(self, trade: dict) -> bool:
@@ -159,11 +165,16 @@ class TelemetryStore:
         commission_cost = -float(trade.get("commission", 0.0))
         swap_cost = -float(trade.get("swap", 0.0))
         funding_cost = -float(trade.get("funding", 0.0))
+        numeric = [trade["gross_pnl"], trade.get("volume", 0.0), commission_cost, swap_cost, funding_cost]
+        if not all(isfinite(float(v)) for v in numeric) or float(trade.get("volume", 0.0)) < 0:
+            raise ValueError("Closed-trade telemetry contains invalid numeric values")
         spread = trade.get("spread_cost")
         slippage = trade.get("slippage_cost")
         costs_complete = bool(trade.get("costs_complete", False))
         strategy_id = str(trade.get("strategy_id") or "unattributed")
         attribution = "attributed" if strategy_id != "unattributed" else "unattributed"
+        safe_trade = dict(trade)
+        safe_trade.pop("login", None)
         with self._connect() as db:
             cur = db.execute("""
                 INSERT OR IGNORE INTO closed_trades
@@ -183,7 +194,7 @@ class TelemetryStore:
                   float(spread) if spread is not None else None,
                   float(slippage) if slippage is not None else None,
                   int(costs_complete), strategy_id, attribution,
-                  str(trade.get("source", terminal)), self._json(trade)))
+                  str(trade.get("source", terminal)), self._json(safe_trade)))
             return cur.rowcount == 1
 
     def record_operational_event(self, *, source: str, component: str,
