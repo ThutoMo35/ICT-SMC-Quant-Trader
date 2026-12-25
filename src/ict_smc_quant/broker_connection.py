@@ -234,9 +234,11 @@ class MetaTrader5ReadOnlyAdapter:
         kwargs = {"login": int(config.login), "password": password, "server": config.server_name}
         if config.terminal_path:
             kwargs["path"] = config.terminal_path
+        initialized = False
         try:
             if not mt5.initialize(**kwargs):
                 raise RuntimeError(f"MT5 handshake failed: {mt5.last_error()}")
+            initialized = True
             account = mt5.account_info()
             if account is None:
                 raise RuntimeError(f"MT5 connected but account_info unavailable: {mt5.last_error()}")
@@ -255,7 +257,12 @@ class MetaTrader5ReadOnlyAdapter:
                 trading_allowed=bool(getattr(account, "trade_allowed", False)),
                 observed_at_utc=datetime.now(timezone.utc).isoformat(),
             )
+        except Exception:
+            if initialized:
+                mt5.shutdown()
+            raise
         finally:
+            kwargs.pop("password", None)
             password = None  # Best-effort reference release; Python cannot guarantee zeroization.
 
     def disconnect(self) -> None:
