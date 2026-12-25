@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import os
 from datetime import timedelta
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from .broker_connection import (
     BrokerConnectionConfig, MetaTrader5ReadOnlyAdapter, OSKeyringSecretProvider,
@@ -245,6 +245,19 @@ def make_handler(state: BrokerManagerState):
                 self._json(200, state.status())
             elif path == "/api/telemetry/summary":
                 self._json(200, state.telemetry.summary())
+            elif path == "/api/telemetry/performance":
+                query = parse_qs(urlparse(self.path).query)
+                account_id = query.get("account_id", [""])[0]
+                equity_text = query.get("starting_equity", [""])[0]
+                if not account_id or not equity_text:
+                    return self._json(400, {"error": "account_id and starting_equity query parameters are required"})
+                try:
+                    result = state.telemetry.performance_for_account(
+                        account_id, float(equity_text), query.get("strategy_id", [None])[0]
+                    )
+                except (TypeError, ValueError) as exc:
+                    return self._json(400, {"error": str(exc)})
+                self._json(200, result)
             else:
                 self._json(404, {"error": "Not found"})
 
