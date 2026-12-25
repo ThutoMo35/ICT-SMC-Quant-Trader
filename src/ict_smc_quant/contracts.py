@@ -1,9 +1,11 @@
 """Validated, immutable contracts shared by scanner and forecast modules."""
 from __future__ import annotations
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 from math import isfinite
+from types import MappingProxyType
 from typing import Optional
 
 
@@ -35,17 +37,19 @@ class MarketBar:
             raise ValueError("instrument, venue and timeframe are required")
         _utc(self.timestamp, "timestamp")
         _utc(self.received_at, "received_at")
+        if self.received_at < self.timestamp:
+            raise ValueError("received_at cannot precede event timestamp")
         values = (self.open, self.high, self.low, self.close, self.volume)
         if not all(isfinite(v) for v in values):
             raise ValueError("OHLCV values must be finite")
         if self.volume < 0:
             raise ValueError("volume cannot be negative")
+        if self.volume_type not in {"tick", "exchange_traded", "unknown"}:
+            raise ValueError("volume_type must be tick, exchange_traded or unknown")
         if self.high < max(self.open, self.close, self.low):
             raise ValueError("high must be >= open, close and low")
         if self.low > min(self.open, self.close, self.high):
             raise ValueError("low must be <= open, close and high")
-        if self.received_at < self.timestamp:
-            raise ValueError("received_at cannot precede event timestamp")
 
 
 class ForecastDirection(str, Enum):
@@ -63,6 +67,7 @@ class ForecastRecord:
     horizon_bars: int
     issued_at: datetime
     data_cutoff_at: datetime
+    data_received_cutoff_at: datetime
     model_name: str
     model_version: str
     expected_return: float
@@ -74,13 +79,15 @@ class ForecastRecord:
     confidence: Optional[float] = None
     actual_return: Optional[float] = None
     evaluation_status: str = "pending"
-    metadata: dict = field(default_factory=dict)
+    metadata: Mapping[str, object] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        _utc(self.issued_at, "issued_at")
-        _utc(self.data_cutoff_at, "data_cutoff_at")
-        if self.data_cutoff_at > self.issued_at:
-            raise ValueError("forecast data cutoff cannot be after issue time")
+        for name in ("issued_at", "data_cutoff_at", "data_received_cutoff_at"):
+            _utc(getattr(self, name), name)
+        if self.data_cutoff_at > self.data_received_cutoff_at:
+            raise ValueError("data receipt cutoff cannot precede market event cutoff")
+        if self.data_received_cutoff_at > self.issued_at:
+            raise ValueError("forecast cannot use data received after issue time")
         if self.horizon_bars < 1:
             raise ValueError("horizon_bars must be >= 1")
         nums = (self.expected_return, self.volatility_forecast, self.lower_quantile,
@@ -93,6 +100,7 @@ class ForecastRecord:
             raise ValueError("quantiles must be ordered")
         if self.confidence is not None and not 0 <= self.confidence <= 1:
             raise ValueError("confidence must be between 0 and 1")
+        object.__setattr__(self, "metadata", MappingProxyType(dict(self.metadata)))
 
 
 class SetupState(str, Enum):
@@ -112,7 +120,7 @@ class SetupCandidate:
     direction: str
     detected_at: datetime
     evidence_score: int
-    evidence: dict
+    evidence: Mapping[str, object]
     reference_level: float
     invalidation_level: float
     entry_zone_low: Optional[float] = None
@@ -126,6 +134,12 @@ class SetupCandidate:
             raise ValueError("evidence_score must be between 0 and 100")
         if self.direction not in {"bullish", "bearish"}:
             raise ValueError("direction must be bullish or bearish")
-        if self.entry_zone_low is not None and self.entry_zone_high is not None:
-            if self.entry_zone_low > self.entry_zone_high:
-                raise ValueError("entry zone low cannot exceed high")
+        levels = [self.reference_level, self.invalidation_level]
+        levels.extend(x for x in (self.entry_zone_low, self.entry_zone_high) if x is not None)
+        if not all(isfinite(x) for x in levels):
+            raise ValueError("setup price levels must be finite")
+        if (self.entry_zone_low is None) != (self.entry_zone_high is None):
+            raise ValueError("entry zone requires both low and high")
+        if self.entry_zone_low is not None and self.entry_zone_low > self.entry_zone_high:
+            raise ValueError("entry zone low cannot exceed high")
+        object.__setattr__(self, "evidence", MappingProxyType(dict(self.evidence)))
