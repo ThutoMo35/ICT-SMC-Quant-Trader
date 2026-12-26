@@ -19,6 +19,7 @@ from .research_pipeline import (
 )
 from .scanner import ScannerConfig, scan_bars
 from .storage import CanonicalStore, SCHEMA_VERSION
+from .neural_ecosystem import (ARCHITECTURES, ArchitectureSpec, ModelCard, ModelLink, ModelRole, ModelStage, NeuralModelRegistry, catalogue_digest)
 from .market_theory import (
     ExecutionSchedule, LiquidityDiagnostics, OrderFlowDiagnostics, RetailDisposition,
     SquareRootImpact, almgren_chriss_schedule, liquidity_diagnostics,
@@ -40,6 +41,7 @@ __all__ = [
     "SquareRootImpact", "almgren_chriss_schedule", "liquidity_diagnostics",
     "order_flow_diagnostics", "retail_disposition", "square_root_market_impact",
     "theory_catalogue",
+    "ARCHITECTURES", "ArchitectureSpec", "ModelCard", "ModelLink", "ModelRole", "ModelStage", "NeuralModelRegistry", "catalogue_digest",
     "DataQualityIssue", "DataQualityReport", "ResearchCycle", "ResearchEvent",
     "run_research_cycle", "validate_market_series", "CanonicalStore", "SCHEMA_VERSION",
 ]
