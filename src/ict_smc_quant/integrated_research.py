@@ -29,7 +29,7 @@ def assess(bars, *, as_of, estimates=(), observations=(), outcomes=(), cost_bps=
         raise ValueError("15 minute series required")
     stamp=b[-1].timestamp+step
     candidates=scan_bars(b)
-    evidence=[Evidence(c.setup_id,"ict_smc",c.setup_id,key[0],key[1],c.direction,c.detected_at+step)
+    evidence=[Evidence(c.setup_id,"ict_smc",c.setup_id,key[0],key[1],1 if c.direction=='bullish' else -1,c.detected_at+step)
               for c in candidates if c.detected_at==b[-1].timestamp]
     overlay=map_overlays(b)
     zones=entry_context(b)
