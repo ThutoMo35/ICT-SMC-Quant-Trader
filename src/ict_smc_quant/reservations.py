@@ -1,35 +1,195 @@
-"""Atomic in-process simulation reservations. No broker access."""
+"""Single-process, shared simulation account. No broker operations."""
+from contextlib import contextmanager
 from dataclasses import replace
+from datetime import timedelta
+from math import fsum, isfinite
 from threading import RLock
-from .risk_boundary import evaluate
+
+from .risk_boundary import Snapshot, evaluate
+
+
+def _allocate(s, p, sign):
+    units = p.quantity * p.multiplier * p.fx_to_account
+    loss = abs(p.entry - p.stop) * units + p.cost_and_gap_reserve
+    return replace(s, reserved_loss=max(0, s.reserved_loss + sign * loss),
+                   gross_notional=max(0, s.gross_notional + sign * p.entry * units),
+                   free_margin=s.free_margin - sign * p.required_margin)
+
 
 class ReservationBook:
-    def __init__(self, snapshot, limits):
-        self._snapshot=snapshot
-        self._limits=limits
-        self._lock=RLock()
-        self._orders={}
+    def __init__(self, snapshot, limits, *, account_source=None):
+        self._snapshot = snapshot
+        self._limits = limits
+        self._lock = RLock()
+        self._orders = {}
+        self._clock = snapshot.observed_at
+        self._account_source = account_source
+        self._reconciling = False
+        self._marks = {}
+        self._marked_peak = snapshot.peak_equity
+
+    def reconcile(self, now):
+        """Renew freshness only from the configured replay account source."""
+        if self._account_source is None:
+            raise RuntimeError("no account source configured")
+        with self._lock:
+            if self._reconciling:
+                raise RuntimeError("account renewal in progress")
+            self._reconciling = True
+        try:
+            observed = self._account_source()
+            with self._lock:
+                current = self._snapshot
+                if (type(observed) is not Snapshot or observed.account != current.account
+                        or observed.observed_at.utcoffset() != timedelta(0)
+                        or now.utcoffset() != timedelta(0) or now < self._clock
+                        or not current.observed_at < observed.observed_at <= now
+                        or observed.observed_at < self._clock
+                        or (now - observed.observed_at).total_seconds() > self._limits.max_age_seconds
+                        or observed.healthy is not True or observed.kill_switch is not False
+                        or replace(observed, observed_at=current.observed_at) != current):
+                    raise ValueError("account snapshot failed reconciliation")
+                self._advance(now)
+                self._snapshot = replace(current, observed_at=observed.observed_at)
+        except Exception:
+            self.halt()
+            raise
+        finally:
+            with self._lock:
+                self._reconciling = False
+
+    def _marked(self, base):
+        # The cash ledger already reserves the original stop and cost buffer.
+        # Translate that budget to the current mark without charging P&L twice.
+        pnl = fsum(item[1] for item in self._marks.values())
+        gross_delta = fsum(item[2] for item in self._marks.values())
+        equity = base.equity + pnl
+        return replace(base, equity=equity,
+                       peak_equity=max(base.peak_equity, self._marked_peak, equity),
+                       free_margin=base.free_margin + min(0.0, pnl),
+                       gross_notional=max(0.0, base.gross_notional + gross_delta),
+                       reserved_loss=max(0.0, base.reserved_loss + pnl))
+
+    @property
+    def marked_snapshot(self):
+        with self._lock:
+            return self._marked(self._snapshot)
+
+    def mark(self, order_id, now, price, cost):
+        with self._lock:
+            p = self._require(order_id, "filled")
+            units = p.quantity * p.multiplier * p.fx_to_account
+            delta = (price - p.entry) * units
+            net = (delta if p.side == "buy" else -delta) - cost
+            if not (isfinite(price) and price > 0 and isfinite(net)
+                    and 0 <= cost <= p.cost_and_gap_reserve
+                    and (price > p.stop if p.side == "buy" else price < p.stop)):
+                self.halt()
+                raise ValueError("invalid open position mark")
+            self._advance(now)
+            self._marks[order_id] = (now, net, delta)
+
+    def _authorize(self, proposal, base, now):
+        if self._reconciling:
+            return ("account_renewal_pending",)
+        if any((now - mark[0]).total_seconds() > self._limits.max_age_seconds
+               for mark in self._marks.values()):
+            return ("stale_position_mark",)
+        return evaluate(proposal, self._marked(base), self._limits, now, mode="simulation")
+
+
+    def _advance(self, now):
+        if now.utcoffset() != timedelta(0) or now < self._clock:
+            raise ValueError("account events must be chronological UTC")
+        self._clock = now
+
+    @contextmanager
+    def quote_batch(self, now):
+        """Serialize each quote's exits and entries against account operations."""
+        with self._lock:
+            self._advance(now)
+            try:
+                yield
+                self._marked_peak = self._marked(self._snapshot).peak_equity
+            except Exception:
+                self.halt()
+                raise
+
+    def halt(self):
+        """Latch an account-wide halt. Protective exits remain available."""
+        with self._lock:
+            self._snapshot = replace(self._snapshot, kill_switch=True)
+
     def reserve(self, order_id, proposal, now):
         with self._lock:
-            if not isinstance(order_id,str) or not order_id.strip():
+            if not isinstance(order_id, str) or not order_id.strip():
                 return ("invalid_id",)
             if order_id in self._orders:
                 return ("duplicate_order",)
-            reasons=evaluate(proposal,self._snapshot,self._limits,now,mode="simulation")
-            if reasons: return reasons
-            loss=abs(proposal.entry-proposal.stop)*proposal.quantity*proposal.multiplier*proposal.fx_to_account+proposal.cost_and_gap_reserve
-            notional=proposal.entry*proposal.quantity*proposal.multiplier*proposal.fx_to_account
-            self._snapshot=replace(self._snapshot,reserved_loss=self._snapshot.reserved_loss+loss,gross_notional=self._snapshot.gross_notional+notional,free_margin=self._snapshot.free_margin-proposal.required_margin)
-            self._orders[order_id]=(proposal,loss,notional,"pending")
+            if now.utcoffset() != timedelta(0) or now < self._clock:
+                return ("invalid_clock",)
+            reasons = self._authorize(proposal, self._snapshot, now)
+            if reasons:
+                return reasons
+            self._advance(now)
+            self._snapshot = _allocate(self._snapshot, proposal, 1)
+            self._orders[order_id] = (proposal, "pending")
             return ()
+
+    def _require(self, order_id, expected):
+        proposal, state = self._orders[order_id]
+        if state != expected:
+            raise ValueError("invalid transition")
+        return proposal
+
     def transition(self, order_id, state):
         with self._lock:
-            p,loss,notional,old=self._orders[order_id]
-            if old!="pending" or state not in ("filled","cancelled","expired"):
-                raise ValueError("invalid transition")
-            if state!="filled":
-                self._snapshot=replace(self._snapshot,reserved_loss=max(0,self._snapshot.reserved_loss-loss),gross_notional=max(0,self._snapshot.gross_notional-notional),free_margin=self._snapshot.free_margin+p.required_margin)
-            self._orders[order_id]=(p,loss,notional,state)
+            p = self._require(order_id, "pending")
+            if state not in ("cancelled", "expired"):
+                raise ValueError("use fill with a timestamp and execution price")
+            self._snapshot = _allocate(self._snapshot, p, -1)
+            self._orders[order_id] = (p, state)
+
+    def fill(self, order_id, now, price):
+        """Reprice and reauthorize atomically, excluding only this reservation."""
+        with self._lock:
+            p = self._require(order_id, "pending")
+            self._advance(now)
+            base = _allocate(self._snapshot, p, -1)
+            actual = replace(p, entry=price)
+            reasons = self._authorize(actual, base, now)
+            if reasons:
+                self._snapshot = base
+                self._orders[order_id] = (p, "cancelled")
+                return reasons
+            self._snapshot = _allocate(base, actual, 1)
+            self._orders[order_id] = (actual, "filled")
+            self._marks[order_id] = (now, 0.0, 0.0)
+            return ()
+
+    def settle(self, order_id, now, price, cost=0.0):
+        """Realize the full exit once. The risk buffer is not a fee."""
+        with self._lock:
+            p = self._require(order_id, "filled")
+            if not (isfinite(price) and price > 0 and isfinite(cost) and cost >= 0):
+                raise ValueError("invalid settlement")
+            direction = 1 if p.side == "buy" else -1
+            net = direction * (price - p.entry) * (p.quantity * p.multiplier * p.fx_to_account) - cost
+            base = _allocate(self._snapshot, p, -1)
+            equity = base.equity + net
+            margin = base.free_margin + net
+            if not all(map(isfinite, (net, equity, margin))):
+                self.halt()
+                raise ValueError("settlement overflow")
+            self._advance(now)
+            self._snapshot = replace(base, equity=equity, free_margin=margin,
+                                     peak_equity=max(base.peak_equity, equity),
+                                     healthy=base.healthy and equity > 0 and margin >= 0)
+            del self._marks[order_id]
+            self._orders[order_id] = (p, "closed")
+            return net
+
     @property
     def snapshot(self):
-        with self._lock: return self._snapshot
+        with self._lock:
+            return self._snapshot

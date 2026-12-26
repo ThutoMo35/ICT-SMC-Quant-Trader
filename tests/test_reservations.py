@@ -19,5 +19,5 @@ def test_lifecycle():
     assert book.snapshot==S
     with pytest.raises(ValueError): book.transition("a","filled")
     assert book.reserve("b",P,T)==()
-    book.transition("b","filled")
+    assert book.fill("b", T, P.entry) == ()
     assert book.snapshot.reserved_loss==11

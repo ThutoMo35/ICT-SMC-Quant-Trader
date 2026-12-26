@@ -1,7 +1,7 @@
 """Conservative quote-based limit-order research simulation, no broker calls."""
 from dataclasses import dataclass
 from datetime import datetime
-from math import isfinite
+from math import isfinite, ulp
 
 @dataclass(frozen=True)
 class Quote:
@@ -11,6 +11,15 @@ class Quote:
     def __post_init__(self):
         if self.at.utcoffset() is None or not all(isfinite(x) for x in (self.bid,self.ask)) or not 0<self.bid<=self.ask:
             raise ValueError("invalid quote")
+
+def spread_exceeds(quote: Quote, cap: float) -> bool:
+    """Allow one price ULP for subtraction at an exact spread boundary."""
+    if not isfinite(cap) or cap < 0:
+        raise ValueError("invalid spread limit")
+    if cap == 0:
+        return quote.ask > quote.bid
+    return quote.ask - quote.bid > cap + ulp(quote.ask)
+
 
 def simulate_limit(quotes, *, side, limit, submitted_at, expires_at, stop, target, max_spread):
     """Touch is only a hypothetical fill, not proof of liquidity or queue priority."""
@@ -31,7 +40,7 @@ def simulate_limit(quotes, *, side, limit, submitted_at, expires_at, stop, targe
         exit_quote=q.bid if side=="buy" else q.ask
         if (exit_quote<=stop if side=="buy" else exit_quote>=stop):
             return ("invalidated",None)
-        if q.ask-q.bid>max_spread: continue
+        if spread_exceeds(q, max_spread): continue
         if (executable<=limit if side=="buy" else executable>=limit):
             return ("hypothetical_touch",limit)
     return ("unresolved",None)
