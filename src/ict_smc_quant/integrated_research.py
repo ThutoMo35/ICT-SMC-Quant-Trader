@@ -2,6 +2,7 @@
 from datetime import timedelta
 from math import isfinite
 from .scanner import scan_bars
+from .structure_context import structure
 from .strategy_overlay import map_overlays
 from .entry_context import entry_context, momentum
 from .reversal_features import features
@@ -42,5 +43,5 @@ def assess(bars, *, as_of, estimates=(), observations=(), outcomes=(), cost_bps=
         instrument=key[0],venue=key[1],cost_bps=cost_bps)
     return dict(available_at=stamp.isoformat(),assessment=result,
         technical=dict(overlays=overlay,zones=zones,reversal=reversal,momentum=mom,
-                       consolidation=geometry,cups=cups),
+                       consolidation=geometry,cups=cups,structure=structure(b,as_of=as_of)),
         learning=learn(outcomes,as_of),execution_authorized=False)
