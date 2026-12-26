@@ -3,7 +3,7 @@ import json
 import unittest
 import zipfile
 
-from ict_smc_quant.multimedia import decode_batch, decode_bytes, detect_media_type
+from ict_smc_quant.multimedia import decode_batch, decode_bytes, decode_paths, detect_media_type
 
 
 class MultimediaDecoderTests(unittest.TestCase):
@@ -36,6 +36,16 @@ class MultimediaDecoderTests(unittest.TestCase):
         batch = decode_batch([("ok.txt", b"ok"), ("bad.json", b"{broken"), ("also.txt", b"done")])
         self.assertEqual(len(batch.decoded), 2)
         self.assertEqual(len(batch.failures), 1)
+
+    def test_multi_path_batch(self):
+        with tempfile.TemporaryDirectory() as folder:
+            first = Path(folder) / "a.txt"
+            second = Path(folder) / "b.json"
+            first.write_text("one", encoding="utf-8")
+            second.write_text('{"two": 2}', encoding="utf-8")
+            result = decode_paths([first, second])
+            self.assertEqual(len(result.decoded), 2)
+            self.assertEqual(result.failures, ())
 
     def test_size_limit(self):
         with self.assertRaisesRegex(ValueError, "maximum size"):
