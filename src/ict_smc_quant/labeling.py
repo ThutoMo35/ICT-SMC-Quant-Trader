@@ -35,8 +35,11 @@ class TripleBarrierConfig:
     rollover_end_hour_utc: int = 23
     rollover_spread_multiplier: float = 1.5
     fee_rate: float = 0.0
+    trailing_distance_r: float | None = None
 
     def __post_init__(self) -> None:
+        if self.trailing_distance_r is not None and (not isfinite(self.trailing_distance_r) or self.trailing_distance_r <= 0):
+            raise ValueError("invalid trailing distance")
         if not isfinite(self.take_profit_r) or self.take_profit_r <= 0:
             raise ValueError("take_profit_r must be positive")
         if not isfinite(self.stop_loss_r) or self.stop_loss_r <= 0:
@@ -64,7 +67,7 @@ class TripleBarrierLabel:
     exit_price: float
     take_profit_price: float
     stop_loss_price: float
-    outcome: Literal["take_profit", "stop_loss", "vertical"]
+    outcome: Literal["take_profit", "stop_loss", "vertical", "censored"]
     label: int
     net_return: float
     bars_held: int
@@ -120,6 +123,8 @@ def triple_barrier_label(
     if not eligible:
         raise ValueError("no post-signal bars available")
     entry_bar = eligible[0]
+    if abs(entry_mid - entry_bar.open) > max(1e-12, entry_bar.open * 1e-9):
+        raise ValueError("entry midpoint must match next bar open")
     historical_entry_spread, entry_rollover = _effective_spread(entry_bar, spread_map, cfg)
     if abs(historical_entry_spread - entry_spread * (
         cfg.rollover_spread_multiplier if entry_rollover else 1.0
@@ -128,13 +133,16 @@ def triple_barrier_label(
     direction = 1 if setup.direction == "bullish" else -1
     effective_entry_spread = historical_entry_spread
     entry = entry_mid + direction * effective_entry_spread / 2
-    risk = abs(entry - setup.invalidation_level)
+    risk = direction * (entry - setup.invalidation_level)
     if risk <= 0:
         raise ValueError("entry and setup invalidation must define positive risk")
     tp = entry + direction * cfg.take_profit_r * risk
     sl = entry - direction * cfg.stop_loss_r * risk
+    if min(entry, tp, sl) <= 0 or not all(isfinite(x) for x in (entry, tp, sl)):
+        raise ValueError("invalid executable barriers")
+    initial_sl = sl
     examined = eligible[:cfg.max_holding_bars]
-    outcome = "vertical"
+    outcome = "vertical" if len(examined) == cfg.max_holding_bars else "censored"
     exit_bar = examined[-1]
     exit_spread = 0.0
     exit_price = exit_bar.close
@@ -146,23 +154,31 @@ def triple_barrier_label(
         half = spread / 2
         executable_high = bar.high - half if direction == 1 else bar.high + half
         executable_low = bar.low - half if direction == 1 else bar.low + half
+        executable_open = bar.open - direction * half
+        if min(executable_low, executable_open) <= 0:
+            raise ValueError("nonpositive executable quote")
         stop_hit = executable_low <= sl if direction == 1 else executable_high >= sl
         target_hit = executable_high >= tp if direction == 1 else executable_low <= tp
         if stop_hit:
-            outcome, exit_bar, exit_price = "stop_loss", bar, sl
+            outcome, exit_bar, exit_price = "stop_loss", bar, min(sl, executable_open) if direction == 1 else max(sl, executable_open)
             break
         if target_hit:
             outcome, exit_bar, exit_price = "take_profit", bar, tp
             break
         exit_bar = bar
         exit_price = bar.close - half if direction == 1 else bar.close + half
+        # Update only after the completed bar; never retroactively trigger.
+        if cfg.trailing_distance_r is not None:
+            proposed = exit_price - direction * cfg.trailing_distance_r * risk
+            if proposed > 0:
+                sl = max(sl, proposed) if direction == 1 else min(sl, proposed)
     gross = direction * (exit_price - entry) / entry
     net = gross - 2 * cfg.fee_rate
     return TripleBarrierLabel(
         setup_id=setup.setup_id, instrument=setup.instrument, direction=setup.direction,
         entry_time=entry_bar.timestamp, exit_time=exit_bar.timestamp,
         entry_price=entry, exit_price=exit_price, take_profit_price=tp,
-        stop_loss_price=sl, outcome=outcome, label=int(outcome == "take_profit" and net > 0),
+        stop_loss_price=initial_sl, outcome=outcome, label=int(outcome == "take_profit" and net > 0),
         net_return=net, bars_held=next(i for i, b in enumerate(examined) if b.timestamp == exit_bar.timestamp) + 1,
         entry_spread=effective_entry_spread, exit_spread=exit_spread,
         rollover_penalty_applied=rollover_applied,
