@@ -10,6 +10,7 @@ from .mirror_descent import replay
 from .scanner import scan_bars
 from .execution_engine import ExecutionEngine, Intent
 from .continuous_learning import Outcome, learn
+from .directional_intelligence import decide
 
 class UnifiedRuntime:
     def __init__(self, book, instrument, venue, *, quote_currency, account_currency,
@@ -25,7 +26,7 @@ class UnifiedRuntime:
         self.last = None
 
     def cycle(self, adapter, bars, *, now, forecast, rates, proposal, target,
-              loss_history=(), cost_bps=6, version="paper-v1"):
+              loss_history=(), cost_bps=6, version="paper-v1", directional_context=None):
         # Forecast is a trusted research callback, never an execution callback.
         if now.utcoffset()!=timedelta(0) or (self.last is not None and now<=self.last):
             raise ValueError("nonmonotonic decision clock")
@@ -62,6 +63,11 @@ class UnifiedRuntime:
         directions={c.direction for c in candidates}
         if len(directions)!=1 or directions!={"bullish" if proposal.side=="buy" else "bearish"}:
             return result
+        # Optional challenger evidence is diagnostic only; never changes frozen baseline.
+        if directional_context is not None:
+            context=dict(directional_context)
+            context["ict_direction"]=1 if proposal.side=="buy" else -1
+            result["directional_shadow"]=decide(**context)
         if self.quote_currency!=self.account_currency:
             # Existing settlement fixes FX at entry. Block until exit-time FX is supported.
             result["status"]="blocked_dynamic_fx_settlement"
