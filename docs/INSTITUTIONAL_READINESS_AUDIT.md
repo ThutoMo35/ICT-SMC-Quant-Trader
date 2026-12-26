@@ -39,7 +39,7 @@ or performance assessment.
 
 ### P1 — data and portfolio foundations
 1. **Partially closed:** versioned SQLite migrations now persist normalized OHLCV bars with UTC event/receipt times, source ID, content digest and idempotent conflict handling. Still absent: source connector ingestion, late/gap quarantine, retention, backup/restore drills and a production database service.
-2. **Partially closed:** append-only SQLite research events now connect to immutable graph nodes and typed directed edges with basic neighbor traversal. The unified market-event ontology, full strategy/model/account/fill attribution, graph query layer and HCIDM integration remain absent.
+2. **Partially closed:** append-only SQLite research events now connect to immutable graph nodes and typed directed edges with basic neighbor traversal. The graph currently links decoded source artifacts and data snapshots to research events, with directed neighbor traversal. The full strategy/model/account/fill attribution ontology, advanced graph query layer and HCIDM integration remain absent.
 3. Portfolio aggregation is absent: multi-instrument positions, cross-margin, contract multipliers, inverse contracts, funding, swaps, fees, FX conversion and venue-specific margin rules are not modelled.
 4. Risk stress testing is currently a simple explicit weighted long-only return shock. Correlation, volatility regime, gaps, spread widening, slippage, market impact, funding, margin and liquidation cascades are not included.
 5. Forecast validation is not yet production-grade: no purged/embargoed walk-forward framework, calibration curves, Brier/log scores, confidence intervals, regime segmentation, drift alarms or challenger governance.
