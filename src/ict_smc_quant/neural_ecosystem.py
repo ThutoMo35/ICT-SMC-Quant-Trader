@@ -296,6 +296,31 @@ class NeuralModelRegistry:
         return tuple(ARCHITECTURES[k] for k in sorted(ARCHITECTURES))
 
 
+@dataclass(frozen=True, slots=True)
+class ArchitectureLink:
+    """Canonical architecture-to-family edge; does not instantiate a model."""
+    source_key: str
+    target_key: str
+    relation: str = "member_of"
+
+
+def resolve_architecture_key(key_or_alias: str) -> str:
+    """Resolve a canonical key or display alias without creating duplicate entries."""
+    key = key_or_alias.strip().lower()
+    resolved = ARCHITECTURE_ALIASES.get(key, key)
+    if resolved not in ARCHITECTURES:
+        raise KeyError(key_or_alias)
+    return resolved
+
+
+def architecture_links() -> tuple[ArchitectureLink, ...]:
+    """Return one deterministic family-membership edge for every canonical entry."""
+    return tuple(
+        ArchitectureLink(spec.key, f"family:{spec.family}")
+        for spec in sorted(ARCHITECTURES.values(), key=lambda item: item.key)
+    )
+
+
 def catalogue_digest() -> str:
     payload = [
         {"key": x.key, "name": x.name, "family": x.family, "role": x.role.value,
