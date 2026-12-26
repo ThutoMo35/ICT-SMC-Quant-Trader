@@ -4,6 +4,8 @@ from .broker_connection import (
     MetaTrader5ReadOnlyAdapter, MT4ReadOnlyBridgeAdapter, OSKeyringSecretProvider, TerminalKind, locate_broker,
 )
 from .contracts import ForecastRecord, MarketBar, SetupCandidate
+from .dataset_catalog import DatasetCatalog, DatasetIdentity, IngestionReceipt, cross_validate_tick_quotes
+from .dataset_adapters import m1_bid_to_market_bars, persist_m1_bid_dataset
 from .broker_policy import (BrokerRule, BrokerTermsProfile, ComplianceDecision, Permission, TermsEvidence, arbitrage_gate, assess_activity)
 from .risk_metrics import (ClosedTrade, PerformanceMetrics, TradePlan, build_trade_plan, performance_metrics, probability_of_ruin)
 from .risk_advanced import (
@@ -28,6 +30,8 @@ from .market_theory import (
 )
 
 __all__ = [
+    "DatasetCatalog", "DatasetIdentity", "IngestionReceipt", "cross_validate_tick_quotes",
+    "m1_bid_to_market_bars", "persist_m1_bid_dataset",
     "BrokerRule", "BrokerTermsProfile", "ComplianceDecision", "Permission", "TermsEvidence", "arbitrage_gate", "assess_activity",
     "ClosedTrade", "PerformanceMetrics", "TradePlan", "build_trade_plan", "performance_metrics", "probability_of_ruin",
     "CoverageBacktest", "KellySizing", "RiskAdjustedMetrics", "StressResult", "TailRisk",

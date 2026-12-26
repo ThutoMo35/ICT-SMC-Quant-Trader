@@ -47,6 +47,11 @@ class ResearchCycleTests(unittest.TestCase):
         cycle = run_research_cycle(bars, issued_at=issued, scanner_config=cfg)
         self.assertEqual(cycle.pipeline_version, PIPELINE_VERSION)
         self.assertEqual(cycle.status, "research_complete")
+        serial_cycle = run_research_cycle(
+            bars, issued_at=issued, scanner_config=cfg, dataset_serial="DS-20250101-000001"
+        )
+        self.assertEqual(serial_cycle.dataset_serial, "DS-20250101-000001")
+        self.assertNotEqual(serial_cycle.cycle_id, cycle.cycle_id)
         self.assertEqual(len(cycle.forecasts), 2)
         self.assertTrue(all(e.source_digest for e in cycle.events))
         self.assertEqual(cycle.cycle_id, run_research_cycle(
