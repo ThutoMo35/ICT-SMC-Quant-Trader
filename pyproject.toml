@@ -21,6 +21,11 @@ orchestration = ["langchain[mcp]>=1.4.0", "langgraph>=1.0"]
 [project.scripts]
 ict-smc-broker = "ict_smc_quant.broker_cli:main"
 
+ict-smc-broker-manager = "ict_smc_quant.broker_manager:serve"
+
+[tool.setuptools.package-data]
+ict_smc_quant = ["broker_manager.html"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
