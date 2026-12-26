@@ -28,6 +28,7 @@ class LinkedEventGraphTests(unittest.TestCase):
         self.assertEqual(neighbors[0]["relation"], "decoded_into")
 
     def test_nodes_and_edges_are_immutable(self):
+        self.store.link_graph_nodes("file:abc", "artifact:abc", "decoded_into", created_at=self.stamp)
         with self.assertRaises(sqlite3.IntegrityError):
             self.store._connection.execute(
                 "UPDATE graph_nodes SET node_type='changed' WHERE node_id='file:abc'")
