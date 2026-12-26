@@ -171,7 +171,12 @@ class DatasetCatalog:
                 root.mkdir(parents=True, exist_ok=False)
                 ds.write_dataset(
                     table, base_dir=str(root), format="parquet",
-                    partitioning=["instrument", "year", "month"],
+                    partitioning=ds.partitioning(
+                        pa.schema([pa.field("instrument", pa.string()),
+                                   pa.field("year", pa.int64()),
+                                   pa.field("month", pa.int64())]),
+                        flavor="hive",
+                    ),
                     basename_template="part-{i}.parquet",
                     existing_data_behavior="error",
                 )
