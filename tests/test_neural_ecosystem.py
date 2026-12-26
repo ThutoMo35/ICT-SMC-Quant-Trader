@@ -2,7 +2,7 @@ import unittest
 
 from ict_smc_quant.neural_ecosystem import (
     ARCHITECTURES, ModelCard, ModelLink, ModelStage, NeuralModelRegistry,
-    catalogue_digest,
+    catalogue_digest, architecture_links, resolve_architecture_key,
 )
 
 
@@ -16,6 +16,13 @@ class NeuralEcosystemTests(unittest.TestCase):
         self.assertEqual(len(ARCHITECTURES), len(set(ARCHITECTURES)))
         self.assertEqual(len(ARCHITECTURES), len(set(ARCHITECTURES)))
         self.assertEqual(len(catalogue_digest()), 64)
+
+    def test_all_architectures_are_linked_once_to_a_family(self):
+        links = architecture_links()
+        self.assertEqual(len(links), len(ARCHITECTURES))
+        self.assertEqual(len({link.source_key for link in links}), len(ARCHITECTURES))
+        self.assertTrue(all(link.target_key.startswith("family:") for link in links))
+        self.assertEqual(resolve_architecture_key("feedforward_neural_network"), "mlp")
 
     def test_catalogue_spans_required_families(self):
         families = {spec.family for spec in ARCHITECTURES.values()}
