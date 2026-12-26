@@ -14,6 +14,9 @@ read-only MetaTrader broker handshake foundations.
 - Candle Range Theory (CRT) and Opening Range Breakout (ORB) setup scanners.
 - Broker-name matching, terminal discovery and MT5 read-only handshake adapter.
   MT4 remains unavailable until its local EA bridge exists.
+- Streaming Dukascopy BI5 and Bid/Ask CSV/CSV.GZ parsers with UTC checks,
+  instrument-specific price scaling, source-file SHA-256 provenance and
+  malformed/out-of-order quote rejection (`docs/BID_ASK_TICK_PARSER.md`).
 
 ## Broker connection security
 Never paste broker passwords into ChatGPT, GitHub or source code. The planned
