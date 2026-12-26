@@ -16,7 +16,7 @@ def make_bars(closes):
         stamp = base + timedelta(minutes=5 * index)
         bars.append(MarketBar(
             instrument="BTCUSDT", venue="BINANCE_FUTURES", timeframe="M5",
-            timestamp=stamp, received_at=stamp + timedelta(seconds=1),
+            timestamp=stamp, received_at=stamp + timedelta(minutes=5, seconds=1),
             open=close - 0.2, high=close + 0.5, low=close - 0.5,
             close=close, volume=100 + index, volume_type="exchange_traded",
         ))

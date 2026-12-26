@@ -13,7 +13,7 @@ def series(step):
     for i in range(40):
         price = 1.10 + step*i
         t = T + timedelta(minutes=5*i)
-        result.append(MarketBar("EURUSD", "synthetic", "M5", t, t,
+        result.append(MarketBar("EURUSD", "synthetic", "M5", t, t+timedelta(minutes=5),
                                 price, price+0.0002, price-0.0002, price,
                                 100, "tick"))
     return result
