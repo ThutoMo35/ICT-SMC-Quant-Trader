@@ -18,6 +18,7 @@ from .research_pipeline import (
     run_research_cycle, validate_market_series,
 )
 from .scanner import ScannerConfig, scan_bars
+from .storage import CanonicalStore, SCHEMA_VERSION
 from .market_theory import (
     ExecutionSchedule, LiquidityDiagnostics, OrderFlowDiagnostics, RetailDisposition,
     SquareRootImpact, almgren_chriss_schedule, liquidity_diagnostics,
@@ -40,5 +41,5 @@ __all__ = [
     "order_flow_diagnostics", "retail_disposition", "square_root_market_impact",
     "theory_catalogue",
     "DataQualityIssue", "DataQualityReport", "ResearchCycle", "ResearchEvent",
-    "run_research_cycle", "validate_market_series",
+    "run_research_cycle", "validate_market_series", "CanonicalStore", "SCHEMA_VERSION",
 ]
