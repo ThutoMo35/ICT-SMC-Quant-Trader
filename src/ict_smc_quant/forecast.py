@@ -45,6 +45,8 @@ def forecast_baselines(bars: Iterable[MarketBar], horizon_bars: int = 1,
         raise ValueError("bars must be strictly chronological")
     if len({(b.instrument, b.venue, b.timeframe) for b in data}) > 1:
         raise ValueError("forecast_baselines accepts one instrument/venue/timeframe series")
+    if any(min(bar.open, bar.high, bar.low, bar.close) <= 0 for bar in data):
+        raise ValueError("forecast requires positive prices")
     closes = [bar.close for bar in data]
     returns = _returns(closes)
     avg = mean(returns) if returns else 0.0
@@ -54,11 +56,11 @@ def forecast_baselines(bars: Iterable[MarketBar], horizon_bars: int = 1,
     hi = _quantile(returns, 0.95) * sqrt(horizon_bars)
     issued = issued_at or datetime.now(timezone.utc)
     cutoff = data[-1].timestamp
-    receipt_cutoff = data[-1].received_at
+    receipt_cutoff = max(bar.received_at for bar in data)
     if issued.utcoffset() is None or issued.utcoffset().total_seconds() != 0:
         raise ValueError("issued_at must be UTC")
     if receipt_cutoff > issued:
-        raise ValueError("last input bar was received after forecast issue time")
+        raise ValueError("an input bar was received after forecast issue time")
     mean_horizon = (1.0 + avg) ** horizon_bars - 1.0
     outputs = []
     for model_name, expected in (("naive_random_walk", 0.0),
