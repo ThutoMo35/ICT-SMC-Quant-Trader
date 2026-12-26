@@ -207,6 +207,19 @@ _EXPANDED_ARCHITECTURES = (
 )
 _ARCHITECTURES = _ARCHITECTURES + _EXPANDED_ARCHITECTURES
 
+# Quantitative-trading specialists absent from the general architecture list.
+# These are unique canonical entries; existing TCN/WaveNet/TFT/GAT/GCN/LSTM/GRU,
+# Perceiver, VAE/DAE, GAN/diffusion, BNN, PPO/SAC and DQN entries are reused.
+_QUANT_SPECIALISTS = (
+    ArchitectureSpec("nbeats", "N-BEATS", "forecast_decomposition", ModelRole.FORECAST, ("time_series",), ("interpretable_trend_and_seasonality_forecasting",), ("point-in-time windows and scale-aware walk-forward evaluation",), 1),
+    ArchitectureSpec("nhits", "N-HiTS", "forecast_decomposition", ModelRole.FORECAST, ("time_series",), ("multi_scale_hierarchical_forecasting",), ("point-in-time windows and scale-aware walk-forward evaluation",), 1),
+    ArchitectureSpec("deeplob", "DeepLOB (CNN-LSTM)", "lob_microstructure", ModelRole.CLASSIFICATION, ("level2_order_book", "order_flow_sequence"), ("order_book_imbalance_and_short_horizon_midprice_classification",), ("requires timestamped L2/L3 snapshots, event sequencing, queue-aware costs and venue-specific data",), 2),
+    ArchitectureSpec("cnn_soft_attention", "CNN with Soft Attention", "lob_microstructure", ModelRole.CLASSIFICATION, ("level2_order_book", "time_series"), ("local_microstructure_pattern_attention",), ("causal attention mask and measured hardware latency required",), 2),
+    ArchitectureSpec("dueling_dqn", "Dueling Double DQN", "reinforcement_learning", ModelRole.EXECUTION_RESEARCH, ("simulator_state",), ("discrete_execution_action_research",), ("paper-simulator-only; calibrated queue position, fills, fees and slippage required",), 4),
+    ArchitectureSpec("timegan", "TimeGAN", "generative", ModelRole.REPRESENTATION, ("time_series",), ("synthetic_market_path_research",), ("synthetic paths must be segregated from observed evidence and used only for stress research",), 4),
+)
+_ARCHITECTURES = _ARCHITECTURES + _QUANT_SPECIALISTS
+
 # Display-name aliases point to canonical keys; aliases are not duplicate registry entries.
 ARCHITECTURE_ALIASES: Mapping[str, str] = MappingProxyType({
     "feedforward_neural_network": "mlp", "convolutional_neural_network": "cnn",
