@@ -8,6 +8,7 @@ read-only MetaTrader broker handshake foundations.
 - Evidence-based institutional readiness audit: `docs/INSTITUTIONAL_READINESS_AUDIT.md` (research prototype; not approved for demo/live execution).
 - Immutable market, forecast and setup contracts.
 - Cohesive research pipeline: market-data quality gate, deterministic scanner and forecast orchestration, source digests and immutable research events.
+- Canonical SQLite persistence: versioned migrations, idempotent OHLCV storage, immutable research-event ledger and content-conflict detection (`docs/CANONICAL_DATA_STORE.md`).
 - Naive random-walk and historical-mean forecast baselines.
 - Deterministic ICT/SMC scanner: IRL/ERL sweeps, FVG, BOS and CISD proxy.
 - Candle Range Theory (CRT) and Opening Range Breakout (ORB) setup scanners.
