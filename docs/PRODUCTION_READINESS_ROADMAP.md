@@ -28,7 +28,7 @@ BERT, LSTM, KNN, DQN and QNN have appeared in earlier project architecture discu
 
 ## Current repair gate
 
-- [ ] Fix malformed import line in `tests/test_ingestion.py` (literal escaped newline caused Python compile failure).
+- [x] Fix malformed import line in `tests/test_ingestion.py` (literal escaped newline caused Python compile failure); exact-head CI verification remains pending.
 - [ ] Run compile check, full pytest suite and dependency consistency check on the exact latest branch head.
 - [ ] Record exact commit SHA, workflow run URL, test count and conclusion here.
 - [ ] Inspect and repair any further failures before adding another major subsystem.
@@ -68,6 +68,10 @@ BERT, LSTM, KNN, DQN and QNN have appeared in earlier project architecture discu
 - [ ] Report confidence intervals, regime segmentation, turnover/cost sensitivity and model stability.
 
 ### Stage B: first neural models
+- [x] Add 42-entry neural architecture catalogue covering feed-forward, recurrent, convolutional, attention, graph, language, generative, unsupervised, reinforcement-learning, ensemble and experimental families. This is a catalogue/contract, not numerical model implementations.
+- [x] Add immutable model-card lifecycle stages and provenance requirements for trained-or-later entries.
+- [x] Add typed directed model-to-model relationship registry and stable architecture-catalogue digest (in-memory only).
+- [ ] Persist model registry and synchronize model nodes/links into canonical event graph.
 - [ ] Implement MLP as first nonlinear benchmark on versioned engineered features.
 - [ ] Implement GRU and LSTM sequence models as separate challengers.
 - [ ] Implement causal TCN and benchmark against GRU/LSTM.
