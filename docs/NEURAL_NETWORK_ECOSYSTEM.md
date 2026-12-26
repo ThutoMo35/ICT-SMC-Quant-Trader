@@ -72,3 +72,22 @@ Forecast models: MAE/RMSE, directional diagnostics, interval coverage and calibr
 8. Add generative models for scenario research only.
 9. Add reinforcement learning only after realistic paper simulation.
 10. Consider quantum models only if a reproducible benchmark shows advantage over classical baselines.
+
+## Quantitative-trading architecture routing
+
+The expanded general catalogue is supplemented by six task-specific canonical variants, without duplicating their component architectures:
+
+| Bottleneck | Canonical route | Required evidence / boundary |
+|---|---|---|
+| Fast intraday price forecasting | TCN, WaveNet, N-BEATS, N-HiTS; TFT/Transformer and Mamba/S4 challengers | Causal bars/features, measured inference latency, purged walk-forward results |
+| L2/L3 order-book microstructure | DeepLOB (CNN-LSTM), CNN with soft attention | Timestamped depth snapshots, event sequencing, queue/fill model and venue-specific costs |
+| Cross-asset relationships | GAT, GCN, GraphSAGE, ST-GNN; Perceiver/Perceiver IO for heterogeneous modalities | Point-in-time graph edges, survivorship-safe universe, modality timestamps and provenance |
+| Execution research and sizing | PPO/SAC actor-critic, DQN/Double/Dueling DQN | Event-driven paper simulator only; realistic fees, spread, latency, partial fills, queue position and market impact |
+| Regime and uncertainty filtering | DAE/VAE, SOM, Bayesian neural network | Calibrated uncertainty, out-of-distribution tests, false-positive cost and drift monitoring |
+| Synthetic stress research | TimeGAN, conditional GAN, diffusion | Synthetic data is clearly labelled and never substitutes for observed market evidence |
+
+Architecture names do not imply a claimed performance advantage. Any quoted latency target (including sub-50ms) must be benchmarked on the actual hardware, batch size, data path and inference runtime; it is not assumed by this catalogue. Dropout values are tunable hyperparameters, not universal prescriptions. Log returns, volatility-scaled/normalized features and fractional-differentiated features may be evaluated, but stationarity must be tested rather than assumed.
+
+### Model-to-pipeline assignment
+
+Each model card should declare its bottleneck, instrument universe, venue, input depth, forecast horizon, execution mode, feature-schema digest, training-data digest and hardware/runtime profile. Models publish advisory forecasts or diagnostics only. Forecasting models do not size live positions; RL agents do not route orders; uncertainty scores do not override the hard risk governor. HCIDM retains reasoning authority over the unified event graph, and the independent fail-closed risk governor remains the sole execution authorization authority.
