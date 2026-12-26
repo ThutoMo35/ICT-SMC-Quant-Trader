@@ -7,7 +7,7 @@ historical estimators, not guarantees; use representative, point-in-time data.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import erfc, exp, isfinite, log, sqrt
+from math import ceil, erfc, exp, isfinite, log, sqrt
 from statistics import mean
 from typing import Iterable
 
@@ -46,14 +46,22 @@ class TailRisk:
 
 
 def historical_tail_risk(returns: Iterable[float], confidence: float = 0.95) -> TailRisk:
-    """Historical one-period VaR/ES; ES averages observations at or beyond VaR."""
+    """Historical one-period VaR/ES using the worst empirical tail observations.
+
+    VaR uses linear-interpolated empirical quantiles. ES averages the worst
+    ceil((1-confidence)*n) realized losses, avoiding an empty tail when every
+    observation is profitable and avoiding a VaR interpolation/tail mismatch.
+    Reported risk magnitudes are floored at zero.
+    """
     data = _series(returns, "returns")
     if not 0.5 < confidence < 1:
         raise ValueError("confidence must be between 0.5 and 1")
     losses = [-x for x in data]
-    var = _quantile(losses, confidence)
-    tail = [x for x in losses if x >= var]
-    return TailRisk(confidence, max(0.0, var), max(0.0, mean(tail)), len(data))
+    var = max(0.0, _quantile(losses, confidence))
+    tail_count = max(1, ceil((1.0 - confidence) * len(losses)))
+    worst_losses = sorted(losses, reverse=True)[:tail_count]
+    expected_shortfall = max(0.0, mean(worst_losses))
+    return TailRisk(confidence, var, expected_shortfall, len(data))
 
 
 @dataclass(frozen=True, slots=True)
