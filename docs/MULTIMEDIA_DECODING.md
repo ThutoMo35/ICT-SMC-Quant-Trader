@@ -31,7 +31,7 @@ metadata and warnings. Batch and per-file byte limits prevent unbounded input.
   as instructions for the trading system or risk governor.
 
 ## Integration
-Decoded file digests and extracted text can be indexed as research artifacts.
+Use \`register_decoded_file\` to add source-file and decoded-artifact nodes to the canonical provenance graph, linked by a typed \`decoded_into\` edge. Decoded file digests and extracted text can be indexed as research artifacts.
 A future event-graph integration should represent each source file and decoded
 artifact as separate provenance-linked nodes. This module itself does not mutate
 market bars, strategies, accounts or execution state.
