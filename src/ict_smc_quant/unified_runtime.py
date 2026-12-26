@@ -26,7 +26,7 @@ class UnifiedRuntime:
         self.last = None
 
     def cycle(self, adapter, bars, *, now, forecast, rates, proposal, target,
-              loss_history=(), cost_bps=6, version="paper-v1", directional_context=None):
+              loss_history=(), cost_bps=6, version="paper-v1", directional_context=None, trailing_distance=None, breakeven_after=None):
         # Forecast is a trusted research callback, never an execution callback.
         if now.utcoffset()!=timedelta(0) or (self.last is not None and now<=self.last):
             raise ValueError("nonmonotonic decision clock")
@@ -79,7 +79,8 @@ class UnifiedRuntime:
         self.seen.add(oid)
         p=replace(proposal,fx_to_account=fx)
         intent=Intent(oid,p,self.instrument,self.venue,version,oid,"limit",target,
-                      now,now+timedelta(minutes=1))
+                      now,now+timedelta(minutes=1),trailing_distance=trailing_distance,
+                      breakeven_after=breakeven_after)
         equity=self.book.snapshot.equity
         reasons=self.engine.submit(intent,now)
         result["reasons"]=list(reasons)
