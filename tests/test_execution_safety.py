@@ -117,3 +117,24 @@ def test_breakeven_and_manual_cancellation():
     tick(e, 2, 99.9, 100)
     assert e.events[-1].state == "cancelled"
     assert b.snapshot == S
+
+
+def test_spread_boundary_across_simulators():
+    from ict_smc_quant.order_simulation import simulate_limit
+    b, e, i = setup_engine()
+    quote = Quote(at(1), 99.8, 100)
+    assert simulate_limit([quote], side="buy", limit=100, submitted_at=T,
+                          expires_at=i.expires_at, stop=99, target=102,
+                          max_spread=.2) == ("hypothetical_touch", 100)
+    tick(e, 1, quote.bid, quote.ask)
+    assert e.events[-1].state == "hypothetical_fill"
+    assert b.snapshot.reserved_loss == 11
+
+
+def test_account_clock_rejects_backdated_order_across_instruments():
+    b, e, i = setup_engine()
+    tick(e, 2, 100.1, 100.2)
+    other = ExecutionEngine(b, "Y", "SIM")
+    old = replace(i, order_id="other", instrument="Y", submitted_at=at(1))
+    assert other.submit(old, at(1)) == ("invalid_clock",)
+    assert b.snapshot.reserved_loss == 11

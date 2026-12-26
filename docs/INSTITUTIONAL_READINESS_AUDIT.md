@@ -2,18 +2,14 @@
 
 ## Executive status
 
-**Status: research prototype; not approved for demo execution or live trading.**
+**Trading system under development. Only simulated execution is supported. Demo and live routing remain disabled.**
 
-This repository currently contains deterministic research scanners, forecast baselines,
-historical replay, broker policy/handshake foundations and risk analytics. It is not
-yet an integrated institutional trading system. The existence of a metric or protocol
-does not mean that it is connected to a data source, portfolio, account or execution
-control.
-
-This audit is based on the repository tree and source files on
-`feat/institutional-risk-validation` at the time of writing. It is a code-structure
-audit, not a penetration test, independent model validation, broker certification
-or performance assessment.
+The research component supplies deterministic scanners, forecasts and replay.
+The simulation path now has account-wide reservations and fill-time checks.
+See [simulation accounting](SIMULATION_ACCOUNTING.md) for defaults and limits
+and the [feature register](MASTER_FEATURE_REGISTER.md) for verification coverage.
+The earlier audit below covers other subsystems. These checks do not establish
+broker readiness or strategy profitability.
 
 ## Verified capabilities
 
@@ -32,8 +28,8 @@ or performance assessment.
 ## Release-blocking gaps
 
 ### P0 — safety and execution authorization
-1. **Independent hard risk governor is absent.** There is no single fail-closed component that evaluates account equity, daily loss, drawdown, gross/net exposure, correlated concentration, leverage, margin headroom, liquidation distance, liquidity, stale data, duplicate intent and emergency-stop state.
-2. **No execution permission boundary is integrated.** Research candidates and forecasts must remain advisory. A future demo executor must require a signed/immutable authorization decision from the independent governor; missing, stale, malformed or unavailable inputs must deny.
+1. **Incomplete account risk coverage.** The simulation governor checks freshness, loss, drawdown, leverage, margin, stop geometry and a kill switch at reservation and fill. Realized net P&L updates at exit. Missing protections include marked open positions, correlation limits, venue margin recalculation, liquidation checks and trusted snapshot renewal.
+2. **Decision provenance.** Strategy and evidence strings do not authenticate an HCIDM decision. Require independently verified immutable inputs before any expansion of execution authority. Broker routing remains disabled.
 3. **No end-to-end account/order attribution.** There is no durable mapping from account and order/fill to exact strategy/rule/model version, data snapshot and market events.
 4. **No verified Binance Futures adapter.** MT5 is read-only; MT4 intentionally fails closed. No exchange account/order integration exists here.
 

@@ -5,7 +5,7 @@ from threading import RLock
 from math import isfinite
 from .reservations import ReservationBook
 from .risk_boundary import Proposal
-from .order_simulation import Quote
+from .order_simulation import Quote, spread_exceeds
 
 @dataclass(frozen=True)
 class Intent:
@@ -107,13 +107,14 @@ class ExecutionEngine:
         cap = self._max_spread
         if cap is None:
             cap = p.cost_and_gap_reserve / (p.quantity * p.multiplier * p.fx_to_account)
-        wide = q.ask - q.bid > cap
+        wide = spread_exceeds(q, cap)
         missed = i.kind == "limit" and (price > p.entry if buy else price < p.entry)
         if wide or missed:
             if i.kind == "market":
                 self._cancel(oid, q.at, "spread")
             return
-        if price >= i.target if buy else price <= i.target:
+        crossed_target = price >= i.target if buy else price <= i.target
+        if crossed_target:
             return self._cancel(oid, q.at, "target_crossed")
         reasons = self._book.fill(oid, q.at, price)
         del self._pending[oid]
