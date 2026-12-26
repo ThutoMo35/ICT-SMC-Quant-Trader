@@ -1,6 +1,8 @@
 import io
 import json
 import unittest
+import tempfile
+from pathlib import Path
 import zipfile
 
 from ict_smc_quant.multimedia import decode_batch, decode_bytes, decode_paths, detect_media_type
