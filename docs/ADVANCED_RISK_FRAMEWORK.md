@@ -6,8 +6,7 @@ tail-risk, drawdown, VaR model-validation, position-sizing and stress diagnostic
 ## Metrics and statistical methods
 
 - **Historical VaR**: empirical loss quantile at a stated confidence level.
-- **Historical Expected Shortfall (ES/CVaR)**: average observed loss at or beyond
-  the VaR threshold. It is a tail average, not a guaranteed worst-case bound.
+- **Historical Expected Shortfall (ES/CVaR)**: average of the worst `ceil((1-confidence)*n)` observed losses; the implementation floors reported loss magnitudes at zero. It is a tail average, not a guaranteed worst-case bound.
 - **Sharpe ratio**: mean excess periodic return divided by sample standard
   deviation, annualized by square-root-of-periods scaling.
 - **Sortino ratio**: mean return above a minimum acceptable return divided by
