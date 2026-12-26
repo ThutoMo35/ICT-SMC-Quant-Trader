@@ -68,7 +68,7 @@ BERT, LSTM, KNN, DQN and QNN have appeared in earlier project architecture discu
 - [ ] Report confidence intervals, regime segmentation, turnover/cost sensitivity and model stability.
 
 ### Stage B: first neural models
-- [x] Add 42-entry neural architecture catalogue covering feed-forward, recurrent, convolutional, attention, graph, language, generative, unsupervised, reinforcement-learning, ensemble and experimental families. This is a catalogue/contract, not numerical model implementations.
+- [x] Add expanded 125-name canonical neural architecture catalogue (equivalent names deduplicated) covering feed-forward, recurrent, convolutional, attention, graph, language, generative, unsupervised, reinforcement-learning, ensemble and experimental families. This is a catalogue/contract, not numerical model implementations.
 - [x] Add immutable model-card lifecycle stages and provenance requirements for trained-or-later entries.
 - [x] Add typed directed model-to-model relationship registry and stable architecture-catalogue digest (in-memory only).
 - [ ] Persist model registry and synchronize model nodes/links into canonical event graph.
