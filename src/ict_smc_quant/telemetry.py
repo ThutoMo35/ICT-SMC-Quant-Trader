@@ -1,0 +1,300 @@
+"""Persistent, append-only broker and system telemetry for self-improvement.
+
+The store is a local research ledger. It records observations and broker-reported
+closed trades; it does not submit, modify or close orders. Unknown attribution and
+unavailable cost components remain explicitly unknown.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict
+from datetime import datetime, timezone, timedelta
+import hashlib
+import json
+from math import isfinite
+from pathlib import Path
+import sqlite3
+from typing import Any
+
+from .risk_metrics import ClosedTrade, performance_metrics
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def stable_account_id(terminal: str, server: str, login: str) -> str:
+    raw = f"{terminal.casefold()}|{server.casefold()}|{login}".encode()
+    return "acct-" + hashlib.sha256(raw).hexdigest()[:24]
+
+
+class TelemetryStore:
+    """SQLite WAL telemetry store with idempotent event ingestion."""
+
+    def __init__(self, path: str | Path):
+        self.path = str(Path(path).expanduser())
+        Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        with self._connect() as db:
+            db.executescript("""
+                PRAGMA journal_mode=WAL;
+                PRAGMA foreign_keys=ON;
+                CREATE TABLE IF NOT EXISTS account_snapshots (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    event_key TEXT NOT NULL UNIQUE,
+                    observed_at_utc TEXT NOT NULL,
+                    terminal TEXT NOT NULL,
+                    account_id TEXT NOT NULL,
+                    broker TEXT NOT NULL,
+                    server TEXT NOT NULL,
+                    currency TEXT NOT NULL,
+                    is_demo INTEGER NOT NULL,
+                    balance REAL NOT NULL,
+                    equity REAL NOT NULL,
+                    free_margin REAL NOT NULL,
+                    leverage INTEGER NOT NULL,
+                    terminal_ping_ms REAL,
+                    bridge_rtt_ms REAL,
+                    jitter_ms REAL,
+                    heartbeat_age_ms REAL,
+                    connection_state TEXT NOT NULL,
+                    raw_json TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_snapshots_account_time
+                    ON account_snapshots(account_id, observed_at_utc);
+                CREATE TABLE IF NOT EXISTS closed_trades (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    event_key TEXT NOT NULL UNIQUE,
+                    observed_at_utc TEXT NOT NULL,
+                    terminal TEXT NOT NULL,
+                    account_id TEXT NOT NULL,
+                    broker TEXT NOT NULL,
+                    server TEXT NOT NULL,
+                    currency TEXT NOT NULL,
+                    trade_ticket TEXT NOT NULL,
+                    position_id TEXT,
+                    instrument TEXT NOT NULL,
+                    direction TEXT NOT NULL,
+                    opened_at_utc TEXT,
+                    closed_at_utc TEXT NOT NULL,
+                    volume REAL NOT NULL,
+                    gross_pnl REAL NOT NULL,
+                    commission_cost REAL NOT NULL,
+                    swap_cost REAL NOT NULL,
+                    funding_cost REAL NOT NULL,
+                    spread_cost REAL,
+                    slippage_cost REAL,
+                    costs_complete INTEGER NOT NULL,
+                    strategy_id TEXT NOT NULL,
+                    attribution_status TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    raw_json TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_trades_account_time
+                    ON closed_trades(account_id, closed_at_utc);
+                CREATE INDEX IF NOT EXISTS idx_trades_strategy_time
+                    ON closed_trades(strategy_id, closed_at_utc);
+                CREATE TABLE IF NOT EXISTS operational_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    event_key TEXT NOT NULL UNIQUE,
+                    observed_at_utc TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    component TEXT NOT NULL,
+                    event_type TEXT NOT NULL,
+                    severity TEXT NOT NULL,
+                    metric_name TEXT,
+                    metric_value REAL,
+                    unit TEXT,
+                    detail TEXT NOT NULL,
+                    raw_json TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_ops_component_time
+                    ON operational_events(component, observed_at_utc);
+            """)
+
+    def _connect(self):
+        db = sqlite3.connect(self.path, timeout=10)
+        db.row_factory = sqlite3.Row
+        return db
+
+    @staticmethod
+    def _json(value: Any) -> str:
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
+
+    def record_account_snapshot(self, snapshot: dict, latency: dict) -> bool:
+        terminal = str(snapshot.get("terminal", "unknown"))
+        server = str(snapshot.get("server", "unknown"))
+        login = str(snapshot.get("login", "unknown"))
+        account_id = stable_account_id(terminal, server, login)
+        observed = str(snapshot.get("observed_at_utc") or utc_now())
+        event_key = hashlib.sha256(
+            f"{terminal}|{account_id}|{observed}|{snapshot.get('equity')}".encode()
+        ).hexdigest()
+        numeric = [snapshot.get(k, 0) for k in ("balance", "equity", "free_margin", "leverage")]
+        if not all(isfinite(float(v)) for v in numeric):
+            raise ValueError("Account snapshot contains non-finite numeric values")
+        safe_snapshot = dict(snapshot)
+        safe_snapshot.pop("login", None)
+        with self._connect() as db:
+            cur = db.execute("""
+                INSERT OR IGNORE INTO account_snapshots
+                (event_key, observed_at_utc, terminal, account_id, broker, server,
+                 currency, is_demo, balance, equity, free_margin, leverage,
+                 terminal_ping_ms, bridge_rtt_ms, jitter_ms, heartbeat_age_ms,
+                 connection_state, raw_json)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            """, (event_key, observed, terminal, account_id,
+                  str(snapshot.get("broker_company", "unknown")), server,
+                  str(snapshot.get("currency", "unknown")), int(bool(snapshot.get("is_demo"))),
+                  float(snapshot.get("balance", 0)), float(snapshot.get("equity", 0)),
+                  float(snapshot.get("free_margin", 0)), int(snapshot.get("leverage", 0)),
+                  latency.get("terminal_ping_ms"), latency.get("bridge_rtt_ms"),
+                  latency.get("jitter_ms"), latency.get("heartbeat_age_ms"),
+                  str(latency.get("state", "unknown")), self._json(safe_snapshot)))
+            return cur.rowcount == 1
+
+    def record_closed_trade(self, trade: dict) -> bool:
+        required = ("terminal", "server", "login", "broker_company", "currency",
+                    "ticket", "instrument", "closed_at_utc", "gross_pnl")
+        if any(trade.get(k) in (None, "") for k in required):
+            raise ValueError("Closed-trade telemetry is missing required fields")
+        terminal, server, login = str(trade["terminal"]), str(trade["server"]), str(trade["login"])
+        account_id = stable_account_id(terminal, server, login)
+        ticket = str(trade["ticket"])
+        event_key = hashlib.sha256(f"{terminal}|{account_id}|{ticket}".encode()).hexdigest()
+        # Broker-reported commission/swap/fee values are signed P&L components.
+        # Convert to cost convention expected by ClosedTrade (costs are subtracted).
+        commission_cost = -float(trade.get("commission", 0.0))
+        swap_cost = -float(trade.get("swap", 0.0))
+        funding_cost = -float(trade.get("funding", 0.0))
+        numeric = [trade["gross_pnl"], trade.get("volume", 0.0), commission_cost, swap_cost, funding_cost]
+        if not all(isfinite(float(v)) for v in numeric) or float(trade.get("volume", 0.0)) < 0:
+            raise ValueError("Closed-trade telemetry contains invalid numeric values")
+        spread = trade.get("spread_cost")
+        slippage = trade.get("slippage_cost")
+        costs_complete = bool(trade.get("costs_complete", False))
+        strategy_id = str(trade.get("strategy_id") or "unattributed")
+        attribution = "attributed" if strategy_id != "unattributed" else "unattributed"
+        safe_trade = dict(trade)
+        safe_trade.pop("login", None)
+        with self._connect() as db:
+            cur = db.execute("""
+                INSERT OR IGNORE INTO closed_trades
+                (event_key, observed_at_utc, terminal, account_id, broker, server,
+                 currency, trade_ticket, position_id, instrument, direction,
+                 opened_at_utc, closed_at_utc, volume, gross_pnl, commission_cost,
+                 swap_cost, funding_cost, spread_cost, slippage_cost, costs_complete,
+                 strategy_id, attribution_status, source, raw_json)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            """, (event_key, utc_now(), terminal, account_id,
+                  str(trade["broker_company"]), server, str(trade["currency"]),
+                  ticket, str(trade.get("position_id") or ""), str(trade["instrument"]),
+                  str(trade.get("direction", "unknown")),
+                  trade.get("opened_at_utc"), str(trade["closed_at_utc"]),
+                  float(trade.get("volume", 0)), float(trade["gross_pnl"]),
+                  commission_cost, swap_cost, funding_cost,
+                  float(spread) if spread is not None else None,
+                  float(slippage) if slippage is not None else None,
+                  int(costs_complete), strategy_id, attribution,
+                  str(trade.get("source", terminal)), self._json(safe_trade)))
+            return cur.rowcount == 1
+
+    def record_operational_event(self, *, source: str, component: str,
+                                 event_type: str, severity: str = "info",
+                                 detail: str = "", metric_name: str | None = None,
+                                 metric_value: float | None = None,
+                                 unit: str | None = None,
+                                 event_key: str | None = None,
+                                 observed_at_utc: str | None = None,
+                                 raw: dict | None = None) -> bool:
+        observed = observed_at_utc or utc_now()
+        key = event_key or hashlib.sha256(
+            f"{source}|{component}|{event_type}|{observed}|{detail}".encode()
+        ).hexdigest()
+        with self._connect() as db:
+            cur = db.execute("""
+                INSERT OR IGNORE INTO operational_events
+                (event_key, observed_at_utc, source, component, event_type,
+                 severity, metric_name, metric_value, unit, detail, raw_json)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?)
+            """, (key, observed, source, component, event_type, severity,
+                  metric_name, metric_value, unit, detail, self._json(raw or {})))
+            return cur.rowcount == 1
+
+    def closed_trades(self, *, account_id: str | None = None,
+                      strategy_id: str | None = None,
+                      since_utc: str | None = None) -> list[ClosedTrade]:
+        clauses, args = [], []
+        if account_id:
+            clauses.append("account_id=?"); args.append(account_id)
+        if strategy_id:
+            clauses.append("strategy_id=?"); args.append(strategy_id)
+        if since_utc:
+            clauses.append("closed_at_utc>=?"); args.append(since_utc)
+        where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+        with self._connect() as db:
+            rows = db.execute("SELECT * FROM closed_trades" + where +
+                              " ORDER BY closed_at_utc, id", args).fetchall()
+        return [ClosedTrade(
+            pnl_gross=row["gross_pnl"], commission=row["commission_cost"],
+            swap=row["swap_cost"], funding=row["funding_cost"],
+            spread_cost=row["spread_cost"] or 0.0,
+            slippage=row["slippage_cost"] or 0.0,
+            strategy_id=row["strategy_id"], account_id=row["account_id"],
+        ) for row in rows]
+
+    def summary(self) -> dict:
+        with self._connect() as db:
+            trade_count = db.execute("SELECT COUNT(*) FROM closed_trades").fetchone()[0]
+            account_count = db.execute("SELECT COUNT(DISTINCT account_id) FROM account_snapshots").fetchone()[0]
+            snapshot_count = db.execute("SELECT COUNT(*) FROM account_snapshots").fetchone()[0]
+            ops_count = db.execute("SELECT COUNT(*) FROM operational_events").fetchone()[0]
+            unattrib = db.execute("SELECT COUNT(*) FROM closed_trades WHERE attribution_status='unattributed'").fetchone()[0]
+            unknown_costs = db.execute("SELECT COUNT(*) FROM closed_trades WHERE costs_complete=0").fetchone()[0]
+            latest = db.execute("SELECT observed_at_utc, terminal, connection_state FROM account_snapshots ORDER BY id DESC LIMIT 1").fetchone()
+        result = {
+            "account_count": account_count, "account_snapshots": snapshot_count,
+            "closed_trades": trade_count, "unattributed_trades": unattrib,
+            "trades_with_incomplete_costs": unknown_costs,
+            "net_pnl_status": "PARTIAL_COSTS_NOT_FINAL" if unknown_costs else ("COMPLETE_REPORTED_COMPONENTS" if trade_count else "NO_TRADE_DATA"),
+            "operational_events": ops_count,
+            "latest_snapshot": dict(latest) if latest else None,
+            "latest_account_id": self.latest_account_id(),
+            "data_status": "NO_BROKER_DATA_YET" if snapshot_count == 0 and trade_count == 0 else "OBSERVED_DATA",
+        }
+        return result
+
+    def performance_for_account(self, account_id: str, starting_equity: float,
+                                strategy_id: str | None = None) -> dict:
+        if not account_id or starting_equity <= 0:
+            raise ValueError("account_id and positive starting_equity are required")
+        trades = self.closed_trades(account_id=account_id, strategy_id=strategy_id)
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT DISTINCT currency FROM closed_trades WHERE account_id=?",
+                (account_id,),
+            ).fetchall()
+            if strategy_id:
+                incomplete = db.execute(
+                    "SELECT COUNT(*) FROM closed_trades WHERE account_id=? AND strategy_id=? AND costs_complete=0",
+                    (account_id, strategy_id),
+                ).fetchone()[0]
+            else:
+                incomplete = db.execute(
+                    "SELECT COUNT(*) FROM closed_trades WHERE account_id=? AND costs_complete=0",
+                    (account_id,),
+                ).fetchone()[0]
+        currencies = {str(row[0]) for row in rows}
+        if len(currencies) > 1:
+            raise ValueError("Account history contains multiple currencies; refusing mixed-currency metrics")
+        return {
+            "account_id": account_id,
+            "strategy_id": strategy_id or "all",
+            "currency": next(iter(currencies), None),
+            "performance": asdict(performance_metrics(trades, starting_equity)),
+            "trades_with_incomplete_costs": incomplete,
+            "net_pnl_status": "PARTIAL_COSTS_NOT_FINAL" if incomplete else ("COMPLETE_REPORTED_COMPONENTS" if trades else "NO_TRADE_DATA"),
+        }
+
+    def latest_account_id(self) -> str | None:
+        with self._connect() as db:
+            row = db.execute("SELECT account_id FROM account_snapshots ORDER BY id DESC LIMIT 1").fetchone()
+            return str(row[0]) if row else None
