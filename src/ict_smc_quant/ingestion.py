@@ -32,3 +32,22 @@ def register_decoded_file(store: CanonicalStore, decoded: DecodedFile) -> tuple[
     )
     store.link_graph_nodes(source_id, artifact_id, "decoded_into")
     return source_id, artifact_id
+
+
+def register_research_event(store: CanonicalStore, event) -> str:
+    """Register a persisted research event and its source-snapshot relationship."""
+    store.append_events([event])
+    snapshot_id = f"snapshot:{event.source_digest}"
+    event_node_id = f"event:{event.event_id}"
+    store.add_graph_node(
+        snapshot_id, "market_data_snapshot", event.source_digest,
+        event.source_digest, external_id=event.pipeline_version,
+    )
+    store.add_graph_node(
+        event_node_id, "research_event", event.payload_digest,
+        event.source_digest, external_id=event.event_type,
+        created_at=event.occurred_at,
+    )
+    store.link_graph_nodes(snapshot_id, event_node_id, "produced_event",
+                           event_id=event.event_id, created_at=event.occurred_at)
+    return event_node_id
