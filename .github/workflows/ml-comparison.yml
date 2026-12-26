@@ -3,6 +3,11 @@ on:
   push:
     branches: [feat/adaptive-research-training]
   workflow_dispatch:
+    inputs:
+      expand_history:
+        description: 'Request full historical acquisition (requires permitted provider access)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -28,6 +33,7 @@ jobs:
           PY
           python scripts/compare_ml_challengers.py /tmp/btc.csv
   expand:
+    if: github.event_name == 'workflow_dispatch' && inputs.expand_history
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -38,11 +44,19 @@ jobs:
       - run: |
           PYTHONPATH=scripts python - <<'PY'
           import csv,json
+          from urllib.error import HTTPError
           from datetime import datetime,timezone
           from research_provider_adapters import fetch
           start=int(datetime(2026,1,1,tzinfo=timezone.utc).timestamp()*1000)
           end=int(datetime(2026,12,26,tzinfo=timezone.utc).timestamp()*1000)
-          rows,meta=fetch('binance','BTCUSDT',start,end)
+          try:
+              rows,meta=fetch('binance','BTCUSDT',start,end)
+          except HTTPError as exc:
+              if exc.code == 451:
+                  raise SystemExit('Historical expansion blocked: provider HTTP 451. Supply a lawfully acquired, validated dataset; do not bypass access restrictions.') from exc
+              raise
+          if len(rows) != (end-start)//900000:
+              raise ValueError('Incomplete historical dataset')
           with open('/tmp/expanded.csv','w') as f:
               w=csv.writer(f); w.writerow(['open_time','open','high','low','close','volume','close_time','quote_volume','trades','taker_base','taker_quote','ignore']); w.writerows(rows)
           print(json.dumps(dict(rows=len(rows),provenance=meta)))
