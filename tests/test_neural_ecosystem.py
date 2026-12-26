@@ -13,6 +13,7 @@ class NeuralEcosystemTests(unittest.TestCase):
         self.assertIn("mamba", ARCHITECTURES)
         self.assertIn("pinn", ARCHITECTURES)
         self.assertIn("nerf", ARCHITECTURES)
+        self.assertTrue({"nbeats", "nhits", "deeplob", "cnn_soft_attention", "dueling_dqn", "timegan"}.issubset(ARCHITECTURES))
         self.assertEqual(len(ARCHITECTURES), len(set(ARCHITECTURES)))
         self.assertEqual(len(ARCHITECTURES), len(set(ARCHITECTURES)))
         self.assertEqual(len(catalogue_digest()), 64)
