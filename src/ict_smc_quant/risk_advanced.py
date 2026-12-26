@@ -31,6 +31,11 @@ def _chi2_sf_1(stat: float) -> float:
     return erfc(sqrt(max(0.0, stat) / 2.0))
 
 
+def _chi2_sf_2(stat: float) -> float:
+    # Survival function for chi-square with 2 degrees of freedom.
+    return __import__("math").exp(-max(0.0, stat) / 2.0)
+
+
 @dataclass(frozen=True, slots=True)
 class TailRisk:
     confidence: float
@@ -158,7 +163,7 @@ def var_coverage_backtest(realized_returns: Iterable[float], var_loss: Iterable[
     lr_ind = max(0.0, -2 * (ll_pool - ll_ind))
     lr_cc = lr_uc + lr_ind
     return CoverageBacktest(n, x, n * p, lr_uc, _chi2_sf_1(lr_uc),
-                            lr_ind, _chi2_sf_1(lr_ind), lr_cc, erfc(sqrt(lr_cc / 2)))
+                            lr_ind, _chi2_sf_1(lr_ind), lr_cc, _chi2_sf_2(lr_cc))
 
 
 @dataclass(frozen=True, slots=True)
