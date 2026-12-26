@@ -1,5 +1,5 @@
 from csv import reader
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -48,9 +48,8 @@ def test_unclosed_and_not_yet_available_bars_are_excluded():
     assert batch.quality.excluded_unavailable_rows == 1
 
     too_early = datetime(1970, 1, 1, 0, 1, 0, 1000, tzinfo=UTC)
-    delayed = parse([row(0)], retrieved_at=too_early, availability_delay_ms=5_000)
-    assert delayed.bars == ()
-    assert delayed.quality.accepted_rows == 0 if hasattr(delayed, "quality") else True
+    with pytest.raises(ValueError, match="no completed and available"):
+        parse([row(0)], retrieved_at=too_early, availability_delay_ms=5_000)
 
 
 def test_parser_rejects_invalid_shape_close_time_and_ohlc():
