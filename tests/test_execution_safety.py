@@ -138,3 +138,10 @@ def test_account_clock_rejects_backdated_order_across_instruments():
     old = replace(i, order_id="other", instrument="Y", submitted_at=at(1))
     assert other.submit(old, at(1)) == ("invalid_clock",)
     assert b.snapshot.reserved_loss == 11
+
+
+def test_fill_reprices_margin_and_rejects_insufficient_funds():
+    b, e, _ = setup_engine(replace(P, required_margin=9990), kind="market")
+    tick(e, 1, 100.4, 100.5)
+    assert "margin" in e.events[-1].reasons
+    assert b.snapshot == S
