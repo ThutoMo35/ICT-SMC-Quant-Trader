@@ -8,6 +8,13 @@
 
 The clip does not name formal mathematical theorems. This implementation names the established tests it actually uses rather than attributing unnamed theorems to the video.
 
+## Central tendency and dispersion
+The CCDC spread summary now includes arithmetic mean, median, mode (including multiple modes), geometric mean, harmonic mean, weighted mean when explicit observation weights are supplied, symmetrically trimmed mean, and midrange. Standard deviation remains a separate dispersion measure.
+
+Geometric and harmonic means are returned as undefined (None with an explicit status) if any observation is zero or negative; this is expected for a signed residual spread. Weighted mean is omitted unless weights are supplied. Mode uses exact numeric equality and returns an empty tuple when no value repeats. The trimmed mean removes the configured fraction from each tail (default 10%, rounded down to a whole observation count).
+
+These are descriptive summaries, not interchangeable estimators. The spread z-score continues to use arithmetic mean and population standard deviation for compatibility; changing its centre is a separately testable future option, not an implicit behaviour change.
+
 ## Mathematics and limitations
 - Log-price hedge spread: s[t] = log(P_A[t]) - beta*log(P_B[t]); OLS beta here is a full-sample diagnostic and MUST NOT be used as a causal live estimate.
 - Pearson correlation uses synchronized log returns. Correlation is association, not causation and not proof of cointegration.
@@ -22,4 +29,4 @@ Binance USDⓈ-M: BTCUSDT/ETHUSDT; SOLUSDT/AVAXUSDT; BNBUSDT/ETHUSDT.
 Validate instrument availability/specifications, quote/contract compatibility, synchronized closed bars, liquidity, spread/slippage/funding/swap, rolling beta/correlation stability, cointegration, half-life and unseen out-of-sample net economics before ranking.
 
 ## Validation and safety
-Seven deterministic synthetic-fixture tests; no real market performance claim. Research-only module with no broker/network/account/order API. It does not modify the ICT/SMC baseline, HCIDM reasoning authority, independent risk governor or live/demo permissions.
+Synthetic deterministic fixtures only; no real market performance claim. Research-only module with no broker/network/account/order API. It does not modify the ICT/SMC baseline, HCIDM reasoning authority, independent risk governor or live/demo permissions.
