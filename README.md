@@ -4,7 +4,11 @@ Research-first ICT/SMC market scanning and forecasting primitives, with
 read-only MetaTrader broker handshake foundations.
 
 ## Current modules
+- Research pipeline flow and contracts: `docs/RESEARCH_PIPELINE.md`.
+- Evidence-based institutional readiness audit: `docs/INSTITUTIONAL_READINESS_AUDIT.md` (research prototype; not approved for demo/live execution).
 - Immutable market, forecast and setup contracts.
+- Cohesive research pipeline: market-data quality gate, deterministic scanner and forecast orchestration, source digests and immutable research events.
+- Canonical SQLite persistence: versioned migrations, idempotent OHLCV storage, immutable research-event ledger and content-conflict detection (`docs/CANONICAL_DATA_STORE.md`).
 - Naive random-walk and historical-mean forecast baselines.
 - Deterministic ICT/SMC scanner: IRL/ERL sweeps, FVG, BOS and CISD proxy.
 - Candle Range Theory (CRT) and Opening Range Breakout (ORB) setup scanners.
@@ -28,9 +32,15 @@ requires the exact server name from the terminal. It does not invent server
 names. MT4 requires a separately developed and security-reviewed local
 read-only EA bridge; the current adapter intentionally fails closed.
 
+## Neural-network ecosystem
+The modular neural architecture catalogue and model-link registry are documented in `docs/NEURAL_NETWORK_ECOSYSTEM.md`. The catalogue contains 125 requested architecture names, canonicalized to avoid duplicate registry entries across feed-forward, recurrent, convolutional, transformer, graph, language, generative, reinforcement-learning and ensemble families. These are registered architecture options, not trained models; no model is promoted without provenance and validation.
+
+## Project execution plan
+See `docs/PRODUCTION_READINESS_ROADMAP.md` for the tracked completion checklist, neural-network roadmap, release gates and safety invariants. Completed items are retained as checked records; tasks are checked only after tests, docs, integration and exact-head CI are verified.
+
 ## Tests
 Run python -m pip install -e ., then python -m compileall -q src tests,
-python -m unittest discover -s tests -v and python -m pip check.
+python -m pytest -q and python -m pip check.
 
-All scanner outputs are research candidates. Evidence scores are not calibrated
+The research pipeline is advisory and research-only; it does not authorize or place orders. All scanner outputs are research candidates. Evidence scores are not calibrated
 win probabilities. No demo or live trading is enabled by these modules.

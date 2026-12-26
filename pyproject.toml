@@ -13,6 +13,8 @@ dependencies = []
 test = ["pytest>=8"]
 broker = ["keyring>=25"]
 mt5 = ["MetaTrader5>=5.0.45", "keyring>=25"]
+documents = ["pypdf>=5.0"]
+media = ["Pillow>=10.0"]
 
 [project.scripts]
 ict-smc-broker = "ict_smc_quant.broker_cli:main"
