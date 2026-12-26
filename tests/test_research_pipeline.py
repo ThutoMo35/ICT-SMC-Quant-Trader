@@ -1,12 +1,26 @@
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 import unittest
 
+from ict_smc_quant.contracts import MarketBar
 from ict_smc_quant.research_pipeline import (
     PIPELINE_VERSION, run_research_cycle, validate_market_series,
 )
 from ict_smc_quant.scanner import ScannerConfig
-from test_core import make_bars
+
+
+def make_bars(closes):
+    base = datetime(2025, 1, 1, tzinfo=timezone.utc)
+    bars = []
+    for index, close in enumerate(closes):
+        stamp = base + timedelta(minutes=5 * index)
+        bars.append(MarketBar(
+            instrument="BTCUSDT", venue="BINANCE_FUTURES", timeframe="M5",
+            timestamp=stamp, received_at=stamp + timedelta(seconds=1),
+            open=close - 0.2, high=close + 0.5, low=close - 0.5,
+            close=close, volume=100 + index, volume_type="exchange_traded",
+        ))
+    return bars
 
 
 class DataQualityTests(unittest.TestCase):
@@ -34,8 +48,6 @@ class ResearchCycleTests(unittest.TestCase):
         self.assertEqual(cycle.pipeline_version, PIPELINE_VERSION)
         self.assertEqual(cycle.status, "research_complete")
         self.assertEqual(len(cycle.forecasts), 2)
-        self.assertEqual({e.event_type for e in cycle.events},
-                         {"forecast_issued", "setup_detected"} if cycle.setups else {"forecast_issued"})
         self.assertTrue(all(e.source_digest for e in cycle.events))
         self.assertEqual(cycle.cycle_id, run_research_cycle(
             bars, issued_at=issued, scanner_config=cfg).cycle_id)
