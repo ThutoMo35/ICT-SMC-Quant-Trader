@@ -6,6 +6,11 @@ from .broker_connection import (
 from .contracts import ForecastRecord, MarketBar, SetupCandidate
 from .broker_policy import (BrokerRule, BrokerTermsProfile, ComplianceDecision, Permission, TermsEvidence, arbitrage_gate, assess_activity)
 from .risk_metrics import (ClosedTrade, PerformanceMetrics, TradePlan, build_trade_plan, performance_metrics, probability_of_ruin)
+from .risk_advanced import (
+    CoverageBacktest, KellySizing, RiskAdjustedMetrics, StressResult, TailRisk,
+    fractional_kelly, historical_tail_risk, risk_adjusted_metrics,
+    var_coverage_backtest, weighted_stress_scenario,
+)
 from .crt_orb import CRTConfig, ORBConfig, scan_crt, scan_orb
 from .forecast import forecast_baselines
 from .scanner import ScannerConfig, scan_bars
@@ -19,6 +24,8 @@ from .market_theory import (
 __all__ = [
     "BrokerRule", "BrokerTermsProfile", "ComplianceDecision", "Permission", "TermsEvidence", "arbitrage_gate", "assess_activity",
     "ClosedTrade", "PerformanceMetrics", "TradePlan", "build_trade_plan", "performance_metrics", "probability_of_ruin",
+    "CoverageBacktest", "KellySizing", "RiskAdjustedMetrics", "StressResult", "TailRisk",
+    "fractional_kelly", "historical_tail_risk", "risk_adjusted_metrics", "var_coverage_backtest", "weighted_stress_scenario",
     "BrokerConnectionConfig", "BrokerHandshakeService", "ConnectionState",
     "MetaTrader5ReadOnlyAdapter", "MT4ReadOnlyBridgeAdapter", "OSKeyringSecretProvider", "TerminalKind",
     "locate_broker", "ForecastRecord", "MarketBar", "SetupCandidate",
