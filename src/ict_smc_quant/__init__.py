@@ -13,6 +13,10 @@ from .risk_advanced import (
 )
 from .crt_orb import CRTConfig, ORBConfig, scan_crt, scan_orb
 from .forecast import forecast_baselines
+from .research_pipeline import (
+    DataQualityIssue, DataQualityReport, ResearchCycle, ResearchEvent,
+    run_research_cycle, validate_market_series,
+)
 from .scanner import ScannerConfig, scan_bars
 from .market_theory import (
     ExecutionSchedule, LiquidityDiagnostics, OrderFlowDiagnostics, RetailDisposition,
@@ -35,4 +39,6 @@ __all__ = [
     "SquareRootImpact", "almgren_chriss_schedule", "liquidity_diagnostics",
     "order_flow_diagnostics", "retail_disposition", "square_root_market_impact",
     "theory_catalogue",
+    "DataQualityIssue", "DataQualityReport", "ResearchCycle", "ResearchEvent",
+    "run_research_cycle", "validate_market_series",
 ]
