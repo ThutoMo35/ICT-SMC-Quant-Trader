@@ -109,3 +109,40 @@ def test_mt5_refresh_rejects_account_switch():
     s.refresh_mt5()
     assert s.mt5_snapshot is None
     assert not s.mt5_adapter._connected
+
+
+def test_manager_authentication():
+    import http.client
+    from threading import Thread
+    from http.server import ThreadingHTTPServer
+    from ict_smc_quant.broker_manager import make_handler
+    s = state()
+    with ThreadingHTTPServer(("127.0.0.1", 0), make_handler(s, access_code="test")) as server:
+        worker = Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            def request(path, headers, method="GET"):
+                connection = http.client.HTTPConnection(*server.server_address, timeout=3)
+                try:
+                    connection.request(method, path, "{}", headers)
+                    return connection.getresponse().status
+                finally:
+                    connection.close()
+            assert request("/api/status", {}) == 401
+            assert request("/api/mt4/pair", {}, "POST") == 401
+            headers = {"X-Manager-Code": "test"}
+            assert request("/api/status", headers) == 200
+            assert request("/api/mt4/pair", dict(headers, Origin="http://localhost:1"), "POST") == 403
+            assert request("/api/mt4/pair", headers, "POST") == 200
+        finally:
+            server.shutdown()
+            worker.join()
+
+
+def test_poll_failure_invalidates_snapshot():
+    from types import SimpleNamespace
+    s = state()
+    s.mt5_snapshot = {"login": "123"}
+    s.mt5_adapter = SimpleNamespace(_connected=True, _library=lambda: None)
+    s.refresh_mt5()
+    assert s.mt5_snapshot is None
