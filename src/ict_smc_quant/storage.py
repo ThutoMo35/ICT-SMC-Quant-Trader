@@ -214,6 +214,85 @@ class CanonicalStore:
                 inserted += 1
         return inserted
 
+    def add_graph_node(self, node_id: str, node_type: str, payload_digest: str,
+                       provenance_digest: str, *, external_id: str | None = None,
+                       created_at: datetime | None = None) -> bool:
+        """Add a provenance node; exact repeats are idempotent, conflicts fail closed."""
+        if not node_id.strip() or not node_type.strip():
+            raise ValueError("node_id and node_type are required")
+        stamp = _utc_text(created_at or datetime.now(timezone.utc))
+        values = (node_id, node_type, external_id, payload_digest, provenance_digest, stamp)
+        with self._connection:
+            existing = self._connection.execute(
+                "SELECT * FROM graph_nodes WHERE node_id=?", (node_id,)
+            ).fetchone()
+            if existing:
+                fields = ("node_id", "node_type", "external_id", "payload_digest", "provenance_digest")
+                if tuple(existing[name] for name in fields) != values[:5]:
+                    raise ValueError("conflicting graph node ID")
+                return False
+            self._connection.execute(
+                """INSERT INTO graph_nodes
+                   (node_id,node_type,external_id,payload_digest,provenance_digest,created_at)
+                   VALUES (?,?,?,?,?,?)""", values,
+            )
+        return True
+
+    def link_graph_nodes(self, source_node_id: str, target_node_id: str,
+                         relation: str, *, event_id: str | None = None,
+                         created_at: datetime | None = None) -> bool:
+        """Add a typed directed edge; endpoints and optional event must exist."""
+        if not relation.strip():
+            raise ValueError("relation is required")
+        stamp = _utc_text(created_at or datetime.now(timezone.utc))
+        edge_id = sha256(_canonical((source_node_id, target_node_id, relation, event_id)).encode()).hexdigest()
+        values = (edge_id, source_node_id, target_node_id, relation, event_id, stamp)
+        with self._connection:
+            existing = self._connection.execute(
+                "SELECT * FROM graph_edges WHERE edge_id=?", (edge_id,)
+            ).fetchone()
+            if existing:
+                fields = ("edge_id", "source_node_id", "target_node_id", "relation", "event_id")
+                if tuple(existing[name] for name in fields) != values[:5]:
+                    raise ValueError("conflicting graph edge")
+                return False
+            self._connection.execute(
+                """INSERT INTO graph_edges
+                   (edge_id,source_node_id,target_node_id,relation,event_id,created_at)
+                   VALUES (?,?,?,?,?,?)""", values,
+            )
+        return True
+
+    def graph_neighbors(self, node_id: str, *, direction: str = "both") -> tuple[dict[str, object], ...]:
+        """Return adjacent nodes and edge metadata; direction is out, in or both."""
+        if direction not in {"out", "in", "both"}:
+            raise ValueError("direction must be out, in or both")
+        if direction == "out":
+            sql = """SELECT n.*,e.relation,e.edge_id,e.event_id,'out' AS direction
+                     FROM graph_edges e JOIN graph_nodes n ON n.node_id=e.target_node_id
+                     WHERE e.source_node_id=? ORDER BY e.relation,n.node_id"""
+        elif direction == "in":
+            sql = """SELECT n.*,e.relation,e.edge_id,e.event_id,'in' AS direction
+                     FROM graph_edges e JOIN graph_nodes n ON n.node_id=e.source_node_id
+                     WHERE e.target_node_id=? ORDER BY e.relation,n.node_id"""
+        else:
+            sql = """SELECT n.*,e.relation,e.edge_id,e.event_id,'out' AS direction
+                     FROM graph_edges e JOIN graph_nodes n ON n.node_id=e.target_node_id
+                     WHERE e.source_node_id=?
+                     UNION ALL
+                     SELECT n.*,e.relation,e.edge_id,e.event_id,'in' AS direction
+                     FROM graph_edges e JOIN graph_nodes n ON n.node_id=e.source_node_id
+                     WHERE e.target_node_id=?
+                     ORDER BY relation,node_id"""
+        params = (node_id,) if direction != "both" else (node_id, node_id)
+        return tuple(dict(row) for row in self._connection.execute(sql, params).fetchall())
+
+    def count_graph_nodes(self) -> int:
+        return int(self._connection.execute("SELECT COUNT(*) FROM graph_nodes").fetchone()[0])
+
+    def count_graph_edges(self) -> int:
+        return int(self._connection.execute("SELECT COUNT(*) FROM graph_edges").fetchone()[0])
+
     def count_bars(self) -> int:
         return int(self._connection.execute("SELECT COUNT(*) FROM market_bars").fetchone()[0])
 
