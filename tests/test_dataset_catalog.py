@@ -45,3 +45,24 @@ def test_cross_validation_reports_differences_without_averaging():
     assert result["matched_timestamps"] == 2
     assert result["price_mismatch_count"] == 1
     assert result["pass"] is False
+
+
+def test_parquet_ingestion_writes_partitioned_files_and_hashes(tmp_path):
+    import pytest
+    pytest.importorskip("pyarrow")
+    stamp = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    with DatasetCatalog(tmp_path / "catalog.sqlite3", tmp_path / "manifests") as catalog:
+        identity = catalog.reserve(dataset_type="M1_BID", instrument="EURUSD",
+                                   source_id="fixture", source_sha256="c" * 64, now=stamp)
+        receipt = catalog.commit_ingestion(
+            identity,
+            rows=[{"timestamp": stamp.isoformat(), "open": 1.1, "high": 1.2,
+                   "low": 1.0, "close": 1.15}],
+            timestamps=[stamp],
+            output_root=tmp_path / "parquet",
+        )
+        assert receipt.parquet_path is not None
+        files = list((tmp_path / "parquet").rglob("*.parquet"))
+        assert len(files) == 1
+        manifest = json.loads((tmp_path / "manifests" / f"{identity.dataset_serial}.json").read_text())
+        assert manifest["storage"]["files"][0]["sha256"]
