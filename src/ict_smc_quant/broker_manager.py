@@ -25,6 +25,12 @@ PAIRING_REF = "mt4-readonly-bridge-pairing-token"
 SERVICE = OSKeyringSecretProvider
 
 
+def valid_loopback_host(host: str) -> bool:
+    import re
+    match = re.fullmatch(r'(?:127\.0\.0\.1|localhost|\[::1\])(?::([0-9]{1,5}))?', host)
+    return bool(match and (match.group(1) is None or 1 <= int(match.group(1)) <= 65535))
+
+
 def latency_status(snapshot: dict | None, now: float | None = None) -> dict:
     if not snapshot:
         return {"state": "not_connected", "heartbeat_age_ms": None, "bridge_rtt_ms": None,
@@ -172,7 +178,12 @@ class BrokerManagerState:
             mt5 = self.mt5_adapter._library()
             terminal = mt5.terminal_info()
             account = mt5.account_info()
-            if terminal is None or account is None:
+            config = self.mt5_config
+            demo_mode = getattr(mt5, "ACCOUNT_TRADE_MODE_DEMO", None)
+            if (terminal is None or account is None or config is None
+                    or demo_mode is None or getattr(account, "trade_mode", None) != demo_mode
+                    or str(getattr(account, "login", "")) != config.login
+                    or str(getattr(account, "server", "")).casefold() != config.server_name.casefold()):
                 self.mt5_adapter.disconnect()
                 with self.lock:
                     self.mt5_snapshot = None
@@ -231,7 +242,7 @@ def make_handler(state: BrokerManagerState):
 
         def _local_host(self):
             host = self.headers.get("Host", "")
-            return host.startswith(("127.0.0.1:", "localhost:", "[::1]:")) or host in ("127.0.0.1", "localhost", "[::1]")
+            return valid_loopback_host(host)
 
         def do_GET(self):
             if not self._local_host():
@@ -270,7 +281,7 @@ def make_handler(state: BrokerManagerState):
             if not self._local_host():
                 return self._json(403, {"error": "Loopback host only"})
             origin = self.headers.get("Origin")
-            if origin and not origin.startswith(("http://127.0.0.1:", "http://localhost:")):
+            if origin is not None and origin != "http://" + self.headers.get("Host", ""):
                 return self._json(403, {"error": "Cross-origin request rejected"})
             try:
                 length = int(self.headers.get("Content-Length", "0"))
