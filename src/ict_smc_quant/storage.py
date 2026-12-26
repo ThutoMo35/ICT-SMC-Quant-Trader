@@ -15,7 +15,7 @@ from typing import Iterable
 from .contracts import MarketBar
 from .research_pipeline import ResearchEvent
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def _utc_text(value: datetime) -> str:
