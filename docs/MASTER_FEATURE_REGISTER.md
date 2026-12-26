@@ -5,8 +5,9 @@ The table tracks evidence for the execution and security review. It does not cer
 | Capability | Evidence | Remaining gap |
 |---|---|---|
 | ICT/SMC baseline and HCIDM | Scanner and reasoning rules unchanged | Bind each order to a verified decision and immutable market observation |
-| Simulation governor | test_risk_boundary.py and test_reservations.py | Trusted renewal, cross-process persistence and recovery |
-| Account risk | test_execution_safety.py covers stale fills, halts, concurrent instrument clock ordering and gap-loss denial | Mark open exposures and aggregate correlated risks |
+| Simulation governor | test_risk_boundary.py and test_reservations.py | Independent source authentication, cross-process persistence and recovery |
+| Account risk | test_execution_safety.py covers stale fills, halts, concurrent instrument clock ordering and gap-loss denial | Aggregate correlated risks and validate margin schedules |
+| Open positions and renewal | test_account_marks.py covers bid/ask valuation, drawdown peaks, fee settlement, stale series and reconciliation | Independent replay source and durable restart state |
 | Quote execution | Market repricing, limit improvement, expiry, manual cancellation and shared spread checks | Partial fills, latency, depth, margin recalculation and queue priority |
 | Protective exits | Stop gaps, target, entry-price protection, trailing distance and net fee tests | Partial exits, swaps and funding |
 | Broker manager | PR #25 adds operator authentication and MT5 identity revalidation | Separate change pending merge and actual terminal validation |

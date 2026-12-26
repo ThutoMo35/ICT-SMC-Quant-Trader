@@ -28,7 +28,7 @@ broker readiness or strategy profitability.
 ## Release-blocking gaps
 
 ### P0 — safety and execution authorization
-1. **Incomplete account risk coverage.** The simulation governor checks freshness, loss, drawdown, leverage, margin, stop geometry and a kill switch at reservation and fill. Realized net P&L updates at exit. Missing protections include marked open positions, correlation limits, venue margin recalculation, liquidation checks and trusted snapshot renewal.
+1. **Incomplete account risk coverage.** The simulation governor checks freshness, loss, drawdown, leverage, margin, stop geometry and a kill switch at reservation and fill. Realized net P&L updates at exit. Missing protections include correlation limits, venue margin recalculation, liquidation checks and independent authentication of the replay account source.
 2. **Decision provenance.** Strategy and evidence strings do not authenticate an HCIDM decision. Require independently verified immutable inputs before any expansion of execution authority. Broker routing remains disabled.
 3. **No end-to-end account/order attribution.** There is no durable mapping from account and order/fill to exact strategy/rule/model version, data snapshot and market events.
 4. **No verified Binance Futures adapter.** MT5 is read-only; MT4 intentionally fails closed. No exchange account/order integration exists here.

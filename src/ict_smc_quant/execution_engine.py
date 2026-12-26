@@ -121,6 +121,7 @@ class ExecutionEngine:
         if reasons:
             self._events.append(Event(oid, "cancelled", q.at, reasons=reasons))
             return
+        self._book.mark(oid, q.at, mark, self._cost)
         self._positions[oid] = (i, price, p.stop)
         self._events.append(Event(oid, "hypothetical_fill", q.at, price))
 
@@ -137,6 +138,7 @@ class ExecutionEngine:
             self._events.append(Event(oid, "stop_exit" if stopped else "target_exit",
                                       q.at, price, net))
             return
+        self._book.mark(oid, q.at, mark, self._cost)
         direction = 1 if buy else -1
         tighten = max if buy else min
         new = stop
