@@ -40,9 +40,15 @@ class FeatureRow:
 def timeframe_seconds(value: str) -> int:
     """Parse common MT5-style timeframes (M1, M5, M15, H1, H4, D1)."""
     text = value.strip().upper()
-    if len(text) < 2 or not text[:-1].isdigit():
+    if len(text) < 2:
         raise ValueError(f"unsupported timeframe: {value}")
-    amount, unit = int(text[:-1]), text[-1]
+    # MT5-style forms are unit-prefix (M5, H4, D1); also accept 5M/4H.
+    if text[0] in {"M", "H", "D", "W"} and text[1:].isdigit():
+        unit, amount = text[0], int(text[1:])
+    elif text[-1] in {"M", "H", "D", "W"} and text[:-1].isdigit():
+        amount, unit = int(text[:-1]), text[-1]
+    else:
+        raise ValueError(f"unsupported timeframe: {value}")
     factors = {"M": 60, "H": 3600, "D": 86400, "W": 604800}
     if amount < 1 or unit not in factors:
         raise ValueError(f"unsupported timeframe: {value}")
