@@ -32,6 +32,9 @@ requires the exact server name from the terminal. It does not invent server
 names. MT4 requires a separately developed and security-reviewed local
 read-only EA bridge; the current adapter intentionally fails closed.
 
+## Project execution plan
+See `docs/PRODUCTION_READINESS_ROADMAP.md` for the tracked completion checklist, neural-network roadmap, release gates and safety invariants. Completed items are retained as checked records; tasks are checked only after tests, docs, integration and exact-head CI are verified.
+
 ## Tests
 Run python -m pip install -e ., then python -m compileall -q src tests,
 python -m pytest -q and python -m pip check.
