@@ -61,7 +61,7 @@ def resolve_symbol(value, broker_symbols=None):
             raise ValueError("unregistered canonical instrument")
         return canonical
     for symbol, names in ALIASES.items():
-        if key in (symbol.lower(),symbol[:-3].lower()+"/"+symbol[-3:].lower(),*names):
+        if key in (symbol.lower(),(symbol[:-4]+"/USDT" if symbol.endswith("USDT") else symbol[:-3]+"/"+symbol[-3:]).lower(),*names):
             return symbol
     raise ValueError("unknown or ambiguous instrument")
 def analyze(text):
@@ -69,7 +69,7 @@ def analyze(text):
     s=normalize(text)
     def matches(term):
         return bool(re.search(r"(?<![\w.])"+re.escape(term.casefold())+r"(?![\w.])",s))
-    instruments=[k for k,v in ALIASES.items() if any(matches(a) for a in (k,k[:-3]+"/"+k[-3:],*v))]
+    instruments=[k for k,v in ALIASES.items() if any(matches(a) for a in (k,(k[:-4]+"/USDT" if k.endswith("USDT") else k[:-3]+"/"+k[-3:]),*v))]
     families=[k for k,v in FAMILIES.items() if any(matches(a) for a in (k,*v))]
     terms={k:v for k,v in GLOSSARY.items() if matches(k) or matches(v)}
     tokens=TOKENIZER.tokenize(s)
