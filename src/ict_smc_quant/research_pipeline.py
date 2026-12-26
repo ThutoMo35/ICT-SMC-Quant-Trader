@@ -15,9 +15,12 @@ from .contracts import ForecastRecord, MarketBar, SetupCandidate
 from .forecast import forecast_baselines
 from .scanner import ScannerConfig, scan_bars
 from .temporal import TemporalContext, temporal_context
+from .quant_evidence import ema_features, FEATURE_VERSION
+from .market_context import balance_of_power
+from .supertrend import supertrend
 
 
-PIPELINE_VERSION = "research-cycle-v1"
+PIPELINE_VERSION = "research-cycle-v3"
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,6 +100,7 @@ class ResearchCycle:
     status: str
     dataset_serial: str | None = None
     temporal: TemporalContext | None = None
+    quantitative_features: tuple[tuple[str, float | None], ...] = ()
 
 
 def _digest(value: object) -> str:
@@ -173,8 +177,17 @@ def run_research_cycle(
             setup.detected_at, setup.instrument, setup.venue, setup.timeframe,
             source_digest, PIPELINE_VERSION, _digest(payload),
         ))
+    features = tuple((f"ema_{n}", v) for n,v in ema_features(data, issued).items()) + (("balance_of_power_20", balance_of_power(data)),)
+    st, trend = supertrend(data, issued)[-1]
+    features += (("supertrend_10_3", st), ("supertrend_direction_10_3", trend))
+    payload = {"version": FEATURE_VERSION + "+supertrend-v1", "features": features}
+    events.append(ResearchEvent(
+        _digest((cycle_identity, "quantitative_features", payload))[:32],
+        "quantitative_features", issued, quality.instrument, quality.venue,
+        quality.timeframe, source_digest, PIPELINE_VERSION, _digest(payload),
+    ))
     events.sort(key=lambda event: (event.occurred_at, event.event_type, event.event_id))
     return ResearchCycle(
         cycle_identity[:32], PIPELINE_VERSION, issued, quality, forecasts, setups,
-        tuple(events), "research_complete", dataset_serial, temporal_context(issued),
+        tuple(events), "research_complete", dataset_serial, temporal_context(issued), features,
     )
