@@ -24,7 +24,8 @@ class PathMetricsTests(unittest.TestCase):
     def test_drawdown_and_ratios(self):
         result = risk_adjusted_metrics([0.10, -0.20, 0.10, 0.05], periods_per_year=4)
         self.assertAlmostEqual(result.max_drawdown, 0.20)
-        self.assertEqual(result.max_drawdown_duration, 2)
+        # All three observations after the peak remain underwater; no recovery occurs.
+        self.assertEqual(result.max_drawdown_duration, 3)
         self.assertGreater(result.ulcer_index, 0)
         self.assertIsNotNone(result.sharpe_ratio)
         self.assertIsNotNone(result.sortino_ratio)
