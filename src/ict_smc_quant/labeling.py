@@ -7,7 +7,7 @@ is resolved conservatively as stop-loss first.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from math import isfinite
 from typing import Iterable, Literal
 
@@ -75,11 +75,11 @@ class TripleBarrierLabel:
 
 def _effective_spread(bar: MarketBar, spreads: dict[datetime, float],
                       config: TripleBarrierConfig) -> tuple[float, bool]:
-    spread = spreads.get(bar.timestamp)
-    if spread is None:
+    if bar.timestamp not in spreads:
         raise ValueError(f"missing historical spread for {bar.timestamp.isoformat()}")
     rollover = config.rollover_start_hour_utc <= bar.timestamp.hour < config.rollover_end_hour_utc
-    return spread * (config.rollover_spread_multiplier if rollover else 1.0), rollover
+    multiplier = config.rollover_spread_multiplier if rollover else 1.0
+    return spreads[bar.timestamp] * multiplier, rollover
 
 
 def triple_barrier_label(
@@ -91,12 +91,12 @@ def triple_barrier_label(
     spreads: Iterable[SpreadObservation],
     config: TripleBarrierConfig | None = None,
 ) -> TripleBarrierLabel:
-    """Label one candidate from the first bar after its detection timestamp.
+    """Label from the first closed bar after setup detection.
 
-    Entry is assumed at the next eligible bar open, adjusted by half the
-    entry spread. Future long exits execute against bid; short exits against
-    ask. The input spread observations must be historical and timestamped
-    for every examined bar. A bar touching both barriers is stop-first.
+    entry_spread is the observed entry quote spread. Historical SpreadObservation
+    for the entry bar must agree within a tiny relative tolerance; future bars
+    use their own timestamped spreads. Longs enter ask/exit bid; shorts enter
+    bid/exit ask. Ambiguous OHLC bars resolve stop-first.
     """
     cfg = config or TripleBarrierConfig()
     if not isfinite(entry_mid) or entry_mid <= 0:
@@ -120,14 +120,13 @@ def triple_barrier_label(
     if not eligible:
         raise ValueError("no post-signal bars available")
     entry_bar = eligible[0]
+    historical_entry_spread, entry_rollover = _effective_spread(entry_bar, spread_map, cfg)
+    if abs(historical_entry_spread - entry_spread * (
+        cfg.rollover_spread_multiplier if entry_rollover else 1.0
+    )) > max(1e-12, historical_entry_spread * 1e-9):
+        raise ValueError("entry_spread must match the timestamped historical entry spread")
     direction = 1 if setup.direction == "bullish" else -1
-    entry_spread_eff, entry_rollover = _effective_spread(entry_bar, spread_map, cfg)
-    # If entry_spread is explicitly supplied, it is the observed entry quote;
-    # apply the rollover multiplier consistently to that quote.
-    rollover = cfg.rollover_start_hour_utc <= entry_bar.timestamp.hour < cfg.rollover_end_hour_utc
-    effective_entry_spread = entry_spread * (
-        cfg.rollover_spread_multiplier if rollover else 1.0
-    )
+    effective_entry_spread = historical_entry_spread
     entry = entry_mid + direction * effective_entry_spread / 2
     risk = abs(entry - setup.invalidation_level)
     if risk <= 0:
@@ -139,13 +138,12 @@ def triple_barrier_label(
     exit_bar = examined[-1]
     exit_spread = 0.0
     exit_price = exit_bar.close
-    exit_rollover = False
+    rollover_applied = entry_rollover
     for bar in examined:
         spread, in_rollover = _effective_spread(bar, spread_map, cfg)
+        rollover_applied = rollover_applied or in_rollover
         exit_spread = spread
-        exit_rollover = exit_rollover or in_rollover
         half = spread / 2
-        # Executable-side extrema: long closes sell at bid; short closes buy at ask.
         executable_high = bar.high - half if direction == 1 else bar.high + half
         executable_low = bar.low - half if direction == 1 else bar.low + half
         stop_hit = executable_low <= sl if direction == 1 else executable_high >= sl
@@ -158,17 +156,14 @@ def triple_barrier_label(
             break
         exit_bar = bar
         exit_price = bar.close - half if direction == 1 else bar.close + half
-    else:
-        outcome = "vertical"
     gross = direction * (exit_price - entry) / entry
     net = gross - 2 * cfg.fee_rate
-    label = 1 if outcome == "take_profit" and net > 0 else 0
     return TripleBarrierLabel(
         setup_id=setup.setup_id, instrument=setup.instrument, direction=setup.direction,
         entry_time=entry_bar.timestamp, exit_time=exit_bar.timestamp,
         entry_price=entry, exit_price=exit_price, take_profit_price=tp,
-        stop_loss_price=sl, outcome=outcome, label=label, net_return=net,
-        bars_held=examined.index(exit_bar) + 1, entry_spread=effective_entry_spread,
-        exit_spread=exit_spread,
-        rollover_penalty_applied=entry_rollover or exit_rollover,
+        stop_loss_price=sl, outcome=outcome, label=int(outcome == "take_profit" and net > 0),
+        net_return=net, bars_held=next(i for i, b in enumerate(examined) if b.timestamp == exit_bar.timestamp) + 1,
+        entry_spread=effective_entry_spread, exit_spread=exit_spread,
+        rollover_penalty_applied=rollover_applied,
     )
