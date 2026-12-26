@@ -32,6 +32,15 @@ requires the exact server name from the terminal. It does not invent server
 names. MT4 requires a separately developed and security-reviewed local
 read-only EA bridge; the current adapter intentionally fails closed.
 
+## Agent orchestration and MT5 MCP
+- LangChain + LangGraph are optional orchestration dependencies; deterministic research and risk controls remain authoritative.
+- MT5 MCP integration is read-only by default and requires an explicitly configured MCP endpoint plus an explicit allowlist of read-only tool names. Order placement, modification, closing and other state-changing tools are denied.
+- The connector does not enable trading and does not bypass the independent risk governor. See `docs/LANGCHAIN_LANGGRAPH_MT5_MCP.md`.
+
+## Market-data source policy
+- See `config/data_sources_manifest.json` for broker-parity MT5 ticks/bars, Dukascopy historical Bid/Ask ticks, FRED point-in-time macro series and optional structured economic-calendar API configuration.
+- No retail website scraping is used as a market-data source.
+
 ## Neural-network ecosystem
 The modular neural architecture catalogue and model-link registry are documented in `docs/NEURAL_NETWORK_ECOSYSTEM.md`. The catalogue contains 125 requested architecture names, canonicalized to avoid duplicate registry entries across feed-forward, recurrent, convolutional, transformer, graph, language, generative, reinforcement-learning and ensemble families. These are registered architecture options, not trained models; no model is promoted without provenance and validation.
 
