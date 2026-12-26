@@ -6,6 +6,7 @@ read-only MetaTrader broker handshake foundations.
 ## Current modules
 - Evidence-based institutional readiness audit: `docs/INSTITUTIONAL_READINESS_AUDIT.md` (research prototype; not approved for demo/live execution).
 - Immutable market, forecast and setup contracts.
+- Cohesive research pipeline: market-data quality gate, deterministic scanner and forecast orchestration, source digests and immutable research events.
 - Naive random-walk and historical-mean forecast baselines.
 - Deterministic ICT/SMC scanner: IRL/ERL sweeps, FVG, BOS and CISD proxy.
 - Candle Range Theory (CRT) and Opening Range Breakout (ORB) setup scanners.
@@ -33,5 +34,5 @@ read-only EA bridge; the current adapter intentionally fails closed.
 Run python -m pip install -e ., then python -m compileall -q src tests,
 python -m pytest -q and python -m pip check.
 
-All scanner outputs are research candidates. Evidence scores are not calibrated
+The research pipeline is advisory and research-only; it does not authorize or place orders. All scanner outputs are research candidates. Evidence scores are not calibrated
 win probabilities. No demo or live trading is enabled by these modules.
