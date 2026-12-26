@@ -1,6 +1,7 @@
 """Adapters from validated historical datasets into research contracts."""
 from __future__ import annotations
 
+from dataclasses import asdict
 from datetime import timedelta
 from typing import Iterable
 
@@ -45,3 +46,40 @@ def m1_bid_to_market_bars(
             source_id=f"{bar.source_id}:{dataset_serial}",
         ))
     return tuple(result)
+
+
+def persist_m1_bid_dataset(dataset: M1BidDataset, catalog, *,
+                           write_parquet: bool = True,
+                           output_root: str = "data/parquet"):
+    """Allocate a permanent serial and persist M1 Bid rows with a receipt."""
+    if not dataset.bars:
+        raise ValueError("cannot register an empty M1 dataset")
+    identity = catalog.reserve(
+        dataset_type="M1_BID_OHLC",
+        instrument=dataset.instrument,
+        source_id=dataset.source_id,
+        source_sha256=dataset.source_file_sha256,
+    )
+    rows = []
+    timestamps = []
+    for bar in dataset.bars:
+        row = asdict(bar)
+        row["timestamp"] = bar.timestamp.isoformat()
+        rows.append(row)
+        timestamps.append(bar.timestamp)
+    receipt = catalog.commit_ingestion(
+        identity,
+        rows=rows,
+        timestamps=timestamps,
+        missing_interval_count=len(dataset.missing_minutes),
+        output_root=output_root,
+        write_parquet=write_parquet,
+        metadata={
+            "price_side": "BID",
+            "timeframe": "M1",
+            "timestamp_semantics": "bar_open_utc",
+            "missing_minutes": [stamp.isoformat() for stamp in dataset.missing_minutes[:100]],
+            "missing_minutes_truncated": len(dataset.missing_minutes) > 100,
+        },
+    )
+    return identity, receipt
