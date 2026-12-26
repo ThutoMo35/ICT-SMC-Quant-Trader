@@ -36,9 +36,11 @@ class UnifiedRuntime:
         if not bars or any((b.instrument,b.venue)!=(self.instrument,self.venue) for b in bars):
             raise ValueError("wrong bar series")
         # Validate before invoking model. No current/future quotes supplied.
-        assess(bars,as_of=now,cost_bps=cost_bps)
+        diagnostic=assess(bars,as_of=now,cost_bps=cost_bps)
         if now-bars[-1].timestamp-timedelta(minutes=15)>timedelta(minutes=15):
             return {"status":"stale_bars","execution_authorized":False}
+        if diagnostic["technical"]["regime_shocks"]["entry_review_blocked"]:
+            return dict(diagnostic,status="market_diagnostic_block")
         fx=float(convert(Decimal(1),self.quote_currency,self.account_currency,
                          rates,now,timedelta(hours=1)))
         estimates=list(forecast(tuple(bars),now))
