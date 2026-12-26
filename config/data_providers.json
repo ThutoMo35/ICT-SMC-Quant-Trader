@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "default_enabled": false,
+  "execution_authorized": false,
+  "providers": [
+    {
+      "name": "financial-datasets",
+      "transport": "streamable_http",
+      "url": "https://mcp.financialdatasets.ai/api",
+      "token_env": "FINANCIAL_DATASETS_API_KEY",
+      "auth_header": "X-API-KEY",
+      "datasets": [
+        "prices",
+        "financials",
+        "filings",
+        "earnings",
+        "ownership",
+        "macro",
+        "news",
+        "fund_holdings"
+      ]
+    },
+    {
+      "name": "Binance",
+      "status": "requires_adapter_validation"
+    },
+    {
+      "name": "Bybit",
+      "status": "requires_adapter_validation"
+    },
+    {
+      "name": "MT5",
+      "status": "requires_adapter_validation"
+    },
+    {
+      "name": "MT4",
+      "status": "requires_adapter_validation"
+    },
+    {
+      "name": "Dukascopy",
+      "status": "requires_adapter_validation"
+    },
+    {
+      "name": "Twelve Data",
+      "status": "requires_adapter_validation"
+    },
+    {
+      "name": "SiftingIO",
+      "status": "requires_adapter_validation"
+    },
+    {
+      "name": "CoinMarketCap",
+      "status": "requires_adapter_validation"
+    },
+    {
+      "name": "Impact Economic Calendar",
+      "status": "requires_adapter_validation"
+    },
+    {
+      "name": "SEC EDGAR",
+      "status": "requires_adapter_validation"
+    },
+    {
+      "name": "FRED",
+      "status": "requires_adapter_validation"
+    },
+    {
+      "name": "HistData",
+      "status": "requires_adapter_validation"
+    }
+  ]
+}
