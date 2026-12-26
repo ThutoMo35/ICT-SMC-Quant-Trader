@@ -19,6 +19,11 @@ class TailRiskTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             historical_tail_risk([0.1], 1.0)
 
+    def test_all_profitable_sample_has_defined_zero_tail_risk(self):
+        result = historical_tail_risk([0.01, 0.02, 0.03, 0.04], 0.95)
+        self.assertEqual(result.var_loss, 0.0)
+        self.assertEqual(result.expected_shortfall, 0.0)
+
 
 class PathMetricsTests(unittest.TestCase):
     def test_drawdown_and_ratios(self):
