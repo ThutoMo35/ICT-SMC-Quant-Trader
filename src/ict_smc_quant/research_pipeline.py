@@ -94,6 +94,7 @@ class ResearchCycle:
     setups: tuple[SetupCandidate, ...]
     events: tuple[ResearchEvent, ...]
     status: str
+    dataset_serial: str | None = None
 
 
 def _digest(value: object) -> str:
@@ -115,6 +116,7 @@ def run_research_cycle(
     issued_at: datetime | None = None,
     horizon_bars: int = 1,
     scanner_config: ScannerConfig | None = None,
+    dataset_serial: str | None = None,
 ) -> ResearchCycle:
     """Run data validation, forecast baselines and setup scan as one traceable cycle.
 
@@ -139,6 +141,7 @@ def run_research_cycle(
     cycle_identity = _digest({
         "pipeline": PIPELINE_VERSION,
         "source": source_digest,
+        "dataset_serial": dataset_serial,
         "issued_at": issued,
         "horizon_bars": horizon_bars,
         "scanner_config": scanner_config or ScannerConfig(),
@@ -171,5 +174,5 @@ def run_research_cycle(
     events.sort(key=lambda event: (event.occurred_at, event.event_type, event.event_id))
     return ResearchCycle(
         cycle_identity[:32], PIPELINE_VERSION, issued, quality, forecasts, setups,
-        tuple(events), "research_complete",
+        tuple(events), "research_complete", dataset_serial,
     )
