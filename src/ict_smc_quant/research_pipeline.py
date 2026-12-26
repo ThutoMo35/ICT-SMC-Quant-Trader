@@ -132,8 +132,8 @@ def run_research_cycle(
     issued = issued_at or datetime.now(timezone.utc)
     if issued.tzinfo is None or issued.utcoffset() is None or issued.utcoffset().total_seconds() != 0:
         raise ValueError("issued_at must be timezone-aware UTC")
-    if data[-1].received_at > issued:
-        raise ValueError("issue time precedes latest input receipt time")
+    if max(bar.received_at for bar in data) > issued:
+        raise ValueError("issue time precedes an input receipt time")
 
     forecasts = tuple(forecast_baselines(data, horizon_bars, issued_at=issued))
     setups = tuple(scan_bars(data, scanner_config))
