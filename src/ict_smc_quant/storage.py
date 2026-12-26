@@ -5,7 +5,7 @@ This is a local persistence layer, not an account database or execution service.
 from __future__ import annotations
 
 from dataclasses import asdict
-from datetime import datetime
+from datetime import datetime, timezone
 from hashlib import sha256
 import json
 import sqlite3
