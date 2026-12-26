@@ -314,3 +314,30 @@ def decode_batch(files: Iterable[tuple[str, bytes]], *,
         except Exception as exc:
             failures.append(DecodeFailure(filename, type(exc).__name__, str(exc)))
     return BatchDecodeResult(tuple(decoded), tuple(failures), total)
+
+
+def decode_paths(paths: Iterable[str | Path], *,
+                 max_file_bytes: int = DEFAULT_MAX_FILE_BYTES,
+                 max_batch_bytes: int = DEFAULT_MAX_BATCH_BYTES) -> BatchDecodeResult:
+    """Decode a batch of filesystem paths without following symlinks."""
+    decoded: list[DecodedFile] = []
+    failures: list[DecodeFailure] = []
+    total = 0
+    for item in paths:
+        path = Path(item)
+        try:
+            if path.is_symlink() or not path.is_file():
+                raise ValueError("input must be a regular non-symlink file")
+            size = path.stat().st_size
+            if size > max_file_bytes:
+                raise ValueError(f"file exceeds maximum size of {max_file_bytes} bytes")
+            if total + size > max_batch_bytes:
+                failures.append(DecodeFailure(path.name, "BatchLimitExceeded",
+                                              f"batch exceeds {max_batch_bytes} bytes"))
+                break
+            result = decode_path(path, max_file_bytes=max_file_bytes)
+            total += result.size_bytes
+            decoded.append(result)
+        except Exception as exc:
+            failures.append(DecodeFailure(path.name, type(exc).__name__, str(exc)))
+    return BatchDecodeResult(tuple(decoded), tuple(failures), total)
