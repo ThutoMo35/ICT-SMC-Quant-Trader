@@ -7,7 +7,7 @@ historical estimators, not guarantees; use representative, point-in-time data.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import erfc, isfinite, log, sqrt
+from math import erfc, exp, isfinite, log, sqrt
 from statistics import mean
 from typing import Iterable
 
@@ -33,7 +33,7 @@ def _chi2_sf_1(stat: float) -> float:
 
 def _chi2_sf_2(stat: float) -> float:
     # Survival function for chi-square with 2 degrees of freedom.
-    return __import__("math").exp(-max(0.0, stat) / 2.0)
+    return exp(-max(0.0, stat) / 2.0)
 
 
 @dataclass(frozen=True, slots=True)
