@@ -10,6 +10,7 @@ requires-python = ">=3.11"
 dependencies = ["tzdata>=2025.2"]
 
 [project.optional-dependencies]
+financial_agents = ["agno", "requests", "openai", "mcp", "pandas>=2"]
 test = ["pytest>=8"]
 broker = ["keyring>=25"]
 mt5 = ["MetaTrader5>=5.0.45", "keyring>=25"]
