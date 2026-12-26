@@ -19,6 +19,8 @@ class Intent:
     target: float
     submitted_at: datetime
     expires_at: datetime
+    trailing_distance: float | None = None
+    breakeven_after: float | None = None
 
 @dataclass(frozen=True)
 class Event:
@@ -27,64 +29,136 @@ class Event:
     at: datetime
     price: float | None = None
 
+    net_pnl: float | None = None
+    reasons: tuple[str, ...] = ()
+
+
 class ExecutionEngine:
-    """Full-fill hypothetical simulation, one instrument/venue per engine.
-    Filled risk stays reserved even after exit until reconciliation exists.
-    """
-    def __init__(self, book: ReservationBook, instrument, venue):
-        # The account coordinator owns one book shared across every instrument.
+    """Quote-driven, full-fill simulation with a shared account book."""
+
+    def __init__(self, book: ReservationBook, instrument, venue, *,
+                 max_spread=None, round_trip_cost=0.0):
         if not isinstance(book, ReservationBook):
             raise TypeError("account-level reservation book required")
-        self._book=book
-        self._key=(instrument,venue)
-        self._lock=RLock()
-        self._orders={}
-        self._events=[]
-        self._last=None
+        if not all(isinstance(v, str) and v.strip() for v in (instrument, venue)):
+            raise ValueError("missing series identity")
+        if max_spread is not None and not (isfinite(max_spread) and max_spread > 0):
+            raise ValueError("invalid spread cap")
+        if not isfinite(round_trip_cost) or round_trip_cost < 0:
+            raise ValueError("invalid cost")
+        self._book = book
+        self._key = (instrument, venue)
+        self._max_spread = max_spread
+        self._cost = round_trip_cost
+        self._lock = RLock()
+        self._pending = {}
+        self._positions = {}
+        self._events = []
+        self._last = None
+
     def submit(self, intent, now):
         with self._lock:
-            p=intent.proposal
-            if (intent.instrument,intent.venue)!=self._key or not intent.strategy_version or not intent.evidence_id:
+            p = intent.proposal
+            if (intent.instrument, intent.venue) != self._key or not all(
+                isinstance(v, str) and v.strip() for v in (intent.strategy_version, intent.evidence_id)
+            ):
                 return ("invalid_identity",)
-            if intent.kind not in ("market","limit") or intent.submitted_at!=now or intent.expires_at.utcoffset() is None or now.utcoffset() is None or intent.expires_at<=now or (self._last is not None and now<self._last):
+            if (intent.kind not in ("market", "limit") or intent.submitted_at != now
+                    or intent.expires_at.utcoffset() is None or now.utcoffset() is None
+                    or intent.expires_at <= now or (self._last is not None and now < self._last)):
                 return ("invalid_order",)
-            if not isfinite(intent.target) or intent.target<=0 or not (intent.target>p.entry if p.side=="buy" else intent.target<p.entry):
+            if not isfinite(intent.target) or intent.target <= 0 or not (
+                intent.target > p.entry if p.side == "buy" else intent.target < p.entry
+            ):
                 return ("invalid_target",)
-            reasons=self._book.reserve(intent.order_id,p,now)
+            if any(x is not None and (not isfinite(x) or x <= 0)
+                   for x in (intent.trailing_distance, intent.breakeven_after)):
+                return ("invalid_protection",)
+            if self._cost > p.cost_and_gap_reserve:
+                return ("insufficient_cost_reserve",)
+            reasons = self._book.reserve(intent.order_id, p, now)
             if not reasons:
-                self._orders[intent.order_id]=(intent,"pending")
-                self._events.append(Event(intent.order_id,"pending",now))
+                self._pending[intent.order_id] = intent
+                self._events.append(Event(intent.order_id, "pending", now))
             return reasons
+
+    def _cancel(self, oid, at, reason, state="cancelled"):
+        self._book.transition(oid, state)
+        del self._pending[oid]
+        self._events.append(Event(oid, state, at, reasons=(reason,)))
+
+    def cancel(self, oid, at):
+        with self._lock:
+            if oid not in self._pending or at < self._pending[oid].submitted_at:
+                raise ValueError("no pending order at that time")
+            with self._book.quote_batch(at):
+                self._cancel(oid, at, "operator")
+
+    def _enter(self, i, q):
+        oid, p = i.order_id, i.proposal
+        if q.at <= i.submitted_at:
+            return
+        if q.at >= i.expires_at:
+            return self._cancel(oid, q.at, "expiry", "expired")
+        buy = p.side == "buy"
+        price, mark = (q.ask, q.bid) if buy else (q.bid, q.ask)
+        if not (p.stop < mark < i.target if buy else i.target < mark < p.stop):
+            return self._cancel(oid, q.at, "invalidated")
+        cap = self._max_spread
+        if cap is None:
+            cap = p.cost_and_gap_reserve / (p.quantity * p.multiplier * p.fx_to_account)
+        wide = q.ask - q.bid > cap
+        missed = i.kind == "limit" and (price > p.entry if buy else price < p.entry)
+        if wide or missed:
+            if i.kind == "market":
+                self._cancel(oid, q.at, "spread")
+            return
+        if price >= i.target if buy else price <= i.target:
+            return self._cancel(oid, q.at, "target_crossed")
+        reasons = self._book.fill(oid, q.at, price)
+        del self._pending[oid]
+        if reasons:
+            self._events.append(Event(oid, "cancelled", q.at, reasons=reasons))
+            return
+        self._positions[oid] = (i, price, p.stop)
+        self._events.append(Event(oid, "hypothetical_fill", q.at, price))
+
+    def _protect(self, i, entry, stop, q):
+        oid = i.order_id
+        buy = i.proposal.side == "buy"
+        mark = q.bid if buy else q.ask
+        stopped = mark <= stop if buy else mark >= stop
+        targeted = mark >= i.target if buy else mark <= i.target
+        if stopped or targeted:
+            price = mark if stopped else i.target
+            net = self._book.settle(oid, q.at, price, self._cost)
+            del self._positions[oid]
+            self._events.append(Event(oid, "stop_exit" if stopped else "target_exit",
+                                      q.at, price, net))
+            return
+        direction = 1 if buy else -1
+        tighten = max if buy else min
+        new = stop
+        if i.breakeven_after and direction * (mark - entry) >= i.breakeven_after:
+            new = tighten(new, entry)
+        if i.trailing_distance:
+            new = tighten(new, mark - direction * i.trailing_distance)
+        if new != stop:
+            self._positions[oid] = (i, entry, new)
+            self._events.append(Event(oid, "stop_updated", q.at, new))
+
     def on_quote(self, quote: Quote, *, instrument, venue):
         with self._lock:
-            if (instrument,venue)!=self._key or (self._last is not None and quote.at<=self._last):
+            if (instrument, venue) != self._key or (self._last is not None and quote.at <= self._last):
                 raise ValueError("wrong series or nonmonotonic quote")
-            self._last=quote.at
-            for oid,(i,state) in list(self._orders.items()):
-                p=i.proposal
-                if quote.at<=i.submitted_at: continue
-                buy=p.side=="buy"
-                entry=quote.ask if buy else quote.bid
-                exit=quote.bid if buy else quote.ask
-                stopped=exit<=p.stop if buy else exit>=p.stop
-                targeted=exit>=i.target if buy else exit<=i.target
-                if state=="pending":
-                    if quote.at>=i.expires_at or stopped or targeted:
-                        state="expired" if quote.at>=i.expires_at else "cancelled"
-                        self._book.transition(oid,state)
-                        self._events.append(Event(oid,state,quote.at))
-                    elif entry<=p.entry if buy else entry>=p.entry:
-                        self._book.transition(oid,"filled")
-                        state="filled"
-                        self._events.append(Event(oid,"hypothetical_fill",quote.at,p.entry))
-                    elif i.kind=="market":
-                        self._book.transition(oid,"cancelled")
-                        state="cancelled"
-                        self._events.append(Event(oid,state,quote.at))
-                elif state=="filled" and (stopped or targeted):
-                    state="closed"
-                    self._events.append(Event(oid,"stop_exit" if stopped else "target_exit",quote.at,exit if stopped else i.target))
-                self._orders[oid]=(i,state)
+            with self._book.quote_batch(quote.at):
+                self._last = quote.at
+                for position in tuple(self._positions.values()):
+                    self._protect(*position, quote)
+                for intent in tuple(self._pending.values()):
+                    self._enter(intent, quote)
+
     @property
     def events(self):
-        with self._lock: return tuple(self._events)
+        with self._lock:
+            return tuple(self._events)

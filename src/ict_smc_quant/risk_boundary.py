@@ -50,9 +50,14 @@ def evaluate(p: Proposal, s: Snapshot, limits: Limits, now: datetime, *, mode: s
     if not all(0<x<=1 for x in (limits.trade_fraction,limits.daily_loss_fraction,limits.drawdown_fraction)) or min(limits.gross_leverage,limits.max_age_seconds,s.equity,s.daily_start_equity,s.peak_equity,p.entry,p.stop,p.quantity,p.multiplier,p.fx_to_account,p.required_margin)<=0: return ("invalid_bounds",)
     if not 0<=(now-s.observed_at).total_seconds()<=limits.max_age_seconds: return ("stale_snapshot",)
     if p.side not in ("buy","sell") or not (p.stop<p.entry if p.side=="buy" else p.stop>p.entry): return ("invalid_stop",)
-    loss=abs(p.entry-p.stop)*p.quantity*p.multiplier*p.fx_to_account+p.cost_and_gap_reserve
-    notional=p.entry*p.quantity*p.multiplier*p.fx_to_account
+    units = p.quantity * p.multiplier * p.fx_to_account
+    if not isfinite(units) or units <= 0:
+        return ("invalid_exposure",)
+    loss = abs(p.entry - p.stop) * units + p.cost_and_gap_reserve
+    notional = p.entry * units
     if not all(isfinite(x) for x in (loss,notional)): return ("overflow",)
+    if not all(isfinite(v) for v in (s.gross_notional + notional, s.equity * limits.gross_leverage)):
+        return ("overflow",)
     reasons=[]
     if loss>s.equity*limits.trade_fraction: reasons.append("trade_risk")
     if max(0,s.daily_start_equity-s.equity)+s.reserved_loss+loss>=s.daily_start_equity*limits.daily_loss_fraction: reasons.append("daily_loss")
