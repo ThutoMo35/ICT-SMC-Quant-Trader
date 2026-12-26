@@ -149,6 +149,7 @@ class DatasetCatalog:
         if any(t.tzinfo is None or t.utcoffset() is None or t.utcoffset().total_seconds() != 0 for t in timestamps):
             raise ValueError("coverage timestamps must be timezone-aware UTC")
         parquet_path: str | None = None
+        parquet_files: list[dict[str, object]] = []
         if write_parquet:
             try:
                 import pyarrow as pa
@@ -175,6 +176,10 @@ class DatasetCatalog:
                     existing_data_behavior="error",
                 )
                 parquet_path = str(root)
+                parquet_files = [
+                    {"path": str(file), "sha256": sha256_file(file), "size_bytes": file.stat().st_size}
+                    for file in sorted(root.rglob("*.parquet"))
+                ]
 
         manifest = {
             "manifest_version": "1.0.0",
@@ -187,7 +192,7 @@ class DatasetCatalog:
                 "missing_interval_count": missing_interval_count,
             },
             "storage": {"format": "parquet" if write_parquet else "metadata_only",
-                        "path": parquet_path},
+                        "path": parquet_path, "files": parquet_files},
             "metadata": dict(metadata or {}),
         }
         manifest_bytes = json.dumps(manifest, sort_keys=True, separators=(",", ":"),
@@ -211,6 +216,7 @@ class DatasetCatalog:
             "manifest_path": str(manifest_path),
             "parquet_path": parquet_path,
             "manifest_sha256": manifest_hash,
+            "parquet_files": parquet_files,
         }
         receipt_hash = hashlib.sha256(json.dumps(
             receipt_payload, sort_keys=True, separators=(",", ":")
