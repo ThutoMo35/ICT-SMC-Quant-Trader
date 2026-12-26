@@ -1,0 +1,1 @@
+Simulation-only in-process atomic reservations. Filled orders retain exposure; settlement, partial fills, durable restart, trusted snapshot ingestion and venue-specific margin remain outstanding. No external framework installed or authorized.
