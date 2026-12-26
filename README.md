@@ -15,6 +15,7 @@ read-only MetaTrader broker handshake foundations.
 - Broker-name matching, terminal discovery and MT5 read-only handshake adapter.
   MT4 remains unavailable until its local EA bridge exists.
 - Validated one-minute Bid-only OHLC CSV/CSV.GZ ingestion with UTC millisecond conversion, OHLC checks, duplicate/order rejection, gap reporting and SHA-256 provenance (`docs/M1_BID_OHLC_INGESTION.md`).
+- Permanent dataset serials (`DS-YYYYMMDD-NNNNNN`), transactional catalog, immutable manifests/receipts, partitioned Parquet output with file hashes, independent tick-stream cross-validation and dataset-to-research lineage (`docs/DATASET_IDENTITY_PARQUET_AND_RECEIPTS.md`).
 - Streaming Dukascopy BI5 and Bid/Ask CSV/CSV.GZ parsers with UTC checks,
   instrument-specific price scaling, source-file SHA-256 provenance and
   malformed/out-of-order quote rejection (`docs/BID_ASK_TICK_PARSER.md`).
