@@ -60,7 +60,7 @@ class UnifiedRuntime:
         if result["assessment"]["status"]!="review" or not candidates:
             return result
         directions={c.direction for c in candidates}
-        if len(directions)!=1 or directions!={1 if proposal.side=="buy" else -1}:
+        if len(directions)!=1 or directions!={"bullish" if proposal.side=="buy" else "bearish"}:
             return result
         if self.quote_currency!=self.account_currency:
             # Existing settlement fixes FX at entry. Block until exit-time FX is supported.
