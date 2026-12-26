@@ -231,14 +231,14 @@ def decode_bytes(filename: str, data: bytes, *, max_file_bytes: int = DEFAULT_MA
     warnings: tuple[str, ...] = ()
     decoder = "metadata-only"
 
-    if media_type.startswith("text/") or media_type in {"application/json", "application/xml"}:
+    if media_type.startswith("text/") or media_type in {"application/json", "application/xml", "image/svg+xml"}:
         decoded = data.decode("utf-8-sig")
         if media_type == "application/json" or Path(filename).suffix.lower() == ".json":
             obj = json.loads(decoded)
             text = json.dumps(obj, ensure_ascii=False, indent=2)
             metadata["top_level_type"] = type(obj).__name__
             decoder = "json"
-        elif media_type in {"application/xml"} or Path(filename).suffix.lower() in {".xml", ".svg"}:
+        elif media_type in {"application/xml", "image/svg+xml"} or Path(filename).suffix.lower() in {".xml", ".svg"}:
             text = _xml_text(data)
             decoder = "xml"
         elif Path(filename).suffix.lower() in {".html", ".htm"}:
