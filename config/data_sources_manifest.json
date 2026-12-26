@@ -1,0 +1,98 @@
+{
+  "manifest_version": "1.0.0",
+  "target_store": "canonical_sqlite",
+  "policies": {
+    "enforce_point_in_time": true,
+    "require_historical_bid_ask_for_execution_research": true,
+    "reject_synthetic_mid_only_for_execution_validation": true,
+    "timezone": "UTC",
+    "rollover_window_utc": [
+      "21:00",
+      "23:00"
+    ],
+    "no_retail_website_scraping": true
+  },
+  "sources": [
+    {
+      "id": "mt5_primary_broker",
+      "category": "broker_execution_parity",
+      "priority": 1,
+      "access_method": "local_mt5_terminal_or_read_only_mcp",
+      "granularity": [
+        "TICK",
+        "M1",
+        "M5",
+        "M15",
+        "H1",
+        "H4",
+        "D1"
+      ],
+      "fields": [
+        "timestamp_utc",
+        "bid",
+        "ask",
+        "last",
+        "volume",
+        "spread_points"
+      ],
+      "notes": "Preferred parity source. Record broker, server, symbol mapping, terminal build, timezone conversion and actual receipt time."
+    },
+    {
+      "id": "dukascopy_historical_ticks",
+      "category": "historical_bid_ask_archive",
+      "priority": 2,
+      "access_method": "bi5_binary_http_endpoint",
+      "base_url_template": "https://www.dukascopy.com/datafeed/{SYMBOL}/{YEAR}/{MONTH_ZERO_INDEXED}/{DAY_ZERO_PADDED}/{HOUR_ZERO_PADDED}h_ticks.bi5",
+      "granularity": [
+        "TICK"
+      ],
+      "fields": [
+        "timestamp_ms_utc",
+        "ask_price",
+        "bid_price",
+        "ask_volume",
+        "bid_volume"
+      ],
+      "notes": "Decode raw LZMA BI5 records with instrument-specific price scaling; preserve missing-hour/day provenance and validate against broker feed. Confirm source terms and current endpoint availability."
+    },
+    {
+      "id": "fred_official_api",
+      "category": "macroeconomic_point_in_time",
+      "priority": 3,
+      "access_method": "rest_json_api",
+      "base_url": "https://api.stlouisfed.org/fred/series/observations",
+      "auth_env_var": "FRED_API_KEY",
+      "series_registry": {
+        "FEDFUNDS": "Federal Funds Effective Rate",
+        "CPIAUCSL": "Consumer Price Index for All Urban Consumers",
+        "PAYEMS": "All Employees: Total Nonfarm",
+        "DGS10": "10-Year Treasury Constant Maturity Rate",
+        "DTWEXBGS": "Nominal Broad U.S. Dollar Index"
+      },
+      "point_in_time_fields": [
+        "realtime_start",
+        "realtime_end",
+        "observation_date"
+      ],
+      "notes": "Use realtime_start/realtime_end or ALFRED vintages to reconstruct information known at decision time. Observation dates are not necessarily release timestamps; obtain release calendars separately."
+    },
+    {
+      "id": "finnhub_economic_calendar",
+      "category": "structured_event_calendar",
+      "priority": 4,
+      "access_method": "rest_json_api",
+      "base_url": "https://finnhub.io/api/v1/calendar/economic",
+      "auth_env_var": "FINNHUB_API_KEY",
+      "fields": [
+        "event_time_utc",
+        "country_or_currency",
+        "impact",
+        "event_name",
+        "actual",
+        "estimate",
+        "prev"
+      ],
+      "notes": "Optional API source. Verify plan coverage, retention rights, timezone and historical availability. Never scrape HTML as fallback."
+    }
+  ]
+}
