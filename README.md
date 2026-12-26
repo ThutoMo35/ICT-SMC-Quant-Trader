@@ -33,7 +33,7 @@ names. MT4 requires a separately developed and security-reviewed local
 read-only EA bridge; the current adapter intentionally fails closed.
 
 ## Neural-network ecosystem
-The modular neural architecture catalogue and model-link registry are documented in `docs/NEURAL_NETWORK_ECOSYSTEM.md`. The catalogue contains 42 architecture variants across feed-forward, recurrent, convolutional, transformer, graph, language, generative, reinforcement-learning and ensemble families. These are registered architecture options, not trained models; no model is promoted without provenance and validation.
+The modular neural architecture catalogue and model-link registry are documented in `docs/NEURAL_NETWORK_ECOSYSTEM.md`. The catalogue contains 125 requested architecture names, canonicalized to avoid duplicate registry entries across feed-forward, recurrent, convolutional, transformer, graph, language, generative, reinforcement-learning and ensemble families. These are registered architecture options, not trained models; no model is promoted without provenance and validation.
 
 ## Project execution plan
 See `docs/PRODUCTION_READINESS_ROADMAP.md` for the tracked completion checklist, neural-network roadmap, release gates and safety invariants. Completed items are retained as checked records; tasks are checked only after tests, docs, integration and exact-head CI are verified.
