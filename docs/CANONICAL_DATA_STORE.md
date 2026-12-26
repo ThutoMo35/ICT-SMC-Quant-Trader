@@ -34,5 +34,5 @@ This is a single-process SQLite persistence foundation, not a distributed
 event graph or production database service. It does not yet implement source
 connector ingestion, gap/late-data quarantine, retention, backup/restore,
 multi-tenant access controls, account/order/fill attribution or HCIDM links.
-The SHA-256 values detect content conflicts; they do not authenticate a feed.
+The `register_decoded_file` and `register_research_event` helpers connect source files and decoded artifacts, and market-data snapshots and research events, using typed provenance edges. The SHA-256 values detect content conflicts; they do not authenticate a feed.
 The store has no broker or order API and cannot authorize execution.
