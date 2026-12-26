@@ -30,7 +30,7 @@ class CanonicalStoreTests(unittest.TestCase):
         self.store.close()
 
     def test_migrations_and_idempotent_bars(self):
-        self.assertEqual(self.store.schema_version, 2)
+        self.assertEqual(self.store.schema_version, 3)
         self.assertEqual(self.store.append_bars([bar(), bar(1)]), 2)
         self.assertEqual(self.store.append_bars([bar(), bar(1)]), 0)
         self.assertEqual(self.store.count_bars(), 2)
