@@ -35,7 +35,7 @@ The expanded catalogue preserves family/variant relationships and maps synonymou
 
 The NeuralModelRegistry registers immutable model cards and connects them with typed directed relationships: compared_with, ensemble_member, distills_to, teacher_for, challenger_of, shares_encoder_with, and feeds_features_to. Both endpoints must exist before a link can be created. Model IDs cannot be silently rebound to different metadata.
 
-The registry is currently in-memory. Persistent registry storage and synchronization with the canonical market-event graph are future tasks. The architecture catalogue itself has a stable SHA-256 digest for version tracking.
+The registry is currently in-memory. Persistent registry storage and synchronization with the canonical market-event graph are future tasks. Every canonical architecture is also connected to exactly one typed `member_of` family edge by `architecture_links()`. Alias resolution maps equivalent labels to canonical keys without creating duplicate architecture or model-card records. The architecture catalogue itself has a stable SHA-256 digest for version tracking.
 
 ## Model lifecycle
 
