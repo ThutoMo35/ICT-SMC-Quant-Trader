@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from hashlib import sha256
 from typing import Callable
+from .hardware_profile import detect, budget
 
 @dataclass(frozen=True)
 class Dataset:
@@ -31,11 +32,14 @@ class SystemTrainer:
         key=sha256(repr((dataset,version)).encode()).hexdigest()
         if key in self.completed:
             return dict(status="duplicate",job_id=key,execution_authorized=False)
-        # Callbacks must enforce chronological train/validation/holdout isolation.
-        model=self.train(dataset)
-        candidate=self.optimize(model,dataset)
-        evidence=self.validate(candidate,dataset)
+        resources=budget(detect())
+        if not resources['training_allowed']:
+            return dict(status='deferred_resource_limits',job_id=key,resources=resources,execution_authorized=False)
+        # Callbacks must enforce the resource budget and chronological isolation.
+        model=self.train(dataset, resources=resources)
+        candidate=self.optimize(model,dataset, resources=resources)
+        evidence=self.validate(candidate,dataset, resources=resources)
         result=dict(job_id=key,status="shadow_review" if evidence.get("passed") is True and not dataset.synthetic else "research_only",
-                    synthetic=dataset.synthetic,evidence=evidence,execution_authorized=False)
+                    synthetic=dataset.synthetic,resources=resources,evidence=evidence,execution_authorized=False)
         self.completed[key]=result
         return result
