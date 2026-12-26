@@ -110,6 +110,40 @@ class CanonicalStore:
                     BEFORE DELETE ON research_events
                     BEGIN SELECT RAISE(ABORT, 'research_events are append-only'); END;
             """,
+            3: """
+                CREATE TABLE graph_nodes (
+                    node_id TEXT PRIMARY KEY,
+                    node_type TEXT NOT NULL,
+                    external_id TEXT,
+                    payload_digest TEXT NOT NULL,
+                    provenance_digest TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX idx_graph_nodes_type ON graph_nodes (node_type);
+                CREATE TABLE graph_edges (
+                    edge_id TEXT PRIMARY KEY,
+                    source_node_id TEXT NOT NULL REFERENCES graph_nodes(node_id),
+                    target_node_id TEXT NOT NULL REFERENCES graph_nodes(node_id),
+                    relation TEXT NOT NULL,
+                    event_id TEXT REFERENCES research_events(event_id),
+                    created_at TEXT NOT NULL,
+                    UNIQUE (source_node_id, target_node_id, relation, event_id)
+                );
+                CREATE INDEX idx_graph_edges_source ON graph_edges (source_node_id, relation);
+                CREATE INDEX idx_graph_edges_target ON graph_edges (target_node_id, relation);
+                CREATE TRIGGER graph_nodes_no_update
+                    BEFORE UPDATE ON graph_nodes
+                    BEGIN SELECT RAISE(ABORT, 'graph_nodes are immutable'); END;
+                CREATE TRIGGER graph_nodes_no_delete
+                    BEFORE DELETE ON graph_nodes
+                    BEGIN SELECT RAISE(ABORT, 'graph_nodes are immutable'); END;
+                CREATE TRIGGER graph_edges_no_update
+                    BEFORE UPDATE ON graph_edges
+                    BEGIN SELECT RAISE(ABORT, 'graph_edges are immutable'); END;
+                CREATE TRIGGER graph_edges_no_delete
+                    BEFORE DELETE ON graph_edges
+                    BEGIN SELECT RAISE(ABORT, 'graph_edges are immutable'); END;
+            """,
         }
         for target in range(version + 1, SCHEMA_VERSION + 1):
             script = "BEGIN IMMEDIATE;\n" + migrations[target] + f"\nPRAGMA user_version = {target};\nCOMMIT;"
