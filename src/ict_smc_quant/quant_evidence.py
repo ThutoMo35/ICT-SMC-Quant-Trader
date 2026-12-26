@@ -59,7 +59,7 @@ def mean_reversion_fit(values):
     ma,mb=mean(a),mean(b)
     den=sum((v-ma)**2 for v in a)
     if den==0:
-        return {"phi":None,"equilibrium":None,"status":"constant"}
+        return {"phi":None,"equilibrium":None,"status":"constant" if min(x)==max(x) else "unidentifiable_fit"}
     phi=sum((u-ma)*(v-mb) for u,v in zip(a,b))/den
     return {"phi":phi,"equilibrium":(mb-phi*ma)/(1-phi) if abs(phi)<1 else None,
             "status":"stationarity_unverified" if abs(phi)<1 else "non_reverting_fit"}

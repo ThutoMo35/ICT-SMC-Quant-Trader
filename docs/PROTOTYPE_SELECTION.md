@@ -1,0 +1,7 @@
+# Selective prototype integration
+Original implementations of general mathematical concepts, not copies of uploaded proprietary HTML. Never publish account identifiers or credentials.
+QuantFX: range TPO, contiguous value area, top-N depth imbalance implemented; confirmed swings and meta-labeling candidates, reuse scanner and purged validation. Reject synthetic planted edge as evidence, silent OHLC repairs, entry-bar ATR lookahead and spoofing inference from snapshots.
+Sniper: reuse scanner and temporal context; candidate premium/discount and monotone trailing stops remain pending; do not import MT5 order calls, dry-run toggle, hard-coded risk or fail-open missing HTF. 
+Macro framework: point-in-time release surprise implemented; no deterministic price target or direction. Structural equations, Taylor-style reaction and TVAR require identified, vintage-aware fitted models, consistent inflation units and holdout validation.
+BlackOPS: BOP implemented and EMA/BOP attached to research cycle with evidence digest. Existing event graph and model ecosystem should underpin future graph UI, QA and model monitoring. No copied proprietary UI, simulated security claims, random neural probabilities, GAN training claims or RL risk multipliers. No live trading.
+TPO is a range-based approximation; depth and macro inputs are standalone until timestamped adapters are available. No empirical trading performance established.
