@@ -8,7 +8,11 @@ Current status: architecture catalogue and in-memory registry contracts. No neur
 
 ## Architecture families
 
-The catalogue contains 42 architecture variants:
+The canonical catalogue now contains the expanded architecture set (125 requested names, with equivalent labels mapped to existing canonical keys rather than duplicated registry records). It groups model families and specialist variants across feed-forward, convolutional/vision, recurrent/state-space, attention/language, autoencoding/generative, energy-based, unsupervised, graph, metric-learning, scientific, associative-memory, spiking, Bayesian, reinforcement-learning, spatial/set-learning and probabilistic families. The catalogue is metadata only; model code, weights and training are not implied.
+
+The earlier baseline entries remain canonical where they already represented the same model. Display-name aliases are resolved through `ARCHITECTURE_ALIASES`; they do not create duplicate model cards or registry entries.
+
+The original baseline catalogue contained these architecture variants:
 
 - Feed-forward: MLP, Wide & Deep, Residual MLP.
 - Recurrent/sequence: LSTM, GRU, Bidirectional GRU, Seq2Seq.
@@ -22,6 +26,10 @@ The catalogue contains 42 architecture variants:
 - Reinforcement learning: DQN, Double DQN, PPO, SAC, MADDPG.
 - Ensembles: Mixture of Experts, stacked neural ensemble.
 - Experimental: hybrid quantum-classical network.
+
+## Expanded catalogue policy
+
+The expanded catalogue preserves family/variant relationships and maps synonymous names to one canonical key. Application-specific vision models (detection, segmentation and image encoders) remain catalogued but are not automatically selected for market forecasting. Models requiring images, point clouds, timestamped text, event graphs, simulator state or scientific physical constraints must declare compatible input contracts before implementation. No synthetic data is promoted to observed market evidence.
 
 ## Linking model components
 
