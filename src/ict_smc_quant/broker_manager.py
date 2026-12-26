@@ -25,6 +25,12 @@ PAIRING_REF = "mt4-readonly-bridge-pairing-token"
 SERVICE = OSKeyringSecretProvider
 
 
+def valid_loopback_host(host: str) -> bool:
+    import re
+    match = re.fullmatch(r'(?:127\.0\.0\.1|localhost|\[::1\])(?::([0-9]{1,5}))?', host)
+    return bool(match and (match.group(1) is None or 1 <= int(match.group(1)) <= 65535))
+
+
 def latency_status(snapshot: dict | None, now: float | None = None) -> dict:
     if not snapshot:
         return {"state": "not_connected", "heartbeat_age_ms": None, "bridge_rtt_ms": None,
@@ -166,17 +172,30 @@ class BrokerManagerState:
         self._record_snapshot(dict(self.mt4_snapshot))
 
     def refresh_mt5(self) -> None:
+        with self.lock:
+            self._refresh_locked()
+
+    def _refresh_locked(self) -> None:
         if self.mt5_adapter is None or not getattr(self.mt5_adapter, "_connected", False):
+            self.mt5_snapshot = None
             return
         try:
             mt5 = self.mt5_adapter._library()
             terminal = mt5.terminal_info()
             account = mt5.account_info()
-            if terminal is None or account is None:
+            config = self.mt5_config
+            demo_mode = getattr(mt5, "ACCOUNT_TRADE_MODE_DEMO", None)
+            if (terminal is None or account is None or config is None
+                    or demo_mode is None or getattr(account, "trade_mode", None) != demo_mode
+                    or str(getattr(account, "login", "")) != config.login
+                    or str(getattr(account, "server", "")).casefold() != config.server_name.casefold()):
                 self.mt5_adapter.disconnect()
                 with self.lock:
                     self.mt5_snapshot = None
                 return
+            if not all(isfinite(float(value)) for value in
+                       (account.balance, account.equity, account.margin_free)):
+                raise ValueError("Invalid account metrics")
             ping_us = int(getattr(terminal, "ping_last", 0) or 0)
             ping_ms = round(ping_us / 1000, 1)
             with self.lock:
@@ -197,6 +216,7 @@ class BrokerManagerState:
             self._record_snapshot(snapshot)
             self._sync_mt5_closed_deals(mt5)
         except Exception as exc:
+            self.mt5_snapshot = None
             self.telemetry.record_operational_event(
                 source="broker-manager", component="mt5_poll", event_type="poll_error",
                 severity="warning", detail=type(exc).__name__,
@@ -217,7 +237,8 @@ class BrokerManagerState:
         }
 
 
-def make_handler(state: BrokerManagerState):
+def make_handler(state: BrokerManagerState, *, access_code: str | None = None):
+    access_code = access_code or secrets.token_urlsafe(32)
     class Handler(BaseHTTPRequestHandler):
         server_version = "ICTSMC-BrokerManager/0.1"
         def _json(self, code: int, data: dict):
@@ -229,9 +250,16 @@ def make_handler(state: BrokerManagerState):
             self.end_headers()
             self.wfile.write(raw)
 
+        def _authorized(self):
+            codes = self.headers.get_all("X-Manager-Code", [])
+            return (len(codes) == 1 and codes[0].isascii()
+                    and secrets.compare_digest(codes[0], access_code))
+
         def _local_host(self):
+            if len(self.headers.get_all("Host", [])) != 1:
+                return False
             host = self.headers.get("Host", "")
-            return host.startswith(("127.0.0.1:", "localhost:", "[::1]:")) or host in ("127.0.0.1", "localhost", "[::1]")
+            return valid_loopback_host(host)
 
         def do_GET(self):
             if not self._local_host():
@@ -246,6 +274,8 @@ def make_handler(state: BrokerManagerState):
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
+            elif not self._authorized():
+                return self._json(401, {"error": "Manager code required"})
             elif path == "/api/status":
                 self._json(200, state.status())
             elif path == "/api/telemetry/summary":
@@ -261,7 +291,7 @@ def make_handler(state: BrokerManagerState):
                         account_id, float(equity_text), query.get("strategy_id", [None])[0]
                     )
                 except (TypeError, ValueError) as exc:
-                    return self._json(400, {"error": str(exc)})
+                    return self._json(400, {"error": "Request failed"})
                 self._json(200, result)
             else:
                 self._json(404, {"error": "Not found"})
@@ -269,8 +299,12 @@ def make_handler(state: BrokerManagerState):
         def do_POST(self):
             if not self._local_host():
                 return self._json(403, {"error": "Loopback host only"})
+            if urlparse(self.path).path != "/api/mt4/heartbeat" and not self._authorized():
+                return self._json(401, {"error": "Manager code required"})
+            if len(self.headers.get_all("Origin", [])) > 1:
+                return self._json(403, {"error": "Ambiguous origin"})
             origin = self.headers.get("Origin")
-            if origin and not origin.startswith(("http://127.0.0.1:", "http://localhost:")):
+            if origin is not None and origin != "http://" + self.headers.get("Host", ""):
                 return self._json(403, {"error": "Cross-origin request rejected"})
             try:
                 length = int(self.headers.get("Content-Length", "0"))
@@ -286,48 +320,53 @@ def make_handler(state: BrokerManagerState):
                     token = self.headers.get("Authorization", "").removeprefix("Bearer ").strip()
                     state.accept_mt4(token, payload, time.time())
                     return self._json(200, {"accepted": True, "mode": "READ_ONLY"})
-                if path == "/api/mt5/connect":
-                    if payload.get("environment") != "demo":
-                        return self._json(403, {"error": "Only explicitly selected demo accounts may be paired in this milestone"})
-                    fields = ("broker_name", "server_name", "login", "password")
-                    if any(not str(payload.get(k, "")).strip() for k in fields):
-                        return self._json(400, {"error": "Broker, exact server, login and password are required"})
-                    import hashlib
-                    ref = "broker-credential-" + hashlib.sha256(
-                        f"mt5|{payload['server_name']}|{payload['login']}".encode()).hexdigest()[:24]
-                    state.vault.store_secret(ref, str(payload["password"]))
-                    config = BrokerConnectionConfig(TerminalKind.MT5, str(payload["broker_name"]),
-                        str(payload["server_name"]), str(payload["login"]), ref,
-                        str(payload.get("terminal_path") or "") or None, "demo")
-                    result = state.mt5_adapter.connect_read_only(config, state.vault)
-                    with state.lock:
-                        state.mt5_config = config
-                        state.mt5_snapshot = {
-                            "terminal": "MT5", "broker_company": result.broker_name,
-                            "server": result.server_name, "login": result.login,
-                            "currency": result.currency, "balance": result.balance,
-                            "equity": result.equity, "free_margin": result.margin_free,
-                            "leverage": result.leverage, "is_demo": True,
-                            "trading_allowed": result.trading_allowed,
-                            "account_mode": result.account_mode,
-                            "terminal_ping_ms": None, "bridge_rtt_ms": None,
-                            "heartbeat_interval_ms": 5000, "received_epoch": time.time(),
-                            "jitter_ms": None,
-                            "observed_at_utc": result.observed_at_utc,
-                        }
-                    state._record_snapshot(dict(state.mt5_snapshot))
-                    return self._json(200, {"connected": True, "mode": "READ_ONLY_DEMO",
-                        "account": state.mt5_snapshot})
-                if path == "/api/mt5/disconnect":
-                    state.mt5_adapter.disconnect()
-                    with state.lock:
+                with state.lock:
+                    if path == "/api/mt5/connect":
+                        if payload.get("environment") != "demo":
+                            return self._json(403, {"error": "Only explicitly selected demo accounts may be paired in this milestone"})
+                        fields = ("broker_name", "server_name", "login", "password")
+                        if any(not str(payload.get(k, "")).strip() for k in fields):
+                            return self._json(400, {"error": "Broker, exact server, login and password are required"})
+                        import hashlib
+                        ref = "broker-credential-" + hashlib.sha256(
+                            f"mt5|{payload['server_name']}|{payload['login']}".encode()).hexdigest()[:24]
                         state.mt5_snapshot = None
-                    return self._json(200, {"disconnected": True})
+                        state.mt5_config = None
+                        state.vault.store_secret(ref, str(payload["password"]))
+                        config = BrokerConnectionConfig(TerminalKind.MT5, str(payload["broker_name"]),
+                            str(payload["server_name"]), str(payload["login"]), ref,
+                            str(payload.get("terminal_path") or "") or None, "demo")
+                        result = state.mt5_adapter.connect_read_only(config, state.vault)
+                        with state.lock:
+                            state.mt5_config = config
+                            state.mt5_snapshot = {
+                                "terminal": "MT5", "broker_company": result.broker_name,
+                                "server": result.server_name, "login": result.login,
+                                "currency": result.currency, "balance": result.balance,
+                                "equity": result.equity, "free_margin": result.margin_free,
+                                "leverage": result.leverage, "is_demo": True,
+                                "trading_allowed": result.trading_allowed,
+                                "account_mode": result.account_mode,
+                                "terminal_ping_ms": None, "bridge_rtt_ms": None,
+                                "heartbeat_interval_ms": 5000, "received_epoch": time.time(),
+                                "jitter_ms": None,
+                                "observed_at_utc": result.observed_at_utc,
+                            }
+                        state._record_snapshot(dict(state.mt5_snapshot))
+                        return self._json(200, {"connected": True, "mode": "READ_ONLY_DEMO",
+                            "account": state.mt5_snapshot})
+                    if path == "/api/mt5/disconnect":
+                        state.mt5_snapshot = None
+                        state.mt5_config = None
+                        state.mt5_adapter.disconnect()
+                        with state.lock:
+                            state.mt5_snapshot = None
+                        return self._json(200, {"disconnected": True})
                 return self._json(404, {"error": "Not found"})
             except PermissionError as exc:
-                return self._json(403, {"error": str(exc)})
+                return self._json(403, {"error": "Access denied"})
             except Exception as exc:
-                return self._json(400, {"error": str(exc)})
+                return self._json(400, {"error": "Request failed"})
 
         def log_message(self, fmt, *args):
             # Avoid logging request bodies, tokens, credentials or account identifiers.
@@ -338,7 +377,12 @@ def make_handler(state: BrokerManagerState):
 def serve(host: str = "127.0.0.1", port: int = 8765):
     if host not in ("127.0.0.1", "localhost"):
         raise ValueError("Broker manager must bind to loopback only")
-    server = ThreadingHTTPServer((host, port), make_handler(BrokerManagerState()))
+    import sys
+    if not sys.stdout.isatty():
+        raise RuntimeError("Start the manager in a private interactive terminal")
+    code = secrets.token_urlsafe(32)
+    server = ThreadingHTTPServer((host, port), make_handler(BrokerManagerState(), access_code=code))
+    print(f"Private manager access code (valid until restart): {code}")
     print(f"Local broker manager: http://127.0.0.1:{server.server_port}")
     try:
         server.serve_forever()
