@@ -12,6 +12,7 @@ class MCPServer:
     command: str = ""
     args: tuple[str,...] = ()
     token_env: str = ""
+    auth_header: str = "Authorization"
 
     def validate(self):
         if not self.name.strip(): raise ValueError("server name required")
@@ -23,6 +24,10 @@ class MCPServer:
         elif self.transport=="stdio":
             if not self.command or self.url: raise ValueError("invalid local command")
         else: raise ValueError("unsupported transport")
+        if self.auth_header not in ("Authorization","X-API-KEY"):
+            raise ValueError("unsupported auth header")
+        if self.auth_header=="X-API-KEY" and self.url!="https://mcp.financialdatasets.ai/api":
+            raise ValueError("API key destination not approved")
         if self.token_env and not self.token_env.isidentifier():
             raise ValueError("invalid secret reference")
 
@@ -38,7 +43,7 @@ async def connect(config: MCPServer, *, approved=False):
         transport=stdio_client(StdioServerParameters(command=config.command,args=list(config.args),env=env))
     else:
         from mcp.client.streamable_http import streamablehttp_client
-        headers={"Authorization":"Bearer "+os.environ[config.token_env]} if config.token_env else {}
+        headers={config.auth_header: ("Bearer " if config.auth_header=="Authorization" else "")+os.environ[config.token_env]} if config.token_env else {}
         transport=streamablehttp_client(config.url,headers=headers)
     async with transport as streams:
         async with ClientSession(streams[0],streams[1]) as session:
