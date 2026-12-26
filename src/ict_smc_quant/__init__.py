@@ -29,7 +29,11 @@ from .market_theory import (
     theory_catalogue,
 )
 
+from .self_improvement import EvaluationEvidence, GateConfig, ImprovementStage, SelfReengineeringPipeline
+from .telemetry import TelemetryStore, stable_account_id
+
 __all__ = [
+    "EvaluationEvidence", "GateConfig", "ImprovementStage", "SelfReengineeringPipeline", "TelemetryStore", "stable_account_id",
     "DatasetCatalog", "DatasetIdentity", "IngestionReceipt", "cross_validate_tick_quotes",
     "m1_bid_to_market_bars", "persist_m1_bid_dataset",
     "BrokerRule", "BrokerTermsProfile", "ComplianceDecision", "Permission", "TermsEvidence", "arbitrage_gate", "assess_activity",

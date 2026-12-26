@@ -13,7 +13,7 @@ read-only MetaTrader broker handshake foundations.
 - Deterministic ICT/SMC scanner: IRL/ERL sweeps, FVG, BOS and CISD proxy.
 - Candle Range Theory (CRT) and Opening Range Breakout (ORB) setup scanners.
 - Broker-name matching, terminal discovery and MT5 read-only handshake adapter.
-  MT4 remains unavailable until its local EA bridge exists.
+  MT4 demo bridge source is available; real terminal validation remains outstanding.
 - Validated one-minute Bid-only OHLC CSV/CSV.GZ ingestion with UTC millisecond conversion, OHLC checks, duplicate/order rejection, gap reporting and SHA-256 provenance (`docs/M1_BID_OHLC_INGESTION.md`).
 - Permanent dataset serials (`DS-YYYYMMDD-NNNNNN`), transactional catalog, immutable manifests/receipts, partitioned Parquet output with file hashes, independent tick-stream cross-validation and dataset-to-research lineage (`docs/DATASET_IDENTITY_PARQUET_AND_RECEIPTS.md`).
 - Streaming Dukascopy BI5 and Bid/Ask CSV/CSV.GZ parsers with UTC checks,
@@ -58,3 +58,29 @@ python -m pytest -q and python -m pip check.
 
 The research pipeline is advisory and research-only; it does not authorize or place orders. All scanner outputs are research candidates. Evidence scores are not calibrated
 win probabilities. No demo or live trading is enabled by these modules.
+
+## Graphical local broker manager (demo/read-only)
+On the Windows machine with MetaTrader installed:
+
+```bash
+python -m pip install -e ".[mt5]"
+ict-smc-broker-manager
+```
+
+Open `http://127.0.0.1:8765`. MT5 demo pairing and the MT4 read-only demo EA bridge are supported as an integration scaffold. The MT4 EA source is in `mt4/ICTSMC_ReadOnlyBridge.mq4`; compile it in MetaEditor, allow WebRequest to the loopback manager URL, generate a pairing token in the UI and paste it into the EA inputs. Never expose the manager port outside loopback.
+
+The manager has no trade placement/modification/close endpoints. CI tests do not replace terminal-specific demo integration tests. Broker company/server detection is automatic from terminal metadata, but legal entity, regulator and current terms remain unverified until primary documents and the exact account jurisdiction are researched. See `docs/GRAPHICAL_BROKER_MANAGER_MT4_BRIDGE.md`.
+
+
+## Controlled self-reengineering
+The system can evaluate isolated challenger configurations through an evidence-gated improvement lifecycle. It cannot rewrite its own source code, replace the protected ICT/SMC baseline, alter risk settings or enable trading. Candidate promotion requires out-of-sample evidence, chronological walk-forward validation, realistic costs, robustness/risk checks and explicit human approval.
+
+See [docs/SELF_REENGINEERING.md](docs/SELF_REENGINEERING.md) for the complete lifecycle, metrics, gates and rollback process. The first implementation is available as `SelfReengineeringPipeline` in `ict_smc_quant.self_improvement`.
+
+
+## Broker and operational telemetry
+The broker manager persists demo-account snapshots, heartbeat/latency events and MT5 closing-deal observations into a local SQLite WAL database. MT5 deal ingestion is idempotent; incomplete cost coverage and unknown strategy attribution are explicitly flagged. MT4 heartbeat telemetry is persisted, while MT4 closed-trade history awaits broker-timezone normalization. See [docs/TELEMETRY_INTEGRATION.md](docs/TELEMETRY_INTEGRATION.md).
+
+Set `ICTSMC_TELEMETRY_DB` to override the default local database path. View persisted counts at `http://127.0.0.1:8765/api/telemetry/summary`. Account-scoped performance is available from `/api/telemetry/performance?account_id=...&starting_equity=...`. Metrics never combine accounts or currencies. No telemetry is uploaded to a cloud service.
+
+The self-reengineering controller exposes `observe_telemetry(...)` to capture persisted account-/strategy-scoped outcomes and flag measured deterioration or data-quality gaps for investigation. These observations do not bypass walk-forward, stress-test or human-approval gates.
