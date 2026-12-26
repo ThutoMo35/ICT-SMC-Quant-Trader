@@ -4,6 +4,7 @@ Research-first ICT/SMC market scanning and forecasting primitives, with
 read-only MetaTrader broker handshake foundations.
 
 ## Current modules
+- Research pipeline flow and contracts: `docs/RESEARCH_PIPELINE.md`.
 - Evidence-based institutional readiness audit: `docs/INSTITUTIONAL_READINESS_AUDIT.md` (research prototype; not approved for demo/live execution).
 - Immutable market, forecast and setup contracts.
 - Cohesive research pipeline: market-data quality gate, deterministic scanner and forecast orchestration, source digests and immutable research events.
