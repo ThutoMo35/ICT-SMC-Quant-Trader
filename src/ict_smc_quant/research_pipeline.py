@@ -14,6 +14,7 @@ from typing import Iterable
 from .contracts import ForecastRecord, MarketBar, SetupCandidate
 from .forecast import forecast_baselines
 from .scanner import ScannerConfig, scan_bars
+from .temporal import TemporalContext, temporal_context
 
 
 PIPELINE_VERSION = "research-cycle-v1"
@@ -95,6 +96,7 @@ class ResearchCycle:
     events: tuple[ResearchEvent, ...]
     status: str
     dataset_serial: str | None = None
+    temporal: TemporalContext | None = None
 
 
 def _digest(value: object) -> str:
@@ -174,5 +176,5 @@ def run_research_cycle(
     events.sort(key=lambda event: (event.occurred_at, event.event_type, event.event_id))
     return ResearchCycle(
         cycle_identity[:32], PIPELINE_VERSION, issued, quality, forecasts, setups,
-        tuple(events), "research_complete", dataset_serial,
+        tuple(events), "research_complete", dataset_serial, temporal_context(issued),
     )
