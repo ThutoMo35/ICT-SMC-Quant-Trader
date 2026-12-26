@@ -31,8 +31,11 @@ class ExecutionEngine:
     """Full-fill hypothetical simulation, one instrument/venue per engine.
     Filled risk stays reserved even after exit until reconciliation exists.
     """
-    def __init__(self, snapshot, limits, instrument, venue):
-        self._book=ReservationBook(snapshot,limits)
+    def __init__(self, book: ReservationBook, instrument, venue):
+        # The account coordinator owns one book shared across every instrument.
+        if not isinstance(book, ReservationBook):
+            raise TypeError("account-level reservation book required")
+        self._book=book
         self._key=(instrument,venue)
         self._lock=RLock()
         self._orders={}
