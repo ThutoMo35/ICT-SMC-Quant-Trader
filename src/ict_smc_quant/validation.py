@@ -74,8 +74,8 @@ def spread_adjusted_return(direction: int, entry_mid: float, exit_mid: float,
         raise ValueError("invalid direction, spread or fee")
     entry = entry_mid + direction * entry_spread / 2
     exit_ = exit_mid - direction * exit_spread / 2
-    if entry <= 0:
-        raise ValueError("spread-adjusted entry price must be positive")
+    if entry <= 0 or exit_ <= 0:
+        raise ValueError("spread-adjusted prices must be positive")
     gross = direction * (exit_ - entry) / entry
     return gross - 2 * fee_rate
 
