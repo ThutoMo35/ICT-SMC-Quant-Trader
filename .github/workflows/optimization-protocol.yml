@@ -1,0 +1,32 @@
+name: Optimization protocol
+on:
+  push:
+    branches: [feat/adaptive-research-training]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sensitivity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -e .
+      - run: |
+          python - <<'PY'
+          import csv,glob
+          with open('/tmp/btc.csv','w') as f:
+              w=csv.writer(f)
+              for i,p in enumerate(sorted(glob.glob('tests/fixtures/walk_forward/btc_*.csv'))):
+                  with open(p) as src:
+                      r=csv.reader(src); h=next(r)
+                      if i==0: w.writerow(h)
+                      w.writerows(r)
+          PY
+          python scripts/optimization_protocol.py /tmp/btc.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: optimization-equity-curves
+          path: optimization_results.json
