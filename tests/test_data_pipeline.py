@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from ict_smc_quant.contracts import MarketBar
 from ict_smc_quant.data_pipeline import (
     align_higher_timeframe, build_activity_bars, engineer_features,
-    forex_session_flags, fractional_difference,
+    forex_session_flags, fractional_difference, timeframe_seconds,
 )
 
 UTC = timezone.utc
@@ -18,6 +18,10 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(len(rows), 5)
         self.assertEqual(rows[-1].schema_version, "features-v1")
         self.assertEqual(rows[0].values["log_return_1"], 0.0)
+
+    def test_mt5_timeframe_parser(self):
+        self.assertEqual(timeframe_seconds("H4"), 14400)
+        self.assertEqual(timeframe_seconds("M5"), 300)
 
     def test_htf_bar_must_be_closed_and_received(self):
         t = datetime(2026, 1, 1, tzinfo=UTC)
