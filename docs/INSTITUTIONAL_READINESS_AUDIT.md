@@ -19,7 +19,7 @@ or performance assessment.
 
 | Area | Present in repository | Boundary |
 |---|---|---|
-| Market contracts | UTC-aware immutable OHLCV bars with event/receipt timestamps and volume semantics | No canonical persisted market database or ingestion service |
+| Market contracts | UTC-aware immutable OHLCV bars with event/receipt timestamps and volume semantics | Canonical local SQLite persistence now stores bars with provenance fields and content digests; no connector ingestion service, quarantine or production database service |
 | ICT/SMC scanning | Rolling-range IRL/ERL proxies, FVG, BOS and CISD displacement proxy | Not full discretionary dealing-range/CHoCH/order-block logic |
 | CRT/ORB | Deterministic closed-bar scanners and timezone conversion | Exchange holiday/early-close calendars are external configuration |
 | Forecasting | Naive random-walk and historical-mean baselines, EWMA volatility and empirical quantiles | No production forecast registry, calibrated probability service or model governance |
@@ -38,8 +38,8 @@ or performance assessment.
 4. **No verified Binance Futures adapter.** MT5 is read-only; MT4 intentionally fails closed. No exchange account/order integration exists here.
 
 ### P1 — data and portfolio foundations
-1. Canonical market-data persistence, migrations, data-quality checks, replayable ingestion and retention are absent.
-2. A unified, append-only market-event graph with provenance and deterministic event IDs is absent.
+1. **Partially closed:** versioned SQLite migrations now persist normalized OHLCV bars with UTC event/receipt times, source ID, content digest and idempotent conflict handling. Still absent: source connector ingestion, late/gap quarantine, retention, backup/restore drills and a production database service.
+2. **Partially closed:** an append-only SQLite research-event ledger now stores deterministic event IDs, source/payload digests, pipeline version and event time. A linked unified market-event graph with typed relationships, graph traversal and HCIDM integration is still absent.
 3. Portfolio aggregation is absent: multi-instrument positions, cross-margin, contract multipliers, inverse contracts, funding, swaps, fees, FX conversion and venue-specific margin rules are not modelled.
 4. Risk stress testing is currently a simple explicit weighted long-only return shock. Correlation, volatility regime, gaps, spread widening, slippage, market impact, funding, margin and liquidation cascades are not included.
 5. Forecast validation is not yet production-grade: no purged/embargoed walk-forward framework, calibration curves, Brier/log scores, confidence intervals, regime segmentation, drift alarms or challenger governance.
