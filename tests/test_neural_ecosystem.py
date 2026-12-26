@@ -8,7 +8,12 @@ from ict_smc_quant.neural_ecosystem import (
 
 class NeuralEcosystemTests(unittest.TestCase):
     def test_catalogue_contains_more_than_twenty_architectures(self):
-        self.assertGreaterEqual(len(ARCHITECTURES), 20)
+        self.assertGreaterEqual(len(ARCHITECTURES), 115)
+        self.assertIn("kan", ARCHITECTURES)
+        self.assertIn("mamba", ARCHITECTURES)
+        self.assertIn("pinn", ARCHITECTURES)
+        self.assertIn("nerf", ARCHITECTURES)
+        self.assertEqual(len(ARCHITECTURES), len(set(ARCHITECTURES)))
         self.assertEqual(len(ARCHITECTURES), len(set(ARCHITECTURES)))
         self.assertEqual(len(catalogue_digest()), 64)
 
