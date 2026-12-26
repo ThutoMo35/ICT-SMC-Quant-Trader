@@ -19,7 +19,7 @@ or performance assessment.
 
 | Area | Present in repository | Boundary |
 |---|---|---|
-| Market contracts | UTC-aware immutable OHLCV bars with event/receipt timestamps and volume semantics | Canonical local SQLite persistence now stores bars with provenance fields and content digests; no connector ingestion service, quarantine or production database service |
+| Market contracts | UTC-aware immutable OHLCV bars with event/receipt timestamps and volume semantics | Canonical SQLite bars, research-event ledger and linked typed provenance graph are present; no connector ingestion service, quarantine or production database service |
 | ICT/SMC scanning | Rolling-range IRL/ERL proxies, FVG, BOS and CISD displacement proxy | Not full discretionary dealing-range/CHoCH/order-block logic |
 | CRT/ORB | Deterministic closed-bar scanners and timezone conversion | Exchange holiday/early-close calendars are external configuration |
 | Forecasting | Naive random-walk and historical-mean baselines, EWMA volatility and empirical quantiles | No production forecast registry, calibrated probability service or model governance |
@@ -27,7 +27,7 @@ or performance assessment.
 | Broker connection | MT5 read-only handshake and OS-keyring abstraction | MT4 bridge unavailable; no Binance Futures adapter in this repository |
 | Risk analytics | Trade-level metrics, historical VaR/ES, Sharpe/Sortino, drawdown, Kupiec/Christoffersen diagnostics, capped fractional Kelly and simple weighted shocks | Analytics are not a hard risk governor and do not model full portfolio/margin/liquidity exposures |
 | Broker policy | Dated evidence and permission decision support | Not legal advice; evidence must match the exact contracting entity and current terms |
-| CI | Python 3.11 install, CLI smoke test, compile, pytest and pip check | No multi-version/platform matrix, coverage threshold, security/dependency scan or release attestation |
+| Multimedia ingestion | Bounded mixed-file decoder for text, JSON, CSV, XML/HTML, Office files, optional PDF and image metadata, plus basic WAV metadata | No OCR, speech transcription, general video frame decoding or sandboxed AV transcoding; optional decoders need separate validation |\n| CI | Python 3.11 install, CLI smoke test, compile, pytest and pip check | No multi-version/platform matrix, coverage threshold, security/dependency scan or release attestation |
 
 ## Release-blocking gaps
 
@@ -39,7 +39,7 @@ or performance assessment.
 
 ### P1 — data and portfolio foundations
 1. **Partially closed:** versioned SQLite migrations now persist normalized OHLCV bars with UTC event/receipt times, source ID, content digest and idempotent conflict handling. Still absent: source connector ingestion, late/gap quarantine, retention, backup/restore drills and a production database service.
-2. **Partially closed:** an append-only SQLite research-event ledger now stores deterministic event IDs, source/payload digests, pipeline version and event time. A linked unified market-event graph with typed relationships, graph traversal and HCIDM integration is still absent.
+2. **Partially closed:** append-only SQLite research events now connect to immutable graph nodes and typed directed edges with basic neighbor traversal. The unified market-event ontology, full strategy/model/account/fill attribution, graph query layer and HCIDM integration remain absent.
 3. Portfolio aggregation is absent: multi-instrument positions, cross-margin, contract multipliers, inverse contracts, funding, swaps, fees, FX conversion and venue-specific margin rules are not modelled.
 4. Risk stress testing is currently a simple explicit weighted long-only return shock. Correlation, volatility regime, gaps, spread widening, slippage, market impact, funding, margin and liquidation cascades are not included.
 5. Forecast validation is not yet production-grade: no purged/embargoed walk-forward framework, calibration curves, Brier/log scores, confidence intervals, regime segmentation, drift alarms or challenger governance.
