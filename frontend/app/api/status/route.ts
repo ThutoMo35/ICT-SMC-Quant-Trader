@@ -1,9 +1,10 @@
+import {backendRequest} from "@/lib/backend";
 export const dynamic="force-dynamic";
 export async function GET(){
  try{
- const r=await fetch("http://127.0.0.1:8765/api/status",{cache:"no-store",signal:AbortSignal.timeout(4000)});
+ const r=await backendRequest("/api/status");
  if(!r.ok)throw Error();
  const s=await r.json();
- return Response.json({execution_mode:s.execution_mode,mt4_latency:s.mt4_latency,mt5_latency:s.mt5_latency},{headers:{"Cache-Control":"no-store"}});
+ return Response.json({execution_mode:s.execution_mode,mt4_latency:s.mt4_latency,mt5_latency:s.mt5_latency,telemetry:Object.fromEntries(["account_count","account_snapshots","closed_trades","unattributed_trades","trades_with_incomplete_costs","net_pnl_status","operational_events"].map(k=>[k,s.telemetry?.[k]]))},{headers:{"Cache-Control":"no-store"}});
  }catch{return Response.json({error:"Broker backend unavailable"},{status:503});}
 }
