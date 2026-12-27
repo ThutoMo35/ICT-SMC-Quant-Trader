@@ -54,6 +54,7 @@ def main():
         args = [sys.executable, "-u", str(Path(__file__).with_name("release_installer.py")), action, "--parent", fields["parent"].get(), "--data", fields["data"].get(), "--models", fields["models"].get(), "--cancel-token", str(token)]
         if action == "install" and history.get():
             args.append("--historical-data")
+        finish_button.config(state="disabled")
         active = action
         bar["value"] = 0
         threading.Thread(target=worker, args=(args,), daemon=True).start()
@@ -64,6 +65,9 @@ def main():
         elif active:
             messagebox.showinfo("Running", "Close the broker manager before closing setup.")
         else:
+            root.destroy()
+    def finish():
+        if not active:
             root.destroy()
     def poll():
         nonlocal active
@@ -77,7 +81,9 @@ def main():
                     token.unlink(missing_ok=True)
                     token.parent.rmdir()
                 if value == 0 and completed_action == "install":
-                    start("launch")
+                    bar["value"] = 100
+                    status.set("Installation validated. Click Finish Install to close setup, or Launch Application.")
+                    finish_button.config(state="normal")
                 elif value == 0 and completed_action == "launch":
                     root.destroy()
                     return
@@ -91,7 +97,9 @@ def main():
         root.after(100, poll)
     tk.Button(root, text="Detect hardware", command=lambda: messagebox.showinfo("Hardware", json.dumps(hardware(), indent=2))).pack()
     tk.Button(root, text="Install / Repair", command=lambda: start("install")).pack()
-    tk.Button(root, text="Launch broker manager", command=lambda: start("launch")).pack()
+    tk.Button(root, text="Launch Application", command=lambda: start("launch")).pack()
+    finish_button = tk.Button(root, text="Finish Install", command=finish, state="disabled")
+    finish_button.pack()
     tk.Button(root, text="Cancel / Close", command=cancel).pack()
     root.protocol("WM_DELETE_WINDOW", cancel)
     root.after(100, poll)
