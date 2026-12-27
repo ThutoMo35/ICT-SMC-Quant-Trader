@@ -14,7 +14,7 @@ export default function Home(){
  <h1>ICT-SMC Quant Trader</h1><p>ICT-SMC Brain v3.0 · {snapshot?.execution_mode??"Backend unavailable"} · Live execution not authorized</p>
  <section aria-label="Intelligence network (visual navigation, not a reasoning trace)" style={{position:"relative",height:480}}>
  <Graph state="standby" coreless roster={roster} onSelect={n=>setSelected(n.name)}/>
- <div style={{position:"absolute",inset:"20% 30%",pointerEvents:"none"}}><ApexHeroOrb state="idle" interactive={false}/></div></section>
+ <div style={{position:"absolute",inset:"20% 30%",pointerEvents:"none"}}><ApexHeroOrb state="idle" interactive={false}/><div style={{position:"absolute",left:"50%",top:"50%",transform:"translate(-50%,-50%)",width:"min(76%, 12rem)",textAlign:"center",fontSize:"clamp(7px, 1.15vw, 12px)",fontWeight:600,letterSpacing:"0.09em",lineHeight:1.35,color:"#e1f5fa",textShadow:"0 1px 5px #04080f, 0 0 9px #04080f",overflowWrap:"normal"}}>ICT-SMC<br/>QUANT TRADER</div></div></section>
  <nav style={{display:"flex",flexWrap:"wrap",gap:8}}>{names.map(n=><button key={n} onClick={()=>setSelected(n)} style={{padding:8}}>{n}</button>)}</nav>
  <section aria-live="polite"><h2>{selected}</h2>{selected==="Broker manager"||selected==="System health"?<><p>MT4: {snapshot?.mt4_latency?.state??"Unavailable"} · MT5: {snapshot?.mt5_latency?.state??"Unavailable"}</p><a href="http://127.0.0.1:8765/" target="_blank" rel="noreferrer">Open existing broker manager</a></>:selected==="Portfolio"?<pre style={{whiteSpace:"pre-wrap"}}>{snapshot?JSON.stringify(snapshot.telemetry??null,null,2):"No telemetry available"}</pre>:<p>Backend panel not connected. No results available.</p>}</section>
  </main>
