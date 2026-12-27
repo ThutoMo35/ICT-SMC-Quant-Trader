@@ -1,7 +1,7 @@
 name: exact-scanner-walk-forward
 on:
   push:
-    branches: [feat/exact-scanner-walk-forward]
+    branches: [main, feat/exact-scanner-walk-forward]
   workflow_dispatch:
 permissions:
   contents: read
