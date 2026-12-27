@@ -1,0 +1,50 @@
+name: APEX Windows integration
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install -e '.[test,broker]'
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      - name: Loopback API smoke test
+        shell: pwsh
+        run: |
+          $backend = Start-Process python -ArgumentList '-m','ict_smc_quant.broker_manager' -PassThru -RedirectStandardOutput backend.log -RedirectStandardError backend.err
+          $frontend = Start-Process node -ArgumentList 'frontend/node_modules/next/dist/bin/next','start','frontend','--hostname','127.0.0.1','--port','8766' -PassThru -RedirectStandardOutput frontend.log -RedirectStandardError frontend.err
+          try {
+            $ready = $false
+            for ($i=0; $i -lt 60; $i++) {
+              if ($backend.HasExited -or $frontend.HasExited) { throw 'Service exited' }
+              try { $s = Invoke-RestMethod http://127.0.0.1:8766/api/tasks -TimeoutSec 2; $ready=$true; break } catch { Start-Sleep -Seconds 1 }
+            }
+            if (-not $ready) { throw 'Task API not ready' }
+            $job = Invoke-RestMethod http://127.0.0.1:8766/api/tasks -Method Post -Headers @{Origin='http://127.0.0.1:8766'} -ContentType 'application/json' -Body '{"kind":"synthetic_execution"}'
+            $done = $false
+            for ($i=0; $i -lt 60; $i++) {
+              $s = Invoke-RestMethod http://127.0.0.1:8766/api/tasks
+              $j = $s.tasks | Where-Object id -eq $job.id
+              if ($j.state -eq 'failed') { throw "Diagnostic failed: $($j.error)" }
+              if ($j.state -eq 'completed') { if ($j.result.synthetic -ne $true) { throw 'Missing synthetic result' }; $done=$true; break }
+              Start-Sleep -Seconds 1
+            }
+            if (-not $done) { throw 'Diagnostic timed out' }
+          } finally {
+            Stop-Process -Id $frontend.Id,$backend.Id -ErrorAction SilentlyContinue
+            Get-Content backend.err,frontend.err
+          }
