@@ -13,8 +13,13 @@ def evaluate(bars, candidates, start, end, cost, delay=1):
     nav=peak=1.0
     dd=0.0
     returns=[]
+    conflicts=0
     while i+delay+3<end:
         options=by_time[bars[i].timestamp]
+        if len({c.direction for c in options})>1:
+            conflicts+=1
+            i+=1
+            continue
         if not options:
             i+=1
             continue
@@ -28,7 +33,7 @@ def evaluate(bars, candidates, start, end, cost, delay=1):
         peak=max(peak,nav)
         dd=max(dd,1-nav/peak)
         i+=delay+4
-    return dict(n=len(returns),win_rate=sum(r>0 for r in returns)/len(returns) if returns else None,
+    return dict(n=len(returns),conflicting_bars_skipped=conflicts,win_rate=sum(r>0 for r in returns)/len(returns) if returns else None,
                 compounded_return=nav-1,max_closed_trade_drawdown=dd,
                 mean_log_return=sum(returns)/len(returns) if returns else None)
 
