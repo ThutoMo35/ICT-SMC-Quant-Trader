@@ -1,0 +1,17 @@
+import {backendRequest} from "@/lib/backend";
+export const dynamic = "force-dynamic";
+export async function POST(request: Request) {
+  const origin = request.headers.get("origin");
+  if (origin !== "http://127.0.0.1:8766" && origin !== "http://localhost:8766") return Response.json({error:"Local desktop origin required"},{status:403});
+  try {
+    const raw = await request.text();
+    if (raw.length > 16384) return Response.json({error:"Request too large"},{status:413});
+    const {action, ...payload} = JSON.parse(raw);
+    const paths: Record<string,string> = {"connect-mt5":"/api/mt5/connect","disconnect-mt5":"/api/mt5/disconnect","pair-mt4":"/api/mt4/pair"};
+    if (!Object.hasOwn(paths,action)) return Response.json({error:"Unsupported action"},{status:400});
+    const response = await backendRequest(paths[action], {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(action==="connect-mt5"?{...payload,environment:"demo"}:{})});
+    if (!response.ok) return Response.json({error:"Broker request rejected; verify terminal and account settings"},{status:response.status});
+    const data = await response.json();
+    return Response.json(action==="pair-mt4"?{pairing_token:data.pairing_token}:{success:true},{headers:{"Cache-Control":"no-store"}});
+  } catch {return Response.json({error:"Broker service unavailable or request invalid"},{status:503});}
+}
