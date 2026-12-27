@@ -1,22 +1,27 @@
 """Bounded in-process diagnostic jobs. No broker execution."""
 from concurrent.futures import ThreadPoolExecutor
-from threading import RLock
+from threading import RLock, Condition
 from uuid import uuid4
 from datetime import datetime, timezone
 from .execution_diagnostic import run
+from .mt5_history_feed import audit_history
+
+class TaskStopped(Exception):
+    pass
 
 class TaskManager:
     def __init__(self):
         self.lock = RLock()
+        self.condition = Condition(self.lock)
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="paper-diagnostic")
         self.jobs = {}
         self.closed = False
 
     def start(self, kind):
-        if kind != "synthetic_execution":
+        if kind not in ("synthetic_execution","historical_audit"):
             raise ValueError("Unsupported task")
         with self.lock:
-            if self.closed or any(j["state"] in ("queued","running") for j in self.jobs.values()):
+            if self.closed or any(j["state"] in ("queued","running","paused","stopping") for j in self.jobs.values()):
                 raise ValueError("Task service busy or closed")
             if len(self.jobs) >= 100:
                 self.jobs.pop(next(iter(self.jobs)))
@@ -29,12 +34,35 @@ class TaskManager:
         with self.lock:
             self.jobs[key]["state"]="running"
         try:
-            result = run()
+            result = run() if self.jobs[key]["kind"] == "synthetic_execution" else audit_history(lambda **kw: self.checkpoint(key, **kw))
             update = {"state":"completed","result":result}
+        except TaskStopped:
+            update = {"state":"stopped"}
         except Exception as exc:
             update = {"state":"failed","error":type(exc).__name__}
         with self.lock:
             self.jobs[key].update(update,finished_at=datetime.now(timezone.utc).isoformat())
+
+    def checkpoint(self,key,**progress):
+        with self.condition:
+            while self.jobs[key]["state"]=="paused" and not self.closed:
+                self.condition.wait()
+            if self.closed or self.jobs[key]["state"]=="stopping":
+                raise TaskStopped()
+            self.jobs[key]["progress"]=progress
+
+    def control(self,key,action):
+        with self.condition:
+            job=self.jobs.get(key)
+            if not job or job["kind"]!="historical_audit":
+                raise ValueError("Unsupported task control")
+            transitions={("running","pause"):"paused",("paused","resume"):"running",("running","stop"):"stopping",("paused","stop"):"stopping"}
+            state=transitions.get((job["state"],action))
+            if not state:
+                raise ValueError("Invalid task transition")
+            job["state"]=state
+            self.condition.notify_all()
+            return dict(job)
 
     def status(self):
         with self.lock:
@@ -43,4 +71,5 @@ class TaskManager:
     def close(self):
         with self.lock:
             self.closed=True
+            self.condition.notify_all()
         self.pool.shutdown(wait=True)
