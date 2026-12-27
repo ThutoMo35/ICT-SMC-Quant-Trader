@@ -21,7 +21,7 @@ class RuntimeFeed:
             for b in bars:
                 if not isinstance(b, MarketBar) or b.timeframe.lower() not in ("15m","m15"):
                     raise ValueError("Expected canonical 15-minute bars")
-                if b.timestamp + timedelta(minutes=15) > b.received_at or b.received_at > now:
+                if not b.is_closed or b.timestamp + timedelta(minutes=15) > b.received_at or b.received_at > now:
                     raise ValueError("Unclosed or unavailable bar")
                 if not all(isfinite(x) and x > 0 for x in (b.open,b.high,b.low,b.close)):
                     raise ValueError("Invalid OHLC")
