@@ -285,6 +285,8 @@ def make_handler(state: BrokerManagerState):
                 if path == "/api/tasks":
                     if origin != "http://" + self.headers.get("Host", ""):
                         return self._json(403, {"error": "Same-origin task request required"})
+                    if payload.get("action") in ("pause","resume","stop"):
+                        return self._json(200, state.tasks.control(payload.get("id"),payload["action"]))
                     return self._json(202, state.tasks.start(payload.get("kind")))
                 if path == "/api/mt4/pair":
                     token = state.pair_mt4()
