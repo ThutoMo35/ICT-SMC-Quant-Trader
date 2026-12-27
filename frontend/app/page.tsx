@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import "./core-pulse.css";
+import TaskPanel from "@/components/TaskPanel";
 import BrokerPanel from "@/components/BrokerPanel";
 import PortfolioPanel from "@/components/PortfolioPanel";
 import "./workstation.css";
@@ -22,6 +23,6 @@ export default function Home(){
  <Graph state="standby" coreless roster={roster} onSelect={n=>setSelected(n.name)}/>
  <div className="ict-core-shell"><span aria-hidden="true" className="ict-pulse ict-pulse-back"/><div className="ict-core-original"><ApexHeroOrb state="idle" interactive={false}/></div><span aria-hidden="true" className="ict-pulse ict-pulse-front"/><div className="ict-core-brand">ICT-SMC<br/>QUANT TRADER</div></div></section>
  <nav style={{display:"flex",flexWrap:"wrap",gap:8}}>{names.map(n=><button key={n} onClick={()=>setSelected(n)} style={{padding:8}}>{n}</button>)}</nav>
- <section aria-live="polite"><h2>{selected}</h2>{selected==="Broker manager"?<BrokerPanel mt4={snapshot?.mt4_latency?.state} mt5={snapshot?.mt5_latency?.state}/>:selected==="System health"?<><p>MT4: {snapshot?.mt4_latency?.state??"Unavailable"} · MT5: {snapshot?.mt5_latency?.state??"Unavailable"}</p><p>Operational events: {String(snapshot?.telemetry?.operational_events??"Unavailable")}</p></>:selected==="Updates"?<div><p role="status">{updateState}</p><button onClick={checkUpdates}>Check for updates / upgrades</button><button disabled>Install verified update</button><p>Automatic installation requires a signed release, compatibility checks, backup and rollback support. No unsigned code is installed.</p></div>:selected==="Portfolio"?<PortfolioPanel telemetry={snapshot?.telemetry}/>:<p>Backend panel not connected. No results available.</p>}</section>
+ <section aria-live="polite"><h2>{selected}</h2>{selected==="Broker manager"?<BrokerPanel mt4={snapshot?.mt4_latency?.state} mt5={snapshot?.mt5_latency?.state}/>:selected==="System health"?<><p>MT4: {snapshot?.mt4_latency?.state??"Unavailable"} · MT5: {snapshot?.mt5_latency?.state??"Unavailable"}</p><p>Operational events: {String(snapshot?.telemetry?.operational_events??"Unavailable")}</p></>:selected==="Execution"||selected==="Backtesting"?<TaskPanel/>:selected==="Updates"?<div><p role="status">{updateState}</p><button onClick={checkUpdates}>Check for updates / upgrades</button><button disabled>Install verified update</button><p>Automatic installation requires a signed release, compatibility checks, backup and rollback support. No unsigned code is installed.</p></div>:selected==="Portfolio"?<PortfolioPanel telemetry={snapshot?.telemetry}/>:<p>Backend panel not connected. No results available.</p>}</section>
  </main>
 }
