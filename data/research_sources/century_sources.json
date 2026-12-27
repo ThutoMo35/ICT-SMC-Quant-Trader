@@ -1,0 +1,35 @@
+{
+  "sources": [
+    {
+      "repo": "ecastelnuovo/ADB-project",
+      "path": "data/macrohistory_jst.csv",
+      "blob_sha": "4c9eee4dacfadd86b72cd9ba070771836853ffa8",
+      "rows": 17712,
+      "kind": "annual macroeconomic",
+      "status": "retrieved; licensing and vintage pending"
+    },
+    {
+      "repo": "datasets/s-and-p-500",
+      "kind": "monthly historical equity and fundamentals",
+      "status": "previously retrieved"
+    },
+    {
+      "repo": "epsilon-ent-sol/eguidotti-bidask",
+      "kind": "estimated effective spread",
+      "status": "documentation inspected; dataset not retrieved"
+    },
+    {
+      "repo": "Leo4815162342/dukascopy-node",
+      "kind": "observed bid ask",
+      "status": "candidate; download pending"
+    },
+    {
+      "repo": "saleem-latif/duka-data",
+      "kind": "independent decoder",
+      "status": "candidate"
+    }
+  ],
+  "training_allowed": false,
+  "execution_allowed": false,
+  "policy": "Never substitute estimated spreads for observed quotes. Annual macro observations require publication vintage before causal joins. No redistribution of source data without license verification."
+}
