@@ -122,7 +122,7 @@ def install(parent, data, models, token=None):
         run([sys.executable, "-m", "venv", venv], token, env)
         py = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
         progress(20, "Installing dependencies")
-        extras = ["financial_agents", "nlp", "test", "broker", "documents", "media", "parquet", "orchestration"]
+        extras = ["financial_agents", "nlp", "test", "broker", "documents", "media", "parquet", "orchestration", "market_research"]
         if sys.platform == "win32" and platform.machine().lower() in ("amd64", "x86_64"):
             extras.append("mt5")
         package = lambda e: str(src) + "[" + ",".join(e) + "]"

@@ -1,0 +1,3 @@
+# Market research dependencies
+
+Both installers include the market_research extra: CCXT, yfinance, Selenium and Beautiful Soup (import bs4). CCXT is intended for read-only exchange data; no order calls. yfinance is a research source, not a broker execution feed; respect provider terms and redistribution limits. Selenium is for authorised browser research only, with isolated browser profiles, no personal browser sessions or saved credentials, and no bypass of access controls. Beautiful Soup parses authorised HTML as untrusted data. Do not send raw scraped content to GitHub without redistribution approval. Browser availability and driver compatibility require local validation. Dependency inclusion does not establish a running ingestion or researcher service.
