@@ -1,0 +1,123 @@
+{
+  "date": "2026-12-27",
+  "status": "candidate_manifest_only",
+  "limitations": [
+    "Original provider redistribution rights not verified; raw data not mirrored",
+    "Price scale and timezone require independent confirmation",
+    "NZDUSD schema requires separate validation"
+  ],
+  "datasets": [
+    {
+      "symbol": "EURUSD",
+      "source_repository": "ejtraderLabs/historical-data",
+      "source_path": "EURUSD/EURUSDd1.csv",
+      "source_blob_sha": "790cd874846de3ec9d88c088ac02458d707ec09d",
+      "rows": 2400,
+      "header": "Date,open,high,low,close,tick_volume",
+      "first": "2012-12-04",
+      "last": "2022-03-04",
+      "duplicate_dates": 0,
+      "invalid_ohlc_rows": 0,
+      "training_allowed": false,
+      "redistribution_verified": false
+    },
+    {
+      "symbol": "GBPUSD",
+      "source_repository": "ejtraderLabs/historical-data",
+      "source_path": "GBPUSD/GBPUSDd1.csv",
+      "source_blob_sha": "47bcf0dbea4a7fda74757069f02edc595a30f923",
+      "rows": 2400,
+      "header": "Date,open,high,low,close,tick_volume",
+      "first": "2012-12-04",
+      "last": "2022-03-04",
+      "duplicate_dates": 0,
+      "invalid_ohlc_rows": 0,
+      "training_allowed": false,
+      "redistribution_verified": false
+    },
+    {
+      "symbol": "USDJPY",
+      "source_repository": "ejtraderLabs/historical-data",
+      "source_path": "USDJPY/USDJPYd1.csv",
+      "source_blob_sha": "825510ca2ec567b3f78817197b86477e55f614b6",
+      "rows": 2400,
+      "header": "Date,open,high,low,close,tick_volume",
+      "first": "2012-12-04",
+      "last": "2022-03-04",
+      "duplicate_dates": 0,
+      "invalid_ohlc_rows": 0,
+      "training_allowed": false,
+      "redistribution_verified": false
+    },
+    {
+      "symbol": "USDCHF",
+      "source_repository": "ejtraderLabs/historical-data",
+      "source_path": "USDCHF/USDCHFd1.csv",
+      "source_blob_sha": "b39e3948e8b871566bfeb6d5e5042cc5d1369e17",
+      "rows": 2400,
+      "header": "Date,open,high,low,close,tick_volume",
+      "first": "2012-12-03",
+      "last": "2022-03-04",
+      "duplicate_dates": 0,
+      "invalid_ohlc_rows": 0,
+      "training_allowed": false,
+      "redistribution_verified": false
+    },
+    {
+      "symbol": "AUDUSD",
+      "source_repository": "ejtraderLabs/historical-data",
+      "source_path": "AUDUSD/AUDUSDd1.csv",
+      "source_blob_sha": "9f6571efa2f9508e7c36005d9df2ce254dc4a504",
+      "rows": 2400,
+      "header": "Date,open,high,low,close,tick_volume",
+      "first": "2012-12-04",
+      "last": "2022-03-04",
+      "duplicate_dates": 0,
+      "invalid_ohlc_rows": 0,
+      "training_allowed": false,
+      "redistribution_verified": false
+    },
+    {
+      "symbol": "USDCAD",
+      "source_repository": "ejtraderLabs/historical-data",
+      "source_path": "USDCAD/USDCADd1.csv",
+      "source_blob_sha": "83ad379db0bfcce7c149af2b400c7294b7a0b00b",
+      "rows": 2400,
+      "header": "Date,open,high,low,close,tick_volume",
+      "first": "2012-12-04",
+      "last": "2022-03-04",
+      "duplicate_dates": 0,
+      "invalid_ohlc_rows": 0,
+      "training_allowed": false,
+      "redistribution_verified": false
+    },
+    {
+      "symbol": "XAUUSD",
+      "source_repository": "ejtraderLabs/historical-data",
+      "source_path": "XAUUSD/XAUUSDd1.csv",
+      "source_blob_sha": "69cc13ed3ffbffab7e1a1caae90122c370e13c2b",
+      "rows": 2400,
+      "header": "Date,open,high,low,close,tick_volume",
+      "first": "2012-11-14",
+      "last": "2022-03-04",
+      "duplicate_dates": 0,
+      "invalid_ohlc_rows": 0,
+      "training_allowed": false,
+      "redistribution_verified": false
+    },
+    {
+      "symbol": "NZDUSD",
+      "source_repository": "MithigaDM/FX-Data",
+      "source_path": "NZDUSD-10-year-daily-data.csv",
+      "source_blob_sha": "b48a0fee2a4b33804e8456d017cc78d6f9752e74",
+      "rows": 8180,
+      "header": "time,open,high,low,close,tick_volume,spread,real_volume",
+      "first": "1994-02-01",
+      "last": "2025-07-11",
+      "duplicate_dates": 0,
+      "invalid_ohlc_rows": null,
+      "training_allowed": false,
+      "redistribution_verified": false
+    }
+  ]
+}
