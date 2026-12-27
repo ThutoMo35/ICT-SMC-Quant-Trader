@@ -124,7 +124,7 @@ def install(parent, data, models, token=None, historical_data=False):
         run([sys.executable, "-m", "venv", venv], token, env)
         py = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
         progress(20, "Installing dependencies")
-        run([py, "-m", "pip", "install", "--upgrade", "pip"], token, env)
+        run([py, "-m", "pip", "install", "--upgrade", "pip", "setuptools>=84.1.0", "soupsieve>=4.0.0"], token, env)
         extras = ["financial-agents", "nlp", "test", "broker", "documents", "media", "parquet", "orchestration", "market-research"]
         if sys.platform == "win32" and platform.machine().lower() in ("amd64", "x86_64"):
             extras.append("mt5")
@@ -139,7 +139,7 @@ def install(parent, data, models, token=None, historical_data=False):
         progress(80, "Running regression tests")
         run([py, "-m", "pip", "check"], token, env)
         run([py, "-c", "import ict_smc_quant, ccxt, yfinance, selenium, bs4, agno, openai, mcp, pandas, requests"], token, env)
-        run([py, "-m", "pytest", "-q", src / "tests"], token, env)
+        run([py, "-m", "pytest", "-q", "-W", "error::pytest.PytestUnraisableExceptionWarning", src / "tests"], token, env)
         check_cancel(token)
         if os.name == "nt":
             progress(90, "Building APEX desktop interface")
