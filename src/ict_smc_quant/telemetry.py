@@ -7,6 +7,7 @@ unavailable cost components remain explicitly unknown.
 from __future__ import annotations
 
 from dataclasses import asdict
+from contextlib import contextmanager
 from datetime import datetime, timezone, timedelta
 import hashlib
 import json
@@ -110,10 +111,15 @@ class TelemetryStore:
                     ON operational_events(component, observed_at_utc);
             """)
 
+    @contextmanager
     def _connect(self):
         db = sqlite3.connect(self.path, timeout=10)
-        db.row_factory = sqlite3.Row
-        return db
+        try:
+            db.row_factory = sqlite3.Row
+            with db:
+                yield db
+        finally:
+            db.close()
 
     @staticmethod
     def _json(value: Any) -> str:

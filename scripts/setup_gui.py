@@ -66,11 +66,17 @@ def main():
         while not events.empty():
             kind, value = events.get()
             if kind == "done":
+                completed_action = active
                 active = None
                 status.set("Completed" if value == 0 else "Cancelled or failed; see preceding output")
                 if token:
                     token.unlink(missing_ok=True)
                     token.parent.rmdir()
+                if value == 0 and completed_action == "install":
+                    start("launch")
+                elif value == 0 and completed_action == "launch":
+                    root.destroy()
+                    return
             elif value.startswith("PROGRESS "):
                 _, pct, msg = value.split(" ", 2)
                 bar["value"] = int(pct)

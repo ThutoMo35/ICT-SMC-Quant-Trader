@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 import uuid
+import webbrowser
 
 SOURCE = Path(__file__).resolve().parents[1]
 PREFS = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "ICT-SMC-Brain" / "setup.json"
@@ -163,7 +164,35 @@ def launch(parent):
     py = release / "env" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     env = os.environ.copy()
     env.update(ICT_SMC_DATA_DIR=state["data"], ICT_SMC_MODEL_DIR=state["models"])
-    subprocess.run([str(py), "-c", "from ict_smc_quant.broker_manager import serve; serve()"], env=env, cwd=release / "source", check=True)
+    # A unique readiness marker proves this child bound the loopback port.
+    ready = base / ("launch-" + uuid.uuid4().hex + ".ready")
+    code = ("from pathlib import Path; import sys; "
+            "from ict_smc_quant.broker_manager import ThreadingHTTPServer, make_handler, BrokerManagerState; "
+            "server=ThreadingHTTPServer(('127.0.0.1',8765),make_handler(BrokerManagerState())); "
+            "Path(sys.argv[1]).touch(); server.serve_forever()")
+    log = base / "broker-manager.log"
+    flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS if os.name == "nt" else 0
+    with log.open("ab") as output:
+        child = subprocess.Popen([str(py), "-u", "-c", code, str(ready)],
+                                 env=env, cwd=release / "source", stdin=subprocess.DEVNULL,
+                                 stdout=output, stderr=output, creationflags=flags,
+                                 start_new_session=os.name != "nt")
+    try:
+        deadline = time.monotonic() + 30
+        while not ready.exists():
+            if child.poll() is not None or time.monotonic() >= deadline:
+                if child.poll() is None:
+                    child.terminate()
+                    child.wait(timeout=5)
+                raise RuntimeError(f"Broker manager startup failed; see {log}")
+            time.sleep(.1)
+        if child.poll() is not None:
+            raise RuntimeError(f"Broker manager exited; see {log}")
+        if not webbrowser.open("http://127.0.0.1:8765/"):
+            print("Open http://127.0.0.1:8765/ in your browser", flush=True)
+        progress(100, "Broker manager started at http://127.0.0.1:8765/")
+    finally:
+        ready.unlink(missing_ok=True)
 
 def main():
     p = argparse.ArgumentParser()
