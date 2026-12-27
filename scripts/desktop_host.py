@@ -49,6 +49,7 @@ def main():
             server.shutdown()
             server.server_close()
             worker.join(timeout=10)
+            state.tasks.close()
             state.mt5_adapter.disconnect()
 
 if __name__ == "__main__":
