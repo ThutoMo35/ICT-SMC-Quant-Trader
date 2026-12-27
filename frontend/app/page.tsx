@@ -1,12 +1,15 @@
 "use client";
 import {useEffect,useState} from "react";
 import "./core-pulse.css";
+import BrokerPanel from "@/components/BrokerPanel";
+import PortfolioPanel from "@/components/PortfolioPanel";
+import "./workstation.css";
 import ApexHeroOrb from "@/components/ApexHeroOrb";
 import ReasoningWebJs from "@/components/ReasoningWeb";
 const Graph=ReasoningWebJs as unknown as React.ComponentType<{state:string;coreless:boolean;roster:unknown[];onSelect:(n:{key:string;name:string})=>void}>;
 const names=["HCIDM","Trading strategy","Market charts","Broker manager","Portfolio","Risk governor","Execution","Market data","Fundamentals","Model voting","Backtesting","Optimisation","Monte Carlo","Quant analytics","System health","Storage","Voice & language","Credentials","Updates"];
 const roster=names.slice(0,18).map((name,i)=>["node"+i,name,i<6?"consultant":i<13?"doer":"tool",340+235*Math.cos(i*Math.PI/9),240+185*Math.sin(i*Math.PI/9),true,12,6]);
-type Snapshot={execution_mode:string;mt4_latency?:{state:string};mt5_latency?:{state:string};telemetry?:unknown};
+type Snapshot={execution_mode:string;mt4_latency?:{state:string};mt5_latency?:{state:string};telemetry?:Record<string,unknown>};
 export default function Home(){
  const [snapshot,setSnapshot]=useState<Snapshot|null>(null);
  const [selected,setSelected]=useState("Broker manager");
@@ -19,6 +22,6 @@ export default function Home(){
  <Graph state="standby" coreless roster={roster} onSelect={n=>setSelected(n.name)}/>
  <div className="ict-core-shell"><span aria-hidden="true" className="ict-pulse ict-pulse-back"/><div className="ict-core-original"><ApexHeroOrb state="idle" interactive={false}/></div><span aria-hidden="true" className="ict-pulse ict-pulse-front"/><div className="ict-core-brand">ICT-SMC<br/>QUANT TRADER</div></div></section>
  <nav style={{display:"flex",flexWrap:"wrap",gap:8}}>{names.map(n=><button key={n} onClick={()=>setSelected(n)} style={{padding:8}}>{n}</button>)}</nav>
- <section aria-live="polite"><h2>{selected}</h2>{selected==="Broker manager"||selected==="System health"?<><p>MT4: {snapshot?.mt4_latency?.state??"Unavailable"} · MT5: {snapshot?.mt5_latency?.state??"Unavailable"}</p><a href="http://127.0.0.1:8765/" target="_blank" rel="noreferrer">Open existing broker manager</a></>:selected==="Updates"?<div><p role="status">{updateState}</p><button onClick={checkUpdates}>Check for updates / upgrades</button><button disabled>Install verified update</button><p>Automatic installation requires a signed release, compatibility checks, backup and rollback support. No unsigned code is installed.</p></div>:selected==="Portfolio"?<pre style={{whiteSpace:"pre-wrap"}}>{snapshot?JSON.stringify(snapshot.telemetry??null,null,2):"No telemetry available"}</pre>:<p>Backend panel not connected. No results available.</p>}</section>
+ <section aria-live="polite"><h2>{selected}</h2>{selected==="Broker manager"?<BrokerPanel mt4={snapshot?.mt4_latency?.state} mt5={snapshot?.mt5_latency?.state}/>:selected==="System health"?<><p>MT4: {snapshot?.mt4_latency?.state??"Unavailable"} · MT5: {snapshot?.mt5_latency?.state??"Unavailable"}</p><p>Operational events: {String(snapshot?.telemetry?.operational_events??"Unavailable")}</p></>:selected==="Updates"?<div><p role="status">{updateState}</p><button onClick={checkUpdates}>Check for updates / upgrades</button><button disabled>Install verified update</button><p>Automatic installation requires a signed release, compatibility checks, backup and rollback support. No unsigned code is installed.</p></div>:selected==="Portfolio"?<PortfolioPanel telemetry={snapshot?.telemetry}/>:<p>Backend panel not connected. No results available.</p>}</section>
  </main>
 }
