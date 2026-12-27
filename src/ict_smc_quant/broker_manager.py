@@ -331,25 +331,35 @@ def make_handler(state: BrokerManagerState):
                         except Exception:
                             state.mt5_adapter.disconnect()
                             raise
-                    with state.lock:
-                        state.mt5_config = config
-                        state.mt5_snapshot = {
-                            "terminal": "MT5", "broker_company": result.broker_name,
-                            "server": result.server_name, "login": result.login,
-                            "currency": result.currency, "balance": result.balance,
-                            "equity": result.equity, "free_margin": result.margin_free,
-                            "leverage": result.leverage, "is_demo": True,
-                            "trading_allowed": result.trading_allowed,
-                            "account_mode": result.account_mode,
-                            "terminal_ping_ms": None, "bridge_rtt_ms": None,
-                            "heartbeat_interval_ms": 5000, "received_epoch": time.time(),
-                            "jitter_ms": None,
-                            "observed_at_utc": result.observed_at_utc,
-                        }
-                    state._record_snapshot(dict(state.mt5_snapshot))
-                    return self._json(200, {"connected": True, "mode": "READ_ONLY_DEMO",
-                        "account": state.mt5_snapshot})
-                if path == "/api/mt5/disconnect":
+                        with state.lock:
+                            state.mt5_config = config
+                            state.mt5_snapshot = {
+                                "terminal": "MT5", "broker_company": result.broker_name,
+                                "server": result.server_name, "login": result.login,
+                                "currency": result.currency, "balance": result.balance,
+                                "equity": result.equity, "free_margin": result.margin_free,
+                                "leverage": result.leverage, "is_demo": True,
+                                "trading_allowed": result.trading_allowed,
+                                "account_mode": result.account_mode,
+                                "terminal_ping_ms": None, "bridge_rtt_ms": None,
+                                "heartbeat_interval_ms": 5000, "received_epoch": time.time(),
+                                "jitter_ms": None,
+                                "observed_at_utc": result.observed_at_utc,
+                            }
+                        state._record_snapshot(dict(state.mt5_snapshot))
+                        return self._json(200, {"connected": True, "mode": "READ_ONLY_DEMO",
+                            "account": state.mt5_snapshot})
+                if path in ("/api/mt5/disconnect","/api/mt5/forget"):
+                    if path.endswith("/forget"):
+                        with state.mt5_lock:
+                            if state.mt5_config is None:
+                                raise ValueError("No selected MT5 account")
+                            state.vault.delete_secret(state.mt5_config.credential_ref)
+                            state.mt5_adapter.disconnect()
+                            with state.lock:
+                                state.mt5_config = None
+                                state.mt5_snapshot = None
+                        return self._json(200, {"forgotten": True})
                     with state.mt5_lock:
                         state.mt5_adapter.disconnect()
                         with state.lock:
