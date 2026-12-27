@@ -19,6 +19,7 @@ from .broker_connection import (
     TerminalKind, locate_broker,
 )
 from .telemetry import TelemetryStore
+from .task_manager import TaskManager
 
 UI_PATH = Path(__file__).with_name("broker_manager.html")
 PAIRING_REF = "mt4-readonly-bridge-pairing-token"
@@ -47,6 +48,7 @@ def latency_status(snapshot: dict | None, now: float | None = None) -> dict:
 class BrokerManagerState:
     def __init__(self, telemetry_store: TelemetryStore | None = None):
         self.lock = threading.RLock()
+        self.tasks = TaskManager()
         self.mt4_snapshot: dict | None = None
         self.mt4_last_gap_ms: float | None = None
         self.mt5_snapshot: dict | None = None
@@ -246,6 +248,8 @@ def make_handler(state: BrokerManagerState):
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
+            elif path == "/api/tasks":
+                self._json(200, {"tasks": state.tasks.status()})
             elif path == "/api/status":
                 self._json(200, state.status())
             elif path == "/api/telemetry/summary":
@@ -278,6 +282,10 @@ def make_handler(state: BrokerManagerState):
                     return self._json(413, {"error": "Invalid request size"})
                 payload = json.loads(self.rfile.read(length))
                 path = urlparse(self.path).path
+                if path == "/api/tasks":
+                    if origin != "http://" + self.headers.get("Host", ""):
+                        return self._json(403, {"error": "Same-origin task request required"})
+                    return self._json(202, state.tasks.start(payload.get("kind")))
                 if path == "/api/mt4/pair":
                     token = state.pair_mt4()
                     return self._json(200, {"pairing_token": token,
@@ -338,7 +346,8 @@ def make_handler(state: BrokerManagerState):
 def serve(host: str = "127.0.0.1", port: int = 8765):
     if host not in ("127.0.0.1", "localhost"):
         raise ValueError("Broker manager must bind to loopback only")
-    server = ThreadingHTTPServer((host, port), make_handler(BrokerManagerState()))
+    state = BrokerManagerState()
+    server = ThreadingHTTPServer((host, port), make_handler(state))
     print(f"Local broker manager: http://127.0.0.1:{server.server_port}")
     try:
         server.serve_forever()
@@ -346,6 +355,7 @@ def serve(host: str = "127.0.0.1", port: int = 8765):
         pass
     finally:
         server.server_close()
+        state.tasks.close()
 
 
 if __name__ == "__main__":
