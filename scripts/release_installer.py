@@ -117,12 +117,14 @@ def install(parent, data, models, token=None):
         env = os.environ.copy()
         temp = release / "temp"
         temp.mkdir()
-        env.update(TEMP=str(temp), TMP=str(temp), TMPDIR=str(temp), PIP_NO_CACHE_DIR="1")
+        env.pop("PIP_NO_CACHE_DIR", None)
+        env.update(TEMP=str(temp), TMP=str(temp), TMPDIR=str(temp), PIP_CACHE_DIR=str(base / "pip-cache"), PIP_DEFAULT_TIMEOUT="120", PIP_RETRIES="8")
         venv = release / "env"
         run([sys.executable, "-m", "venv", venv], token, env)
         py = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
         progress(20, "Installing dependencies")
-        extras = ["financial_agents", "nlp", "test", "broker", "documents", "media", "parquet", "orchestration", "market_research"]
+        run([py, "-m", "pip", "install", "--upgrade", "pip"], token, env)
+        extras = ["financial-agents", "nlp", "test", "broker", "documents", "media", "parquet", "orchestration", "market-research"]
         if sys.platform == "win32" and platform.machine().lower() in ("amd64", "x86_64"):
             extras.append("mt5")
         package = lambda e: str(src) + "[" + ",".join(e) + "]"
@@ -135,7 +137,7 @@ def install(parent, data, models, token=None):
             status = "cpu_smoke_passed" if run([py, "-c", "import numpy as n; import xgboost as x; a=n.array([[0.],[1.],[2.],[3.]]); m=x.XGBRegressor(n_estimators=2,n_jobs=1,device='cpu'); m.fit(a,n.arange(4)); assert n.isfinite(m.predict(a)).all()"], token, env, True) == 0 else "import_or_fit_failed"
         progress(80, "Running regression tests")
         run([py, "-m", "pip", "check"], token, env)
-        run([py, "-c", "import ict_smc_quant"], token, env)
+        run([py, "-c", "import ict_smc_quant, ccxt, yfinance, selenium, bs4, agno, openai, mcp, pandas, requests"], token, env)
         run([py, "-m", "pytest", "-q", src / "tests"], token, env)
         check_cancel(token)
         state = {"release": release.name, "data": str(data), "models": str(models), "hardware": info, "xgboost": status}

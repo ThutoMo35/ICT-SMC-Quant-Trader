@@ -124,6 +124,12 @@ def detect_media_type(filename: str, data: bytes) -> str:
         return "application/vnd.openxmlformats-officedocument.presentationml.presentation"
     if package == "zip":
         return "application/zip"
+    # Explicit portable mappings before platform-dependent MIME registry lookup.
+    portable = {".csv": "text/csv", ".html": "text/html", ".htm": "text/html",
+                ".xml": "application/xml", ".json": "application/json", ".svg": "image/svg+xml"}
+    suffix = Path(filename).suffix.lower()
+    if suffix in portable:
+        return portable[suffix]
     guessed, _ = mimetypes.guess_type(filename)
     if guessed:
         return guessed

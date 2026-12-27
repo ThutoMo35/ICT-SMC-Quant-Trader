@@ -43,7 +43,7 @@ def install():
     STATE.unlink(missing_ok=True)
     venv.EnvBuilder(with_pip=True, system_site_packages=False).create(ENV)
     py = python_at()
-    extras = ["financial_agents", "nlp", "test", "broker", "documents", "media", "parquet", "orchestration", "market_research"]
+    extras = ["financial-agents", "nlp", "test", "broker", "documents", "media", "parquet", "orchestration", "market-research"]
     if sys.platform == "win32" and platform.machine().lower() in ("amd64", "x86_64"):
         extras.append("mt5")
     base = str(ROOT) + "[" + ",".join(extras) + "]"
