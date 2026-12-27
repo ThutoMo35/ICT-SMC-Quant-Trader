@@ -26,6 +26,8 @@ def main():
             if chosen:
                 v.set(chosen)
         tk.Button(root, text="Browse", command=browse).pack()
+    history = tk.BooleanVar(value=False)
+    tk.Checkbutton(root, text="Collect historical MT5 data (major FX and gold; optional)", variable=history).pack()
     status = tk.StringVar(value="Ready")
     bar = ttk.Progressbar(root, maximum=100, length=420)
     bar.pack(pady=8)
@@ -50,6 +52,8 @@ def main():
             return
         token = Path(tempfile.mkdtemp(prefix="ict-setup-")) / "cancel"
         args = [sys.executable, "-u", str(Path(__file__).with_name("release_installer.py")), action, "--parent", fields["parent"].get(), "--data", fields["data"].get(), "--models", fields["models"].get(), "--cancel-token", str(token)]
+        if action == "install" and history.get():
+            args.append("--historical-data")
         active = action
         bar["value"] = 0
         threading.Thread(target=worker, args=(args,), daemon=True).start()
