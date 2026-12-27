@@ -14,6 +14,18 @@ ENV = ROOT / ".ict-smc-env"
 MARKER = ENV / ".ict-smc-owned"
 STATE = ENV / "installation.json"
 
+def configure_location(parent):
+    """Select a dedicated child directory, never the selected parent itself."""
+    global ENV, MARKER, STATE
+    parent = Path(parent).expanduser().resolve(strict=True)
+    if not parent.is_dir():
+        raise ValueError("Installation location must be an existing directory")
+    ENV = parent / ".ict-smc-env"
+    if ENV.resolve() != ENV:
+        raise ValueError("Redirected environment paths are not supported")
+    MARKER = ENV / ".ict-smc-owned"
+    STATE = ENV / "installation.json"
+
 def run(*args):
     subprocess.run([str(a) for a in args], check=True)
 
@@ -68,13 +80,15 @@ def uninstall():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["install","uninstall","launch"])
+    parser.add_argument("--install-dir", type=Path, default=ROOT, help="Existing parent directory for the isolated environment")
     args = parser.parse_args()
+    configure_location(args.install_dir)
     if args.action == "install":
         install()
     elif args.action == "uninstall":
         uninstall()
     else:
-        if not STATE.is_file():
+        if not MARKER.is_file() or not STATE.is_file():
             raise SystemExit("Run installation and validation first")
         run(python_at(), "-c", "from ict_smc_quant.broker_manager import serve; serve()")
 
