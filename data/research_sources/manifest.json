@@ -1,0 +1,23 @@
+{
+  "fred": {
+    "url": "https://fred.stlouisfed.org/data/DGS10.txt",
+    "rows": 16951,
+    "first": [
+      "1962-01-02",
+      "4.06"
+    ],
+    "last": [
+      "2026-12-22",
+      "5.02"
+    ],
+    "vintage": "unknown",
+    "training_allowed": false
+  },
+  "shiller": {
+    "url": "https://github.com/datasets/s-and-p-500/blob/master/data/data.csv",
+    "blob_sha": "e30921fa83f63c44e0556100b75a2921607c02c4",
+    "rows": 1872,
+    "training_allowed": false
+  },
+  "note": "Research snapshots only; verify redistribution rights and point-in-time availability before use."
+}
