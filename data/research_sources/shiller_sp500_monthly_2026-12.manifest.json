@@ -1,0 +1,31 @@
+{
+  "source": "https://github.com/datasets/s-and-p-500/blob/master/data/data.csv",
+  "original_source": "https://shillerdata.com/",
+  "source_git_blob_sha": "e30921fa83f63c44e0556100b75a2921607c02c4",
+  "data_file": "shiller_sp500_monthly_2026-12.csv",
+  "retrieval_date": "2026-12-27",
+  "rows": 1872,
+  "start": "1871-01-01",
+  "end": "2026-12-01",
+  "frequency": "monthly",
+  "license": "ODC-PDDL-1.0 declared by dataset maintainer; original source license not explicitly stated",
+  "quality": {
+    "unique_ordered_dates": true,
+    "positive_index_prices": true,
+    "missing_dividend": 3,
+    "missing_earnings": 3,
+    "missing_real_dividend": 3,
+    "missing_real_earnings": 3,
+    "missing_cape": 120
+  },
+  "limitations": [
+    "Monthly averages, not executable OHLC or tick data",
+    "Latest month provisional single-day observation",
+    "Revised series, not point-in-time vintage",
+    "No spread or execution costs",
+    "Pre-1957 reconstructed index history"
+  ],
+  "training_allowed": false,
+  "execution_allowed": false,
+  "synthetic": false
+}
