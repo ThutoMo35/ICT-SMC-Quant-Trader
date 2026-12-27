@@ -11,13 +11,21 @@ import tempfile
 SYMBOLS = ("XAUUSD","EURUSD","GBPUSD","USDJPY","USDCHF","AUDUSD","USDCAD","NZDUSD")
 PERIODS = {"M1":60,"M5":300,"M15":900,"M30":1800,"H1":3600,"H4":14400,"D1":86400}
 
-def collect(m, output, count, suffix):
+def collect(m, output, count, suffix, all_symbols=False):
     now = datetime.now(timezone.utc)
     output.mkdir(parents=True, exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix=now.strftime("%Y%m%dT%H%M%SZ-"), dir=output))
     results = []
-    for symbol in SYMBOLS:
-        actual = symbol + suffix
+    if all_symbols:
+        discovered = m.symbols_get()
+        if not discovered:
+            raise RuntimeError("MT5 returned no available symbols")
+        names = sorted({item.name for item in discovered if item.name})
+        pairs = [(name, name) for name in names]
+    else:
+        pairs = [(name, name + suffix) for name in SYMBOLS]
+    print("Discovered instruments:", len(pairs), flush=True)
+    for symbol, actual in pairs:
         if not m.symbol_select(actual, True):
             results.append({"symbol":symbol,"status":"symbol_unavailable"})
             continue
@@ -38,7 +46,10 @@ def collect(m, output, count, suffix):
                         raise ValueError("invalid or unavailable bar")
                     previous = stamp
                     rows.append((datetime.fromtimestamp(stamp,timezone.utc).isoformat(),o,h,l,c,tv,spread,rv))
-                path = folder / (symbol+"_"+period+".csv")
+                # Hash exact broker names to avoid path traversal and filename collisions.
+                safe = "".join(ch if ch.isascii() and ch.isalnum() else "_" for ch in actual)[:40]
+                key = hashlib.sha256(actual.encode("utf-8")).hexdigest()[:16]
+                path = folder / (safe+"_"+key+"_"+period+".csv")
                 with path.open("x",newline="",encoding="utf-8") as f:
                     writer=csv.writer(f)
                     writer.writerow(("time_utc","open","high","low","close","tick_volume","spread_points","real_volume"))
@@ -48,7 +59,7 @@ def collect(m, output, count, suffix):
                 entry.update(status="failed",reason=type(exc).__name__+": "+str(exc))
             results.append(entry)
             print(symbol,period,entry["status"],entry.get("rows",0),flush=True)
-    manifest={"source":"local MT5 terminal","retrieved_at":now.isoformat(),"requested_bars_per_series":count,"training_allowed":False,"redistribution_verified":False,"availability_timestamps_verified":False,"datasets":results}
+    manifest={"source":"local MT5 terminal","retrieved_at":now.isoformat(),"requested_bars_per_series":count,"discovered_instruments":len(pairs),"all_symbols":all_symbols,"training_allowed":False,"redistribution_verified":False,"availability_timestamps_verified":False,"datasets":results}
     (folder/"manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
     print("Snapshot:",folder)
     return 0 if all(x["status"]=="saved" for x in results) else 2
@@ -58,6 +69,7 @@ def main():
     p.add_argument("--output",type=Path,required=True)
     p.add_argument("--count",type=int,default=10000)
     p.add_argument("--suffix",default="")
+    p.add_argument("--all-symbols",action="store_true",help="Discover every broker instrument, including hidden symbols")
     a=p.parse_args()
     if not 1<=a.count<=100000:
         p.error("count must be 1..100000")
@@ -68,7 +80,7 @@ def main():
         t=m.terminal_info()
         if not t or not t.connected:
             raise SystemExit("MT5 terminal not connected")
-        return collect(m,a.output,a.count,a.suffix)
+        return collect(m,a.output,a.count,a.suffix,a.all_symbols)
     finally:
         m.shutdown()
 
