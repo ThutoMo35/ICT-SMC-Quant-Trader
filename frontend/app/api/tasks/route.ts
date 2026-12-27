@@ -1,0 +1,4 @@
+import {backendRequest,backendOrigin} from "@/lib/backend";
+export const dynamic="force-dynamic";
+export async function GET(){try{const r=await backendRequest("/api/tasks");return Response.json(await r.json(),{status:r.status});}catch{return Response.json({error:"Task service unavailable"},{status:503});}}
+export async function POST(req:Request){if(!["http://127.0.0.1:8766","http://localhost:8766"].includes(req.headers.get("origin")??""))return Response.json({error:"Local origin required"},{status:403});try{const d=await req.json();if(d.kind!=="synthetic_execution")return Response.json({error:"Unsupported task"},{status:400});const r=await backendRequest("/api/tasks",{method:"POST",headers:{"Content-Type":"application/json",Origin:backendOrigin},body:JSON.stringify({kind:d.kind})});return Response.json(await r.json(),{status:r.status});}catch{return Response.json({error:"Task service unavailable"},{status:503});}}
