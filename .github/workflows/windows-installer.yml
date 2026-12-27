@@ -8,8 +8,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install --upgrade pip
+      - run: python -m pip install --upgrade pip 'setuptools>=84.1.0'
       - run: python -m pip install ".[test,ml,financial-agents,market-research,broker,mt5,documents,media,parquet,orchestration]"
       - run: python -m pip check
+      - run: python -m pip install pip-audit
+      - run: python -m pip_audit --format json --output optional-dependency-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-optional-dependency-audit
+          path: optional-dependency-audit.json
       - run: python -c "import ccxt,yfinance,selenium,bs4,agno,openai,mcp,pandas,requests"
       - run: python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning
