@@ -156,7 +156,8 @@ class ReservationBook:
             p = self._require(order_id, "pending")
             self._advance(now)
             base = _allocate(self._snapshot, p, -1)
-            actual = replace(p, entry=price)
+            actual = replace(p, entry=price,
+                             required_margin=p.required_margin * max(1.0, price / p.entry))
             reasons = self._authorize(actual, base, now)
             if reasons:
                 self._snapshot = base

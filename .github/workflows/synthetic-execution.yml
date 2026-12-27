@@ -1,0 +1,19 @@
+name: Synthetic execution replay
+on:
+  push:
+    branches: [integration/unified-paper-engine]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -e '.[test]'
+      - run: python scripts/synthetic_execution_replay.py
+      - run: python scripts/synthetic_stress_replay.py
+      - run: python -m pytest -q

@@ -4,6 +4,8 @@ Research-first ICT/SMC market scanning and forecasting primitives, with
 read-only MetaTrader broker handshake foundations.
 
 ## Current modules
+- [Paper decision review](docs/PAPER_DECISION_REVIEW.md) covers scoped numeric forecasts,
+  comparable settled cases, evidence-based explanations and offline M15 evaluation.
 - Research pipeline flow and contracts: `docs/RESEARCH_PIPELINE.md`.
 - Evidence-based institutional readiness audit: `docs/INSTITUTIONAL_READINESS_AUDIT.md` (research prototype; not approved for demo/live execution).
 - Immutable market, forecast and setup contracts.

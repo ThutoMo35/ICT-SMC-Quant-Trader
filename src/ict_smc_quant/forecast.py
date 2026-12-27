@@ -2,7 +2,7 @@
 from __future__ import annotations
 from datetime import datetime, timezone
 from hashlib import sha256
-from math import sqrt
+from math import sqrt, isfinite
 from statistics import mean
 from typing import Iterable
 from .contracts import ForecastDirection, ForecastRecord, MarketBar
@@ -81,3 +81,34 @@ def forecast_baselines(bars: Iterable[MarketBar], horizon_bars: int = 1,
             metadata={"sample_size_returns": len(returns), "quantiles_method": "empirical_linear"},
         ))
     return outputs
+
+
+def return_diagnostics(bars: Iterable[MarketBar], issued_at: datetime):
+    """Advisory OLS lag-one return regression and residual diagnostics.
+    No inference of causality or trading authorization; no future labels.
+    """
+    data = list(bars)
+    forecast_baselines(data, issued_at=issued_at)
+    r = _returns([b.close for b in data])
+    out = dict(ar1_slope=None, ar1_intercept=None, ar1_r2=None,
+               ar1_rmse=None, ar1_residual_dw=None, return_acf1=None)
+    if len(r) < 21 or not all(isfinite(v) for v in r):
+        return out
+    x, y = r[:-1], r[1:]
+    mx, my = mean(x), mean(y)
+    xx = sum((v-mx)**2 for v in x)
+    yy = sum((v-my)**2 for v in y)
+    if xx <= 1e-24 or yy <= 1e-24:
+        return out
+    xy = sum((a-mx)*(b-my) for a,b in zip(x,y))
+    slope = xy/xx
+    intercept = my-slope*mx
+    e = [b-intercept-slope*a for a,b in zip(x,y)]
+    sse = sum(v*v for v in e)
+    center = mean(r)
+    denom = sum((v-center)**2 for v in r)
+    out.update(ar1_slope=slope, ar1_intercept=intercept,
+               ar1_r2=1-sse/yy, ar1_rmse=sqrt(sse/len(e)),
+               ar1_residual_dw=sum((b-a)**2 for a,b in zip(e,e[1:]))/sse if sse>1e-24 else None,
+               return_acf1=sum((a-center)*(b-center) for a,b in zip(x,y))/denom)
+    return out

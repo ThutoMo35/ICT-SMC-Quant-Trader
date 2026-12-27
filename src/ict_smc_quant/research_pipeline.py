@@ -12,15 +12,15 @@ import json
 from typing import Iterable
 
 from .contracts import ForecastRecord, MarketBar, SetupCandidate
-from .forecast import forecast_baselines
+from .forecast import forecast_baselines, return_diagnostics
 from .scanner import ScannerConfig, scan_bars
 from .temporal import TemporalContext, temporal_context
-from .quant_evidence import ema_features, FEATURE_VERSION
+from .quant_evidence import ema_features, cci_features, FEATURE_VERSION
 from .market_context import balance_of_power
 from .supertrend import supertrend
 
 
-PIPELINE_VERSION = "research-cycle-v3"
+PIPELINE_VERSION = "research-cycle-v5"
 
 
 @dataclass(frozen=True, slots=True)
@@ -180,7 +180,9 @@ def run_research_cycle(
     features = tuple((f"ema_{n}", v) for n,v in ema_features(data, issued).items()) + (("balance_of_power_20", balance_of_power(data)),)
     st, trend = supertrend(data, issued)[-1]
     features += (("supertrend_10_3", st), ("supertrend_direction_10_3", trend))
-    payload = {"version": FEATURE_VERSION + "+supertrend-v1", "features": features}
+    features += tuple(cci_features(data, issued).items())
+    features += tuple(return_diagnostics(data, issued).items())
+    payload = {"version": FEATURE_VERSION + "+supertrend-v1+return-diagnostics-v1", "features": features}
     events.append(ResearchEvent(
         _digest((cycle_identity, "quantitative_features", payload))[:32],
         "quantitative_features", issued, quality.instrument, quality.venue,
