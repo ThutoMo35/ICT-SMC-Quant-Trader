@@ -7,7 +7,7 @@ export async function POST(request: Request) {
     const raw = await request.text();
     if (raw.length > 16384) return Response.json({error:"Request too large"},{status:413});
     const {action, ...payload} = JSON.parse(raw);
-    const paths: Record<string,string> = {"connect-mt5":"/api/mt5/connect","disconnect-mt5":"/api/mt5/disconnect","pair-mt4":"/api/mt4/pair"};
+    const paths: Record<string,string> = {"connect-mt5":"/api/mt5/connect","disconnect-mt5":"/api/mt5/disconnect","forget-mt5":"/api/mt5/forget","pair-mt4":"/api/mt4/pair"};
     if (!Object.hasOwn(paths,action)) return Response.json({error:"Unsupported action"},{status:400});
     const response = await backendRequest(paths[action], {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(action==="connect-mt5"?{...payload,environment:"demo"}:{})});
     if (!response.ok) return Response.json({error:"Broker request rejected; verify terminal and account settings"},{status:response.status});
