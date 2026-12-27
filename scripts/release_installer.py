@@ -92,7 +92,7 @@ def run(args, token, env, allow_failure=False):
         raise subprocess.CalledProcessError(p.returncode, args)
     return p.returncode
 
-def install(parent, data, models, token=None):
+def install(parent, data, models, token=None, historical_data=False):
     info = preflight(parent, data, models)
     base = parent / "ICT-SMC-Brain"
     if base.resolve() != base:
@@ -141,7 +141,14 @@ def install(parent, data, models, token=None):
         run([py, "-c", "import ict_smc_quant, ccxt, yfinance, selenium, bs4, agno, openai, mcp, pandas, requests"], token, env)
         run([py, "-m", "pytest", "-q", src / "tests"], token, env)
         check_cancel(token)
-        state = {"release": release.name, "data": str(data), "models": str(models), "hardware": info, "xgboost": status}
+        if historical_data:
+            progress(95, "Collecting optional MT5 historical data")
+            result = run([py, src / "scripts" / "collect_mt5_history.py", "--output", data / "historical" / "mt5", "--count", "10000"], token, env, True)
+            history_status = "completed" if result == 0 else "partial_or_unavailable"
+        else:
+            history_status = "skipped"
+        check_cancel(token)
+        state = {"historical_data": history_status, "release": release.name, "data": str(data), "models": str(models), "hardware": info, "xgboost": status}
         atomic_json(release / "validated.json", state)
         atomic_json(base / "active.json", state)
         activated = True
@@ -201,13 +208,14 @@ def main():
     p.add_argument("--data", type=Path)
     p.add_argument("--models", type=Path)
     p.add_argument("--cancel-token", type=Path)
+    p.add_argument("--historical-data", action="store_true", help="Optionally collect MT5 major FX and gold history; requires connected terminal")
     a = p.parse_args()
     parent = a.parent.resolve(strict=True)
     if a.action == "launch":
         launch(parent)
     else:
         try:
-            install(parent, (a.data or parent).resolve(strict=True), (a.models or parent).resolve(strict=True), a.cancel_token)
+            install(parent, (a.data or parent).resolve(strict=True), (a.models or parent).resolve(strict=True), a.cancel_token, historical_data=a.historical_data)
         except Cancelled:
             print("Cancelled; previous active release preserved", flush=True)
             sys.exit(2)
