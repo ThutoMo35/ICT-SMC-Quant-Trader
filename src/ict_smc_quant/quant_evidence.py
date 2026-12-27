@@ -4,7 +4,7 @@ from statistics import mean
 from collections import defaultdict
 
 EMA_PERIODS = (5,10,20,50,100,200)
-FEATURE_VERSION = "quant-evidence-v1"
+FEATURE_VERSION = "quant-evidence-v2"
 
 def ema_features(bars, issued_at):
     """SMA-seeded causal EMA, unavailable until sufficient warmup."""
@@ -63,3 +63,33 @@ def mean_reversion_fit(values):
     phi=sum((u-ma)*(v-mb) for u,v in zip(a,b))/den
     return {"phi":phi,"equilibrium":(mb-phi*ma)/(1-phi) if abs(phi)<1 else None,
             "status":"stationarity_unverified" if abs(phi)<1 else "non_reverting_fit"}
+
+def cci_features(bars, issued_at):
+    """Closed-bar CCI(14), turbo CCI(6), six-bar persistent trend.
+    Undefined warmup or zero deviation is missing, never a trade signal.
+    """
+    data = list(bars)
+    ema_features(data, issued_at)  # reuse canonical availability checks
+    prices = [(b.high+b.low+b.close)/3 for b in data]
+    def series(n):
+        result = []
+        for i in range(len(prices)):
+            if i+1<n:
+                result.append(None)
+                continue
+            window=prices[i+1-n:i+1]
+            center=mean(window)
+            deviation=mean(abs(x-center) for x in window)
+            result.append((window[-1]-center)/(.015*deviation) if deviation else None)
+        return result
+    slow, fast = series(14), series(6)
+    trend = None
+    for i in range(5,len(slow)):
+        w=slow[i-5:i+1]
+        if any(x is None for x in w):
+            trend=None
+        elif all(x>0 for x in w):
+            trend=1
+        elif all(x<0 for x in w):
+            trend=-1
+    return {"cci_14":slow[-1], "cci_6":fast[-1], "cci_trend_6":trend}
