@@ -108,11 +108,11 @@ def install(parent, data, models, token=None, historical_data=False):
         progress(5, "Hardware and storage checked")
         src = release / "source"
         src.mkdir()
-        for name in ("src", "tests", "scripts", "docs", "config", "data", "mt4", "pyproject.toml", "README.md"):
+        for name in ("src", "tests", "scripts", "docs", "config", "data", "mt4", "frontend", "pyproject.toml", "README.md"):
             check_cancel(token)
             item = SOURCE / name
             if item.is_dir():
-                shutil.copytree(item, src / name, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
+                shutil.copytree(item, src / name, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", "node_modules", ".next", ".env", ".env.*"))
             elif item.is_file():
                 shutil.copy2(item, src / name)
         env = os.environ.copy()
@@ -141,6 +141,17 @@ def install(parent, data, models, token=None, historical_data=False):
         run([py, "-c", "import ict_smc_quant, ccxt, yfinance, selenium, bs4, agno, openai, mcp, pandas, requests"], token, env)
         run([py, "-m", "pytest", "-q", src / "tests"], token, env)
         check_cancel(token)
+        if os.name == "nt":
+            progress(90, "Building APEX desktop interface")
+            node = shutil.which("node")
+            npm = shutil.which("npm.cmd")
+            if not node or not npm:
+                raise RuntimeError("Node.js and npm are required for APEX desktop installation")
+            run([py, "-m", "pip", "install", "pywebview==5.4"], token, env)
+            run([npm, "--prefix", src / "frontend", "ci"], token, env)
+            run([npm, "--prefix", src / "frontend", "run", "build"], token, env)
+            if not (src / "frontend" / ".next" / "BUILD_ID").is_file():
+                raise RuntimeError("APEX build missing")
         if historical_data:
             progress(95, "Collecting optional MT5 historical data")
             result = run([py, src / "scripts" / "collect_mt5_history.py", "--output", data / "historical" / "mt5", "--count", "10000"], token, env, True)
@@ -171,6 +182,11 @@ def launch(parent):
     py = release / "env" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     env = os.environ.copy()
     env.update(ICT_SMC_DATA_DIR=state["data"], ICT_SMC_MODEL_DIR=state["models"])
+    if os.name == "nt" and (release / "source" / "frontend" / ".next" / "BUILD_ID").is_file():
+        progress(90, "Starting supervised APEX desktop application")
+        subprocess.run([str(py), str(release / "source" / "scripts" / "desktop_host.py")], env=env, check=True)
+        progress(100, "Desktop application closed")
+        return
     # A unique readiness marker proves this child bound the loopback port.
     ready = base / ("launch-" + uuid.uuid4().hex + ".ready")
     code = ("from pathlib import Path; import sys; "
