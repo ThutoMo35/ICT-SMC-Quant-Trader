@@ -15,17 +15,10 @@ class FakeVault:
 
 
 def state():
-    s = BrokerManagerState.__new__(BrokerManagerState)
-    import threading
-    s.lock = threading.RLock()
-    s.mt4_snapshot = None
-    s.mt4_last_gap_ms = None
-    s.mt5_snapshot = None
-    s.mt5_adapter = None
-    s.mt5_config = None
+    tmp = tempfile.TemporaryDirectory()
+    s = BrokerManagerState(TelemetryStore(Path(tmp.name) / 'telemetry.sqlite3'))
+    s._tmp = tmp
     s.vault = FakeVault()
-    s._tmp = tempfile.TemporaryDirectory()
-    s.telemetry = TelemetryStore(Path(s._tmp.name) / 'telemetry.sqlite3')
     return s
 
 
