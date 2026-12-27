@@ -1,0 +1,79 @@
+"""Offline explanations of completed decisions, isolated from submission and risk."""
+from math import isfinite
+
+from .llm_orchestration import Budget, Orchestrator
+
+_REASONS = {
+    "no_setup": "No current ICT/SMC setup.",
+    "direction_conflict": "The scanner did not agree on the proposed side.",
+    "duplicate_setup": "This setup was already reserved.",
+    "dynamic_fx_unavailable": "Exit-time currency conversion is unavailable.",
+    "no_forecast": "No forecast was supplied.",
+    "model_limit": "Too many forecast models.",
+    "invalid_forecast": "Invalid or duplicate model estimate.",
+    "forecast_error": "The forecast adapter failed.",
+    "forecast_scope_mismatch": "The forecast is missing or mismatches the proposed terms.",
+    "forecast_time_mismatch": "Forecast timing does not match the available bar data.",
+    "insufficient_evidence": "The evidence did not clear the review threshold.",
+    "reservation_rejected": "The simulation risk or order checks rejected the proposal.",
+    "reserved_in_simulation": "Paper entry reserved. A fill still requires a later quote.",
+    "stale_bars": "The latest closed bar is stale.",
+    "crash_proxy": "The crash threshold blocked entry.",
+    "jump": "An abrupt price move blocked entry.",
+    "gap": "The opening gap blocked entry.",
+    "data_discontinuity": "Missing intervals require a fresh contiguous window.",
+    "warmup": "More closed bars are needed.",
+    "unresolved_volatility": "The volatility scale could not be established.",
+}
+_REGIMES = {"range", "directional_or_mixed", "range_breakout", "crash_proxy", "jump",
+            "gap", "data_discontinuity", "warmup", "unresolved_volatility"}
+
+
+def explain_decision(result, *, model=None):
+    """An optional trusted local model can prioritize one verified fact, never add prose.
+
+    Invoke after cycle(). No runtime reference, tools, raw market text, model names,
+    account data or secrets cross the review boundary. All facts remain visible.
+    """
+    trace = result["trace"]
+    reason, regime = trace["reason"], trace["regime"]
+    if (result["execution_authorized"] is not False or trace["execution_authorized"] is not False
+            or reason not in _REASONS or regime not in _REGIMES):
+        raise ValueError("invalid paper decision")
+    scan = (f"Current scanner setups {len(trace['setup_ids'])}." if trace["scan_ran"]
+            else "Entry scan skipped.")
+    facts = {"decision": _REASONS[reason],
+             "market": f"Regime {regime.replace('_', ' ')}. {scan}"}
+    refs = {"decision": ["trace.reason"], "market": ["trace.regime", "trace.scan_ran", "trace.setup_ids"]}
+    edge = result.get("assessment", {}).get("conservative_net_bps")
+    if type(edge) in (int, float) and isfinite(edge):
+        facts["forecast"] = f"Lowest model estimate after costs and uncertainty {edge:.2f} bps."
+        refs["forecast"] = ["assessment.conservative_net_bps"]
+    if "case_memory" in result:
+        matches = result["case_memory"]
+        count = len(matches["observation_ids"])
+        mean = matches["mean_return_bps"]
+        if count == 30 and type(mean) in (float, int) and isfinite(mean):
+            facts["history"] = f"Mean account return across 30 similar paper outcomes {mean:.2f} bps."
+        else:
+            facts["history"] = f"Only {count} comparable paper outcomes. No mean reported."
+        refs["history"] = ["case_memory.observation_ids", "case_memory.mean_return_bps"]
+
+    focus, source = "decision", "local"
+    if model is not None:
+        # Retrieval + one model call. Synchronous deadline checking is cooperative.
+        reviewer = Orchestrator(model, budget=Budget(calls=2, seconds=2, workers=1))
+        try:
+            answer = reviewer.rag(
+                'Return only {"focus": "<one supplied fact ID>"}. Prioritize a useful detail.',
+                lambda _: dict(facts),
+            )
+            if (type(answer) is dict and set(answer) == {"focus"}
+                    and type(answer["focus"]) is str and answer["focus"] in facts):
+                focus, source = answer["focus"], "model_selection"
+            else:
+                source = "invalid_selection"
+        except Exception:
+            source = "review_unavailable"
+    return {"source": source, "focus": focus, "facts": facts, "references": refs,
+            "execution_authorized": False}

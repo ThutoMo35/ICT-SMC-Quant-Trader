@@ -94,6 +94,20 @@ class ExecutionEngine:
             with self._book.quote_batch(at):
                 self._cancel(oid, at, "operator")
 
+    def review_pending(self, at, *, block_reason=None):
+        """Expire old intents and withdraw blocked entries. Open positions stay protected."""
+        with self._lock:
+            ids = tuple(oid for oid, intent in self._pending.items()
+                        if block_reason is not None or intent.expires_at <= at)
+            if ids:
+                with self._book.quote_batch(at):
+                    for oid in ids:
+                        if self._pending[oid].expires_at <= at:
+                            self._cancel(oid, at, "expiry", "expired")
+                        else:
+                            self._cancel(oid, at, block_reason)
+            return ids
+
     def _enter(self, i, q):
         oid, p = i.order_id, i.proposal
         if q.at <= i.submitted_at:
@@ -143,7 +157,15 @@ class ExecutionEngine:
         tighten = max if buy else min
         new = stop
         if i.breakeven_after and direction * (mark - entry) >= i.breakeven_after:
-            new = tighten(new, entry)
+            # Mark already uses the executable side. Convert the explicit account
+            # cost to price units without counting the spread a second time.
+            p = i.proposal
+            units = p.quantity * p.multiplier * p.fx_to_account
+            net_level = entry + direction * (self._cost / units)
+            # Never place a stop through the current quote. Keep gross protection
+            # until the fee can be covered. A gap still settles at the actual mark.
+            level = net_level if direction * (mark - net_level) > 0 else entry
+            new = tighten(new, level)
         if i.trailing_distance:
             new = tighten(new, mark - direction * i.trailing_distance)
         if new != stop:

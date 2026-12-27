@@ -5,6 +5,25 @@ from math import isfinite
 from .cross_strategy_inference import infer, paired_effect
 from .strategy_registry import research_features
 
+@dataclass(frozen=True, slots=True)
+class ForecastScope:
+    """Terms behind a side-relative gross return estimate for a paper proposal."""
+    side: str
+    entry: float
+    stop: float
+    target: float
+    horizon_bars: int
+
+    def __post_init__(self):
+        if (self.side not in ("buy", "sell") or type(self.horizon_bars) is not int
+                or self.horizon_bars < 1
+                or not all(type(x) in (int, float) and isfinite(x) and x > 0
+                           for x in (self.entry, self.stop, self.target))
+                or not (self.stop < self.entry < self.target if self.side == "buy"
+                        else self.target < self.entry < self.stop)):
+            raise ValueError("invalid forecast scope")
+
+
 @dataclass(frozen=True)
 class ModelEstimate:
     model_id: str
@@ -15,6 +34,7 @@ class ModelEstimate:
     gross_bps: float
     uncertainty_bps: float
     version: str
+    scope: ForecastScope | None = None
 
 def shadow_assessment(*, events, closes, estimates, observations, as_of,
                       instrument, venue, cost_bps, max_age=timedelta(minutes=15)):

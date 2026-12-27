@@ -22,6 +22,7 @@ def assess(bars, *, as_of, estimates=(), observations=(), outcomes=(), cost_bps=
     for x in b:
         if ((x.instrument,x.venue,x.timeframe)!=key or not x.is_closed
             or x.timestamp.utcoffset() is None or x.timestamp+step>as_of
+            or x.received_at.utcoffset() is None or x.received_at>as_of
             or not all(isfinite(v) for v in (x.open,x.high,x.low,x.close))
             or not 0<x.low<=min(x.open,x.close)<=max(x.open,x.close)<=x.high):
             raise ValueError("invalid or unavailable bar")
