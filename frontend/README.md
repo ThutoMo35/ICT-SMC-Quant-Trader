@@ -1,0 +1,2 @@
+# ICT-SMC Quant Trader UI
+Adapted from RubenM1990/APEX-UI at a8732fad1078a809cadfa810cb0d89cf4445dbed. MIT notices retained in LICENSE and CREDITS.md. Run broker manager on loopback port 8765, then npm ci, npm run build, npm run start -- --hostname 127.0.0.1. Node 22 recommended. Read-only status proxy; no credential or order routes. Other panels explicitly unavailable until wired. Orb is decorative navigation, not live reasoning. Portfolio telemetry intentionally not exposed by proxy yet. No original weather/social integrations. Build and dependency security audit pending.
