@@ -3,6 +3,8 @@ on: [push, pull_request]
 jobs:
   windows:
     runs-on: windows-latest
+    env:
+      NODE_OPTIONS: '--trace-deprecation'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
