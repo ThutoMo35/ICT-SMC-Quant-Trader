@@ -1,0 +1,11 @@
+# Secure autonomous research and update contract
+
+Status: required architecture, not an operational service or security certification.
+
+- Installer offers a per-user, least-privilege research worker, enabled by default with disclosed consent and pause/disable controls. No administrator service or unrestricted filesystem access.
+- Start at application launch; optional user-approved login startup. Acquire only configured, licensed broker/public data. Checkpoint, deduplicate, validate and persist locally in the selected data directory. Keep untouched evaluation data separate.
+- Outbound feedback is deny-by-default: schema-allowlisted aggregate research metrics, provenance manifests and approved redistributable datasets only. Never send credentials, account identifiers, personal files, raw logs, environment variables or machine inventory. Explicit approval for dataset redistribution; enforce size and rate limits. Use a scoped repository credential held in OS vault, not in source or logs. Feedback goes to a separate branch/PR, never directly to executable main.
+- Research worker cannot execute trades, modify the updater, change security policy, or promote models. Treat retrieved content and MCP responses as untrusted data.
+- Update worker checks authenticated release metadata, pinned signing trust root, signed manifest, artifact digest, version and anti-rollback policy. Reject unsigned or invalid updates. Download into staging, run tests and dependency/security checks, then activate atomically with previous validated release retained. No arbitrary remote commands or git pull into a running installation. Keep datasets, credentials and preferences outside releases; backup and verify migrations before activation. Defer activation during trading or unresolved positions. Explicit consent for new permissions, major migrations or live execution.
+- Separate update and feedback credentials and process permissions. Use outbound TLS, bounded retries, audit logs, revocation and offline operation. Never disable endpoint security or bypass provider restrictions.
+- Acceptance: test malicious feedback payloads, secret leakage, tampered releases, expired signatures, interrupted updates, rollback, offline operation, broker disconnect, data retention and Windows least-privilege startup. No automatic live trading or model promotion.
