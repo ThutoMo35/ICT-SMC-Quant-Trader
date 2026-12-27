@@ -49,6 +49,7 @@ class BrokerManagerState:
     def __init__(self, telemetry_store: TelemetryStore | None = None):
         self.lock = threading.RLock()
         self.tasks = TaskManager()
+        self.mt5_lock = threading.RLock()
         self.mt4_snapshot: dict | None = None
         self.mt4_last_gap_ms: float | None = None
         self.mt5_snapshot: dict | None = None
@@ -168,13 +169,21 @@ class BrokerManagerState:
         self._record_snapshot(dict(self.mt4_snapshot))
 
     def refresh_mt5(self) -> None:
+        with self.mt5_lock:
+            self._refresh_mt5_locked()
+
+    def _refresh_mt5_locked(self) -> None:
         if self.mt5_adapter is None or not getattr(self.mt5_adapter, "_connected", False):
             return
         try:
             mt5 = self.mt5_adapter._library()
             terminal = mt5.terminal_info()
             account = mt5.account_info()
-            if terminal is None or account is None:
+            config = self.mt5_config
+            if (terminal is None or account is None or not getattr(terminal,"connected",False)
+                or config is None or str(account.login)!=config.login
+                or str(account.server).casefold()!=config.server_name.casefold()
+                or getattr(account,"trade_mode",None)!=getattr(mt5,"ACCOUNT_TRADE_MODE_DEMO",-1)):
                 self.mt5_adapter.disconnect()
                 with self.lock:
                     self.mt5_snapshot = None
@@ -233,7 +242,7 @@ def make_handler(state: BrokerManagerState):
 
         def _local_host(self):
             host = self.headers.get("Host", "")
-            return host.startswith(("127.0.0.1:", "localhost:", "[::1]:")) or host in ("127.0.0.1", "localhost", "[::1]")
+            return self.client_address[0] in ("127.0.0.1","::1") and host in ("127.0.0.1", "localhost", "[::1]", *[f"{h}:{self.server.server_port}" for h in ("127.0.0.1","localhost","[::1]")])
 
         def do_GET(self):
             if not self._local_host():
@@ -305,11 +314,23 @@ def make_handler(state: BrokerManagerState):
                     import hashlib
                     ref = "broker-credential-" + hashlib.sha256(
                         f"mt5|{payload['server_name']}|{payload['login']}".encode()).hexdigest()[:24]
-                    state.vault.store_secret(ref, str(payload["password"]))
                     config = BrokerConnectionConfig(TerminalKind.MT5, str(payload["broker_name"]),
                         str(payload["server_name"]), str(payload["login"]), ref,
                         str(payload.get("terminal_path") or "") or None, "demo")
-                    result = state.mt5_adapter.connect_read_only(config, state.vault)
+                    class TransientSecret:
+                        def get_secret(self, credential_ref):
+                            return str(payload["password"])
+                    with state.mt5_lock:
+                        state.mt5_adapter.disconnect()
+                        with state.lock:
+                            state.mt5_snapshot = None
+                            state.mt5_config = None
+                        result = state.mt5_adapter.connect_read_only(config, TransientSecret())
+                        try:
+                            state.vault.store_secret(ref, str(payload["password"]))
+                        except Exception:
+                            state.mt5_adapter.disconnect()
+                            raise
                     with state.lock:
                         state.mt5_config = config
                         state.mt5_snapshot = {
@@ -329,9 +350,10 @@ def make_handler(state: BrokerManagerState):
                     return self._json(200, {"connected": True, "mode": "READ_ONLY_DEMO",
                         "account": state.mt5_snapshot})
                 if path == "/api/mt5/disconnect":
-                    state.mt5_adapter.disconnect()
-                    with state.lock:
-                        state.mt5_snapshot = None
+                    with state.mt5_lock:
+                        state.mt5_adapter.disconnect()
+                        with state.lock:
+                            state.mt5_snapshot = None
                     return self._json(200, {"disconnected": True})
                 return self._json(404, {"error": "Not found"})
             except PermissionError as exc:
