@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-wal
+*.db-shm
+node_modules/
+.next/
+__pycache__/
+.pytest_cache/
+.venv/
+venv/
+*.pem
+*.key
+*.log
