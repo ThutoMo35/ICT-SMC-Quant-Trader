@@ -1,4 +1,4 @@
-import {backendRequest} from "@/lib/backend";
+import {backendRequest, backendOrigin} from "@/lib/backend";
 export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
@@ -9,7 +9,7 @@ export async function POST(request: Request) {
     const {action, ...payload} = JSON.parse(raw);
     const paths: Record<string,string> = {"connect-mt5":"/api/mt5/connect","disconnect-mt5":"/api/mt5/disconnect","forget-mt5":"/api/mt5/forget","pair-mt4":"/api/mt4/pair"};
     if (!Object.hasOwn(paths,action)) return Response.json({error:"Unsupported action"},{status:400});
-    const response = await backendRequest(paths[action], {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(action==="connect-mt5"?{...payload,environment:"demo"}:{})});
+    const response = await backendRequest(paths[action], {method:"POST",headers:{"Content-Type":"application/json",Origin:backendOrigin},body:JSON.stringify(action==="connect-mt5"?{...payload,environment:"demo"}:{})});
     if (!response.ok) return Response.json({error:"Broker request rejected; verify terminal and account settings"},{status:response.status});
     const data = await response.json();
     return Response.json(action==="pair-mt4"?{pairing_token:data.pairing_token}:{success:true},{headers:{"Cache-Control":"no-store"}});

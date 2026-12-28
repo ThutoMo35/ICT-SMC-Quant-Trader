@@ -74,3 +74,36 @@ def test_latency_flags_high_ping():
     snap = {"received_epoch": 100.0, "heartbeat_interval_ms": 5000,
             "bridge_rtt_ms": 10, "terminal_ping_ms": 650, "jitter_ms": 5}
     assert latency_status(snap, 100.5)["state"] == "high_latency"
+
+
+def test_management_requires_exact_origin_but_allows_paired_heartbeat():
+    import http.client
+    from threading import Thread
+    from http.server import ThreadingHTTPServer
+    from ict_smc_quant.broker_manager import make_handler
+    s = state()
+    s.vault.store_secret('mt4-readonly-bridge-pairing-token', 'correct')
+    server = ThreadingHTTPServer(('127.0.0.1', 0), make_handler(s))
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    def post(path, headers=None, data=None):
+        import json
+        conn = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=3)
+        try:
+            conn.request('POST', path, json.dumps(data or {}), dict({'Content-Type':'application/json'}, **(headers or {})))
+            result = conn.getresponse()
+            result.read()
+            return result.status
+        finally:
+            conn.close()
+    try:
+        origin = f'http://127.0.0.1:{server.server_port}'
+        assert post('/api/mt4/pair') == 403
+        assert post('/api/mt4/pair', {'Origin': origin + '.invalid'}) == 403
+        assert post('/api/mt4/heartbeat', {'Authorization':'Bearer correct'}, payload()) == 200
+        assert post('/api/mt4/pair', {'Origin': origin}) == 200
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()
+        s.tasks.close()

@@ -52,8 +52,8 @@ def preflight(parent, data, models):
     for p in (data, models):
         if shutil.disk_usage(p).free < GIB:
             raise ValueError(f"Less than 1 GiB free: {p}")
-    if sys.version_info < (3, 11) or sys.maxsize <= 2**32:
-        raise ValueError("64-bit Python 3.11 or newer required")
+    if sys.version_info < (3, 11, 5) or sys.maxsize <= 2**32:
+        raise ValueError("64-bit Python 3.11.5 or newer required by security-patched dependencies; use a current patched interpreter")
     return hardware()
 
 def progress(percent, message):
@@ -125,7 +125,7 @@ def install(parent, data, models, token=None, historical_data=False):
         py = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
         progress(20, "Installing dependencies")
         run([py, "-m", "pip", "install", "--upgrade", "pip", "setuptools>=84.1.0", "soupsieve>=4.0.0"], token, env)
-        extras = ["financial-agents", "nlp", "test", "broker", "documents", "media", "parquet", "orchestration", "market-research"]
+        extras = ["financial-agents", "nlp", "test", "broker", "documents", "parquet", "orchestration", "market-research"]
         if sys.platform == "win32" and platform.machine().lower() in ("amd64", "x86_64"):
             extras.append("mt5")
         package = lambda e: str(src) + "[" + ",".join(e) + "]"
@@ -152,6 +152,10 @@ def install(parent, data, models, token=None, historical_data=False):
             run([npm, "--prefix", src / "frontend", "run", "build"], token, env)
             if not (src / "frontend" / ".next" / "BUILD_ID").is_file():
                 raise RuntimeError("APEX build missing")
+        progress(94, "Checking installed Python dependencies for vulnerabilities")
+        run([py, "-m", "pip", "install", "pip-audit"], token, env)
+        run([py, "-m", "pip", "check"], token, env)
+        run([py, "-m", "pip_audit"], token, env)
         if historical_data:
             progress(95, "Collecting optional MT5 historical data")
             result = run([py, src / "scripts" / "collect_mt5_history.py", "--output", data / "historical" / "mt5", "--count", "10000"], token, env, True)
@@ -159,7 +163,7 @@ def install(parent, data, models, token=None, historical_data=False):
         else:
             history_status = "skipped"
         check_cancel(token)
-        state = {"historical_data": history_status, "release": release.name, "data": str(data), "models": str(models), "hardware": info, "xgboost": status}
+        state = {"dependency_audit": "passed", "optional_media": "not_installed_by_default", "historical_data": history_status, "release": release.name, "data": str(data), "models": str(models), "hardware": info, "xgboost": status}
         atomic_json(release / "validated.json", state)
         atomic_json(base / "active.json", state)
         activated = True

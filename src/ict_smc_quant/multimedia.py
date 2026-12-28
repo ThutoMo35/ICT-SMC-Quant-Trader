@@ -192,7 +192,7 @@ def _decode_image(data: bytes, media_type: str) -> tuple[str, dict[str, object],
     try:
         from PIL import Image
     except ImportError:
-        return "", {"media_type": media_type}, ("Install the 'media' extra for image dimensions and metadata.",)
+        return "", {"media_type": media_type}, ("Image metadata decoder is unavailable; enable only a separately security-audited media dependency.",)
     with Image.open(io.BytesIO(data)) as image:
         metadata = {
             "format": image.format,

@@ -8,6 +8,11 @@ from threading import RLock
 from .risk_boundary import Snapshot, evaluate
 
 
+def _sizing(p):
+    units = p.quantity * p.multiplier * p.fx_to_account
+    return (abs(p.entry - p.stop) * units + p.cost_and_gap_reserve, p.entry * units)
+
+
 def _allocate(s, p, sign):
     units = p.quantity * p.multiplier * p.fx_to_account
     loss = abs(p.entry - p.stop) * units + p.cost_and_gap_reserve
@@ -27,6 +32,12 @@ class ReservationBook:
         self._reconciling = False
         self._marks = {}
         self._marked_peak = snapshot.peak_equity
+        # An already-losing initial snapshot without a restored history cannot
+        # establish a safe post-loss sizing ceiling. Fail closed for new risk.
+        self._loss_history_missing = snapshot.equity < snapshot.daily_start_equity
+        self._loss_ceiling = None
+        self._series_ceiling = {}
+        self._series = {}
 
     def reconcile(self, now):
         """Renew freshness only from the configured replay account source."""
@@ -89,13 +100,26 @@ class ReservationBook:
             self._advance(now)
             self._marks[order_id] = (now, net, delta)
 
-    def _authorize(self, proposal, base, now):
+    def _authorize(self, proposal, base, now, series=None):
         if self._reconciling:
             return ("account_renewal_pending",)
         if any((now - mark[0]).total_seconds() > self._limits.max_age_seconds
                for mark in self._marks.values()):
             return ("stale_position_mark",)
-        return evaluate(proposal, self._marked(base), self._limits, now, mode="simulation")
+        reasons = evaluate(proposal, self._marked(base), self._limits, now, mode="simulation")
+        if reasons:
+            return reasons
+        if self._loss_history_missing:
+            return ("post_loss_history_required",)
+        if self._loss_ceiling is not None:
+            risk, notional = _sizing(proposal)
+            if (risk > self._loss_ceiling[0] or notional > self._loss_ceiling[1]
+                    or proposal.quantity > self._series_ceiling.get(series, float("inf"))):
+                return ("post_loss_size_increase",)
+            # Without series identity, quantity cannot be compared safely.
+            if (series is None and any(k is not None for k in self._series_ceiling)) or (series is not None and None in self._series_ceiling):
+                return ("post_loss_series_required",)
+        return ()
 
 
     def _advance(self, now):
@@ -120,20 +144,24 @@ class ReservationBook:
         with self._lock:
             self._snapshot = replace(self._snapshot, kill_switch=True)
 
-    def reserve(self, order_id, proposal, now):
+    def reserve(self, order_id, proposal, now, *, series=None):
         with self._lock:
+            if series is not None and (not isinstance(series, tuple) or len(series) != 2
+                    or not all(isinstance(x, str) and x.strip() for x in series)):
+                return ("invalid_series",)
             if not isinstance(order_id, str) or not order_id.strip():
                 return ("invalid_id",)
             if order_id in self._orders:
                 return ("duplicate_order",)
             if now.utcoffset() != timedelta(0) or now < self._clock:
                 return ("invalid_clock",)
-            reasons = self._authorize(proposal, self._snapshot, now)
+            reasons = self._authorize(proposal, self._snapshot, now, series)
             if reasons:
                 return reasons
             self._advance(now)
             self._snapshot = _allocate(self._snapshot, proposal, 1)
             self._orders[order_id] = (proposal, "pending")
+            self._series[order_id] = series
             return ()
 
     def _require(self, order_id, expected):
@@ -158,7 +186,7 @@ class ReservationBook:
             base = _allocate(self._snapshot, p, -1)
             actual = replace(p, entry=price,
                              required_margin=p.required_margin * max(1.0, price / p.entry))
-            reasons = self._authorize(actual, base, now)
+            reasons = self._authorize(actual, base, now, self._series[order_id])
             if reasons:
                 self._snapshot = base
                 self._orders[order_id] = (p, "cancelled")
@@ -188,6 +216,12 @@ class ReservationBook:
                                      healthy=base.healthy and equity > 0 and margin >= 0)
             del self._marks[order_id]
             self._orders[order_id] = (p, "closed")
+            if net < 0:
+                risk, notional = _sizing(p)
+                previous = self._loss_ceiling or (risk, notional)
+                self._loss_ceiling = (min(previous[0], risk), min(previous[1], notional))
+                key = self._series[order_id]
+                self._series_ceiling[key] = min(self._series_ceiling.get(key, p.quantity), p.quantity)
             return net
 
     @property

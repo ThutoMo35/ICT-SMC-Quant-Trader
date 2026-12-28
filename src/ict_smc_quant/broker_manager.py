@@ -283,17 +283,18 @@ def make_handler(state: BrokerManagerState):
             if not self._local_host():
                 return self._json(403, {"error": "Loopback host only"})
             origin = self.headers.get("Origin")
-            if origin and not origin.startswith(("http://127.0.0.1:", "http://localhost:")):
+            path = urlparse(self.path).path
+            # Only the paired MT4 bridge may omit Origin; it authenticates separately.
+            if path != "/api/mt4/heartbeat" and origin != "http://" + self.headers.get("Host", ""):
+                return self._json(403, {"error": "Same-origin management request required"})
+            if path == "/api/mt4/heartbeat" and origin is not None and origin != "http://" + self.headers.get("Host", ""):
                 return self._json(403, {"error": "Cross-origin request rejected"})
             try:
                 length = int(self.headers.get("Content-Length", "0"))
                 if length <= 0 or length > 16384:
                     return self._json(413, {"error": "Invalid request size"})
                 payload = json.loads(self.rfile.read(length))
-                path = urlparse(self.path).path
                 if path == "/api/tasks":
-                    if origin != "http://" + self.headers.get("Host", ""):
-                        return self._json(403, {"error": "Same-origin task request required"})
                     if payload.get("action") in ("pause","resume","stop"):
                         return self._json(200, state.tasks.control(payload.get("id"),payload["action"]))
                     return self._json(202, state.tasks.start(payload.get("kind")))
