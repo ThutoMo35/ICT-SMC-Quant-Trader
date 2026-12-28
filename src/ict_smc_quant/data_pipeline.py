@@ -204,19 +204,25 @@ def build_activity_bars(
     return result
 
 
-def forex_session_flags(timestamp: datetime, *, rollover_hour_utc: int = 22,
+def forex_session_flags(timestamp: datetime, *, rollover_hour_utc: int | None = None,
                         rollover_minutes: int = 30) -> dict[str, bool]:
-    """UTC session flags; rollover window is configurable, not a broker quote."""
+    """Indicative DST-aware FX sessions; default rollover is 17:00 New York.
+    Explicit rollover_hour_utc overrides the local clock when broker-specific.
+    """
     if timestamp.tzinfo is None or timestamp.utcoffset() != timedelta(0):
         raise ValueError("timestamp must be UTC-aware")
-    if not 0 <= rollover_hour_utc <= 23 or rollover_minutes < 0:
+    if (rollover_hour_utc is not None and not 0 <= rollover_hour_utc <= 23) or rollover_minutes < 0:
         raise ValueError("invalid rollover window")
-    minute = timestamp.hour * 60 + timestamp.minute
-    center = rollover_hour_utc * 60
+    from .temporal import temporal_context
+    from zoneinfo import ZoneInfo
+    sessions=temporal_context(timestamp).sessions
+    clock=timestamp.astimezone(ZoneInfo("America/New_York")) if rollover_hour_utc is None else timestamp
+    minute = clock.hour * 60 + clock.minute
+    center = (17 if rollover_hour_utc is None else rollover_hour_utc) * 60
     distance = min((minute - center) % 1440, (center - minute) % 1440)
     return {
-        "london": 7 * 60 <= minute < 16 * 60,
-        "new_york": 12 * 60 <= minute < 21 * 60,
-        "london_new_york_overlap": 12 * 60 <= minute < 16 * 60,
+        "london": "london" in sessions,
+        "new_york": "new_york" in sessions,
+        "london_new_york_overlap": "london" in sessions and "new_york" in sessions,
         "rollover_block": distance <= rollover_minutes,
     }

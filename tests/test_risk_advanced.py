@@ -77,3 +77,35 @@ class PositionAndStressTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_closed_replay_metrics_use_daily_grid_and_no_live_authority():
+    from datetime import datetime, date, timedelta, timezone
+    from math import log
+    from ict_smc_quant.risk_advanced import closed_replay_metrics
+    t=datetime(2026,1,1,tzinfo=timezone.utc)
+    events=[(t+timedelta(days=i),log(.99 if i%2 else 1.005)) for i in range(40)]
+    r=closed_replay_metrics(events,date(2026,1,1),date(2026,2,9))
+    assert r['trades']==40 and r['calendar_days']==40
+    assert r['sharpe_ratio']<0 and r['sortino_ratio']<0 and r['calmar_ratio']<0
+    assert r['max_closed_trade_drawdown']>0 and r['raw_kelly_fraction']<0
+    assert r['quarter_kelly_diagnostic']==0 and r['execution_authorized'] is False
+
+
+def test_closed_replay_metrics_refuse_short_sample_annualization():
+    from datetime import datetime, date, timezone
+    from ict_smc_quant.risk_advanced import closed_replay_metrics
+    t=datetime(2026,1,1,tzinfo=timezone.utc)
+    r=closed_replay_metrics([(t,-.02)],date(2026,1,1),date(2026,1,2))
+    assert r['sharpe_ratio'] is None and r['calmar_ratio'] is None and r['sortino_ratio'] is None
+    assert r['max_closed_trade_drawdown']>0 and r['quarter_kelly_diagnostic']==0
+
+
+def test_kelly_rejects_nonfinite_payoffs_and_replay_rejects_bad_dates():
+    import pytest
+    from datetime import date, datetime, timezone
+    from ict_smc_quant.risk_advanced import closed_replay_metrics
+    with pytest.raises(ValueError):
+        fractional_kelly(.6,float('inf'),1.)
+    with pytest.raises(ValueError):
+        closed_replay_metrics([(datetime(2026,1,3,tzinfo=timezone.utc),.01)],date(2026,1,1),date(2026,1,2))

@@ -185,7 +185,7 @@ def launch(parent):
         raise ValueError("Release not validated")
     py = release / "env" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     env = os.environ.copy()
-    env.update(ICT_SMC_DATA_DIR=state["data"], ICT_SMC_MODEL_DIR=state["models"])
+    env.update(ICT_SMC_DATA_DIR=state["data"], ICT_SMC_MODEL_DIR=state["models"], ICT_SMC_SOURCE_DIR=str(release / "source"))
     if os.name == "nt" and (release / "source" / "frontend" / ".next" / "BUILD_ID").is_file():
         progress(90, "Starting supervised APEX desktop application")
         subprocess.run([str(py), str(release / "source" / "scripts" / "desktop_host.py")], env=env, check=True)

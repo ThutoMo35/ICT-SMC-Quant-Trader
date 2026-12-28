@@ -1,0 +1,478 @@
+{
+  "development": {
+    "structural_market": {
+      "0": {
+        "n": 587,
+        "win_rate": 0.403747870528109,
+        "net_unit_return": -0.11299090996402616,
+        "net_bps": -1.9718502490185184,
+        "pf": 0.8689228859204456,
+        "fixed_initial_risk_pnl": -0.053388002311855136,
+        "fixed_initial_risk_dd": 0.07537891546589781,
+        "missed_limits": 0,
+        "exit_reasons": {
+          "stop": 307,
+          "target": 164,
+          "session_close": 0,
+          "time_exit": 116
+        },
+        "rejections": {
+          "stop_distance": 554
+        }
+      },
+      "6": {
+        "n": 587,
+        "win_rate": 0.3645655877342419,
+        "net_unit_return": -0.37642125359818257,
+        "net_bps": -7.971850249018517,
+        "pf": 0.5748114523213401,
+        "fixed_initial_risk_pnl": -0.21734913150782206,
+        "fixed_initial_risk_dd": 0.22673244842891427,
+        "missed_limits": 0,
+        "exit_reasons": {
+          "stop": 307,
+          "target": 164,
+          "session_close": 0,
+          "time_exit": 116
+        },
+        "rejections": {
+          "stop_distance": 554
+        }
+      },
+      "12": {
+        "n": 587,
+        "win_rate": 0.3151618398637138,
+        "net_unit_return": -0.5617089390640351,
+        "net_bps": -13.971850249018516,
+        "pf": 0.3838639711491713,
+        "fixed_initial_risk_pnl": -0.3638477004994181,
+        "fixed_initial_risk_dd": 0.36922743511204126,
+        "missed_limits": 0,
+        "exit_reasons": {
+          "stop": 307,
+          "target": 164,
+          "session_close": 0,
+          "time_exit": 116
+        },
+        "rejections": {
+          "stop_distance": 554
+        }
+      }
+    },
+    "fvg_midpoint": {
+      "0": {
+        "n": 177,
+        "win_rate": 0.1977401129943503,
+        "net_unit_return": -0.13027315189832112,
+        "net_bps": -7.8708068758117715,
+        "pf": 0.2600665234339947,
+        "fixed_initial_risk_pnl": -0.13931328170186835,
+        "fixed_initial_risk_dd": 0.14013844686596943,
+        "missed_limits": 214,
+        "exit_reasons": {
+          "stop": 140,
+          "target": 35,
+          "session_close": 0,
+          "time_exit": 2
+        },
+        "rejections": {
+          "stop_distance": 480
+        }
+      },
+      "6": {
+        "n": 177,
+        "win_rate": 0.1751412429378531,
+        "net_unit_return": -0.21799325347433218,
+        "net_bps": -13.87080687581177,
+        "pf": 0.10458663486849265,
+        "fixed_initial_risk_pnl": -0.22486022511155054,
+        "fixed_initial_risk_dd": 0.22486022511155024,
+        "missed_limits": 214,
+        "exit_reasons": {
+          "stop": 140,
+          "target": 35,
+          "session_close": 0,
+          "time_exit": 2
+        },
+        "rejections": {
+          "stop_distance": 480
+        }
+      },
+      "12": {
+        "n": 177,
+        "win_rate": 0.0903954802259887,
+        "net_unit_return": -0.29691088805179333,
+        "net_bps": -19.87080687581177,
+        "pf": 0.036195019558716436,
+        "fixed_initial_risk_pnl": -0.2909530878815363,
+        "fixed_initial_risk_dd": 0.29095308788153584,
+        "missed_limits": 214,
+        "exit_reasons": {
+          "stop": 140,
+          "target": 35,
+          "session_close": 0,
+          "time_exit": 2
+        },
+        "rejections": {
+          "stop_distance": 480
+        }
+      }
+    },
+    "fvg_midpoint_sessions": {
+      "0": {
+        "n": 36,
+        "win_rate": 0.16666666666666666,
+        "net_unit_return": -0.04349806874675122,
+        "net_bps": -12.32374784708897,
+        "pf": 0.18401245388223506,
+        "fixed_initial_risk_pnl": -0.0443654922495203,
+        "fixed_initial_risk_dd": 0.04436549224952058,
+        "missed_limits": 30,
+        "exit_reasons": {
+          "stop": 29,
+          "target": 5,
+          "session_close": 2,
+          "time_exit": 0
+        },
+        "rejections": {
+          "stop_distance": 53
+        }
+      },
+      "6": {
+        "n": 36,
+        "win_rate": 0.16666666666666666,
+        "net_unit_return": -0.0639680960000002,
+        "net_bps": -18.32374784708897,
+        "pf": 0.08850057076359207,
+        "fixed_initial_risk_pnl": -0.0659654922495203,
+        "fixed_initial_risk_dd": 0.06596549224951997,
+        "missed_limits": 30,
+        "exit_reasons": {
+          "stop": 29,
+          "target": 5,
+          "session_close": 2,
+          "time_exit": 0
+        },
+        "rejections": {
+          "stop_distance": 53
+        }
+      },
+      "12": {
+        "n": 36,
+        "win_rate": 0.1388888888888889,
+        "net_unit_return": -0.08401196077856554,
+        "net_bps": -24.32374784708897,
+        "pf": 0.031341075264341586,
+        "fixed_initial_risk_pnl": -0.0863735613118917,
+        "fixed_initial_risk_dd": 0.08637356131189167,
+        "missed_limits": 30,
+        "exit_reasons": {
+          "stop": 29,
+          "target": 5,
+          "session_close": 2,
+          "time_exit": 0
+        },
+        "rejections": {
+          "stop_distance": 53
+        }
+      }
+    },
+    "erl_midpoint_sessions": {
+      "0": {
+        "n": 22,
+        "win_rate": 0.36363636363636365,
+        "net_unit_return": -0.012733643196995104,
+        "net_bps": -5.742140113969291,
+        "pf": 0.6345817484519378,
+        "fixed_initial_risk_pnl": -0.01263270825073244,
+        "fixed_initial_risk_dd": 0.02417249131490573,
+        "missed_limits": 20,
+        "exit_reasons": {
+          "stop": 14,
+          "target": 7,
+          "session_close": 1,
+          "time_exit": 0
+        },
+        "rejections": {
+          "stop_distance": 42
+        }
+      },
+      "6": {
+        "n": 22,
+        "win_rate": 0.36363636363636365,
+        "net_unit_return": -0.02569138936451143,
+        "net_bps": -11.74214011396929,
+        "pf": 0.39882754529877035,
+        "fixed_initial_risk_pnl": -0.025832708250732438,
+        "fixed_initial_risk_dd": 0.03453769815564278,
+        "missed_limits": 20,
+        "exit_reasons": {
+          "stop": 14,
+          "target": 7,
+          "session_close": 1,
+          "time_exit": 0
+        },
+        "rejections": {
+          "stop_distance": 42
+        }
+      },
+      "12": {
+        "n": 22,
+        "win_rate": 0.2727272727272727,
+        "net_unit_return": -0.03848670025868528,
+        "net_bps": -17.742140113969292,
+        "pf": 0.24635196732446119,
+        "fixed_initial_risk_pnl": -0.039080310482576666,
+        "fixed_initial_risk_dd": 0.04590854140919953,
+        "missed_limits": 20,
+        "exit_reasons": {
+          "stop": 14,
+          "target": 7,
+          "session_close": 1,
+          "time_exit": 0
+        },
+        "rejections": {
+          "stop_distance": 42
+        }
+      }
+    }
+  },
+  "later_holdout": {
+    "structural_market": {
+      "0": {
+        "n": 297,
+        "win_rate": 0.4276094276094276,
+        "net_unit_return": -0.019060840014476832,
+        "net_bps": -0.3630457025759271,
+        "pf": 0.9873690678539381,
+        "fixed_initial_risk_pnl": -0.010445234999407908,
+        "fixed_initial_risk_dd": 0.03051425027980792,
+        "missed_limits": 0,
+        "exit_reasons": {
+          "stop": 156,
+          "target": 85,
+          "session_close": 0,
+          "time_exit": 56
+        },
+        "rejections": {
+          "stop_distance": 207
+        }
+      },
+      "6": {
+        "n": 297,
+        "win_rate": 0.3939393939393939,
+        "net_unit_return": -0.17923214250991926,
+        "net_bps": -6.363045702575926,
+        "pf": 0.8030675810202192,
+        "fixed_initial_risk_pnl": -0.052551369450743006,
+        "fixed_initial_risk_dd": 0.05255136945074346,
+        "missed_limits": 0,
+        "exit_reasons": {
+          "stop": 156,
+          "target": 85,
+          "session_close": 0,
+          "time_exit": 56
+        },
+        "rejections": {
+          "stop_distance": 207
+        }
+      },
+      "12": {
+        "n": 297,
+        "win_rate": 0.3771043771043771,
+        "net_unit_return": -0.31332362353400667,
+        "net_bps": -12.363045702575926,
+        "pf": 0.6565587973300461,
+        "fixed_initial_risk_pnl": -0.09076257387647862,
+        "fixed_initial_risk_dd": 0.09076257387647801,
+        "missed_limits": 0,
+        "exit_reasons": {
+          "stop": 156,
+          "target": 85,
+          "session_close": 0,
+          "time_exit": 56
+        },
+        "rejections": {
+          "stop_distance": 207
+        }
+      }
+    },
+    "fvg_midpoint": {
+      "0": {
+        "n": 82,
+        "win_rate": 0.35365853658536583,
+        "net_unit_return": 0.00169674814348042,
+        "net_bps": 0.27606103849028124,
+        "pf": 1.018811980762178,
+        "fixed_initial_risk_pnl": 0.004260907972554401,
+        "fixed_initial_risk_dd": 0.01989729089385761,
+        "missed_limits": 112,
+        "exit_reasons": {
+          "stop": 52,
+          "target": 29,
+          "session_close": 0,
+          "time_exit": 1
+        },
+        "rejections": {
+          "stop_distance": 206
+        }
+      },
+      "6": {
+        "n": 82,
+        "win_rate": 0.35365853658536583,
+        "net_unit_return": -0.046407433845865875,
+        "net_bps": -5.723938961509717,
+        "pf": 0.69147834356818,
+        "fixed_initial_risk_pnl": -0.02948224798341752,
+        "fixed_initial_risk_dd": 0.034730319868170656,
+        "missed_limits": 112,
+        "exit_reasons": {
+          "stop": 52,
+          "target": 29,
+          "session_close": 0,
+          "time_exit": 1
+        },
+        "rejections": {
+          "stop_distance": 206
+        }
+      },
+      "12": {
+        "n": 82,
+        "win_rate": 0.35365853658536583,
+        "net_unit_return": -0.092228352793715,
+        "net_bps": -11.723938961509717,
+        "pf": 0.47732955490158474,
+        "fixed_initial_risk_pnl": -0.061555135578479775,
+        "fixed_initial_risk_dd": 0.06155513557847947,
+        "missed_limits": 112,
+        "exit_reasons": {
+          "stop": 52,
+          "target": 29,
+          "session_close": 0,
+          "time_exit": 1
+        },
+        "rejections": {
+          "stop_distance": 206
+        }
+      }
+    },
+    "fvg_midpoint_sessions": {
+      "0": {
+        "n": 15,
+        "win_rate": 0.13333333333333333,
+        "net_unit_return": -0.024196687260341743,
+        "net_bps": -16.299507066377984,
+        "pf": 0.17506041080989382,
+        "fixed_initial_risk_pnl": -0.024449260599566976,
+        "fixed_initial_risk_dd": 0.026920710784320456,
+        "missed_limits": 18,
+        "exit_reasons": {
+          "stop": 12,
+          "target": 2,
+          "session_close": 1,
+          "time_exit": 0
+        },
+        "rejections": {
+          "stop_distance": 28
+        }
+      },
+      "6": {
+        "n": 15,
+        "win_rate": 0.13333333333333333,
+        "net_unit_return": -0.032956374429632174,
+        "net_bps": -22.299507066377984,
+        "pf": 0.1065338859627205,
+        "fixed_initial_risk_pnl": -0.033449260599566974,
+        "fixed_initial_risk_dd": 0.03474253576800568,
+        "missed_limits": 18,
+        "exit_reasons": {
+          "stop": 12,
+          "target": 2,
+          "session_close": 1,
+          "time_exit": 0
+        },
+        "rejections": {
+          "stop_distance": 28
+        }
+      },
+      "12": {
+        "n": 15,
+        "win_rate": 0.13333333333333333,
+        "net_unit_return": -0.04164262513229122,
+        "net_bps": -28.299507066377984,
+        "pf": 0.06163843125869992,
+        "fixed_initial_risk_pnl": -0.042449260599566975,
+        "fixed_initial_risk_dd": 0.04258313050718909,
+        "missed_limits": 18,
+        "exit_reasons": {
+          "stop": 12,
+          "target": 2,
+          "session_close": 1,
+          "time_exit": 0
+        },
+        "rejections": {
+          "stop_distance": 28
+        }
+      }
+    },
+    "erl_midpoint_sessions": {
+      "0": {
+        "n": 17,
+        "win_rate": 0.23529411764705882,
+        "net_unit_return": -0.017279219464444218,
+        "net_bps": -10.189387996484363,
+        "pf": 0.47636340691599427,
+        "fixed_initial_risk_pnl": -0.018698691106746674,
+        "fixed_initial_risk_dd": 0.02780733431148752,
+        "missed_limits": 7,
+        "exit_reasons": {
+          "stop": 13,
+          "target": 3,
+          "session_close": 1,
+          "time_exit": 0
+        },
+        "rejections": {
+          "stop_distance": 25
+        }
+      },
+      "6": {
+        "n": 17,
+        "win_rate": 0.23529411764705882,
+        "net_unit_return": -0.027265243861417376,
+        "net_bps": -16.18938799648436,
+        "pf": 0.326764162307523,
+        "fixed_initial_risk_pnl": -0.028643901922322298,
+        "fixed_initial_risk_dd": 0.035358918003095874,
+        "missed_limits": 7,
+        "exit_reasons": {
+          "stop": 13,
+          "target": 3,
+          "session_close": 1,
+          "time_exit": 0
+        },
+        "rejections": {
+          "stop_distance": 25
+        }
+      },
+      "12": {
+        "n": 17,
+        "win_rate": 0.17647058823529413,
+        "net_unit_return": -0.03715570614176977,
+        "net_bps": -22.189387996484363,
+        "pf": 0.22930095089049413,
+        "fixed_initial_risk_pnl": -0.0379596938481716,
+        "fixed_initial_risk_dd": 0.04271277791144801,
+        "missed_limits": 7,
+        "exit_reasons": {
+          "stop": 13,
+          "target": 3,
+          "session_close": 1,
+          "time_exit": 0
+        },
+        "rejections": {
+          "stop_distance": 25
+        }
+      }
+    }
+  }
+}

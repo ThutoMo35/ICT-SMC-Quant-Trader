@@ -313,7 +313,8 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
 
   useEffect(() => {
     if (!trace || !apiRef.current) return
-    const ids = (trace.trace || []).map((h) => nodeIdFromHelper(h.helper)).filter((id) => META[id])
+    const validIds = new Set((roster || ROSTER).map(r => r[0]))
+    const ids = (trace.trace || []).map((h) => nodeIdFromHelper(h.helper)).filter((id) => validIds.has(id))
     if (ids.length) apiRef.current.fire(ids)
   }, [trace?.n])
 

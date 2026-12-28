@@ -58,3 +58,39 @@ def temporal_context(at: datetime, display_zone: str = "UTC") -> TemporalContext
 def current_context(display_zone: str = "UTC") -> TemporalContext:
     """Wall-clock context for UI only; replay must pass its own event time."""
     return temporal_context(datetime.now(timezone.utc), display_zone)
+
+
+# Predeclared research windows on local market clocks. Crypto itself stays 24/7.
+OPENING_WINDOWS = (("london_open", "Europe/London", time(8), time(10)),
+                   ("new_york_open", "America/New_York", time(8,30), time(11)))
+
+
+def opening_session_active(at: datetime) -> bool:
+    """Indicative weekday liquidity windows: no holiday/venue certification."""
+    if at.tzinfo is None or at.utcoffset() is None:
+        raise ValueError("explicit timezone required")
+    return any((local := at.astimezone(ZoneInfo(zone))).weekday() < 5
+               and begin <= local.time() < finish for _,zone,begin,finish in OPENING_WINDOWS)
+
+
+def session_schedule(at: datetime, display_zone: str = "Africa/Gaborone") -> dict:
+    """Local session open/close boundaries as UTC and display-zone timestamps.
+
+    This is an indicative FX liquidity clock, not an exchange holiday calendar,
+    broker permission, actual venue availability or a crypto trading restriction.
+    """
+    ctx=temporal_context(at,display_zone)
+    output=[]
+    display=ZoneInfo(display_zone)
+    for name,zone,begin,finish in WINDOWS:
+        tz=ZoneInfo(zone); day=ctx.utc.astimezone(tz).date()
+        opened=datetime.combine(day,time(begin),tzinfo=tz).astimezone(timezone.utc)
+        closed=datetime.combine(day,time(finish),tzinfo=tz).astimezone(timezone.utc)
+        active=name in ctx.sessions
+        output.append(dict(name=name,open_utc=opened.isoformat(),close_utc=closed.isoformat(),
+                           open_local=opened.astimezone(display).isoformat(),close_local=closed.astimezone(display).isoformat(),
+                           active=active,minutes_to_close=(closed-ctx.utc).total_seconds()/60 if active else None))
+    return dict(as_of=ctx.utc.isoformat(),display_zone=display_zone,sessions=output,
+                active_killzones=list(ctx.killzones),fx_weekend=ctx.fx_weekend,
+                opening_research_window=opening_session_active(ctx.utc),
+                broker_calendar_verified=False,crypto_24h_context=True,execution_authorized=False)

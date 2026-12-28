@@ -7,7 +7,9 @@ historical estimators, not guarantees; use representative, point-in-time data.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import ceil, erfc, exp, isfinite, log, sqrt
+from datetime import date, datetime, timedelta
+from collections import defaultdict
+from math import ceil, erfc, exp, expm1, isfinite, log, sqrt
 from statistics import mean
 from typing import Iterable
 
@@ -105,11 +107,12 @@ def risk_adjusted_metrics(returns: Iterable[float], periods_per_year: int = 252,
     total = wealth - 1
     annualized = wealth ** (periods_per_year / len(data)) - 1 if wealth > 0 else -1.0
     excess = [x - risk_free_per_period for x in data]
-    vol = (sum((x - mean(data)) ** 2 for x in data) / (len(data) - 1)) ** 0.5 if len(data) > 1 else 0.0
+    avg = mean(data)
+    vol = (sum((x - avg) ** 2 for x in data) / (len(data) - 1)) ** 0.5 if len(data) > 1 else 0.0
     downside = [min(0.0, x - minimum_acceptable_return) for x in data]
     downside_dev = sqrt(sum(x * x for x in downside) / len(data))
     sharpe = (mean(excess) / vol * sqrt(periods_per_year)) if vol > 0 else None
-    sortino = ((mean(data) - minimum_acceptable_return) / downside_dev * sqrt(periods_per_year)) if downside_dev > 0 else None
+    sortino = ((avg - minimum_acceptable_return) / downside_dev * sqrt(periods_per_year)) if downside_dev > 0 else None
     calmar = annualized / max_dd if max_dd > 0 else None
     ulcer = sqrt(mean(squared_drawdowns))
     return RiskAdjustedMetrics(len(data), total, annualized, vol * sqrt(periods_per_year),
@@ -190,7 +193,7 @@ def fractional_kelly(win_probability: float, average_win: float, average_loss: f
     This is highly estimation-sensitive. It is a sizing diagnostic, not an
     execution permission. A zero/negative edge produces zero allocation.
     """
-    if not 0 <= win_probability <= 1 or average_win <= 0 or average_loss <= 0:
+    if not all(isfinite(x) for x in (win_probability, average_win, average_loss, fraction, max_fraction)) or not 0 <= win_probability <= 1 or average_win <= 0 or average_loss <= 0:
         raise ValueError("probability must be [0,1] and average win/loss positive")
     if not 0 < fraction <= 1 or not 0 <= max_fraction < 1:
         raise ValueError("fraction must be (0,1] and max_fraction [0,1)")
@@ -219,3 +222,61 @@ def weighted_stress_scenario(scenario: str, asset_returns: Iterable[float],
         raise ValueError("long-only weights cannot sum above 1")
     result = sum(r * w for r, w in zip(shocks, alloc))
     return StressResult(scenario, result, max(0.0, -result))
+
+
+def closed_replay_metrics(outcomes, start_day: date, end_day: date, *, minimum_days=30,
+                          minimum_trades=30, kelly_cap=0.005):
+    """Research-only closed-trade log-return diagnostics on a calendar-day grid.
+
+    Outcomes are ordered (UTC exit timestamp, net log return). No-trade calendar
+    days are zero. Daily marks are realized-closure proxies, not account NAV.
+    No annualized ratios are emitted for short windows; no sizing authority.
+    """
+    if (type(start_day) is not date or type(end_day) is not date or end_day < start_day
+            or not 1 <= (end_day-start_day).days+1 <= 36600
+            or type(minimum_days) is not int or minimum_days < 2
+            or type(minimum_trades) is not int or minimum_trades < 2
+            or not isfinite(kelly_cap) or not 0 <= kelly_cap <= 0.005):
+        raise ValueError("invalid replay metrics window or sizing cap")
+    logs = defaultdict(float)
+    simple=[]; last=None
+    for stamp, value in outcomes:
+        if (not isinstance(stamp, datetime) or stamp.utcoffset() != timedelta(0)
+                or not start_day <= stamp.date() <= end_day
+                or (last is not None and stamp < last) or not isfinite(value)):
+            raise ValueError("outcome is unavailable, out of range, invalid or out of order")
+        logs[stamp.date()] += value
+        simple.append(expm1(value))
+        last=stamp
+    days=(end_day-start_day).days+1
+    daily=[expm1(logs[start_day+timedelta(days=i)]) for i in range(days)]
+    if any(not isfinite(x) or x <= -1 for x in daily+simple):
+        raise ValueError("nonfinite or nonpositive equity return")
+    risk=risk_adjusted_metrics(daily, periods_per_year=365)
+    wins=[x for x in simple if x>0]; losses=[-x for x in simple if x<0]
+    n=len(simple)
+    kelly=fractional_kelly(len(wins)/n, mean(wins), mean(losses),
+                           fraction=.25,max_fraction=kelly_cap) if wins and losses else None
+    trade_path=risk_adjusted_metrics(simple,periods_per_year=1) if simple else None
+    ratio_ok=days>=minimum_days and n>=minimum_trades
+    return dict(calendar_days=days,trades=n,wins=len(wins),losses=len(losses),
+                win_rate=len(wins)/n if n else None,
+                mean_net_trade_return=mean(simple) if simple else None,
+                profit_factor=sum(wins)/sum(losses) if losses else None,
+                compounded_return=risk.total_return,
+                daily_closed_mark_drawdown=risk.max_drawdown,
+                daily_drawdown_duration_days=risk.max_drawdown_duration,
+                daily_ulcer_index=risk.ulcer_index,
+                max_closed_trade_drawdown=trade_path.max_drawdown if trade_path else 0.,
+                sharpe_ratio=risk.sharpe_ratio if ratio_ok else None,
+                sortino_ratio=risk.sortino_ratio if ratio_ok else None,
+                calmar_ratio=risk.calmar_ratio if ratio_ok else None,
+                annualized_return=risk.annualized_return if ratio_ok else None,
+                annualized_volatility=risk.annualized_volatility if ratio_ok else None,
+                ratio_status="calendar_day_extrapolation" if ratio_ok else "insufficient_sample",
+                raw_kelly_fraction=kelly.raw_kelly_fraction if kelly else None,
+                quarter_kelly_diagnostic=kelly.applied_fraction if kelly and ratio_ok else 0.,
+                kelly_status="research_only" if kelly and ratio_ok else "insufficient_sample_or_two_sided_outcomes",
+                periods_per_year=365,risk_free_per_period=0.,minimum_acceptable_return=0.,
+                equity_basis="closed-trade unit-notional proxy; no mark-to-market or actual account equity",
+                execution_authorized=False)

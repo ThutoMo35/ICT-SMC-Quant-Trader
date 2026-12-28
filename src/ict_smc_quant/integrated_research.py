@@ -12,6 +12,7 @@ from .cup_patterns import detect_cups
 from .internal_intelligence import shadow_assessment
 from .continuous_learning import learn
 from .cross_strategy_inference import Evidence
+from .temporal import session_schedule
 
 def assess(bars, *, as_of, estimates=(), observations=(), outcomes=(), cost_bps=6):
     b=list(bars)
@@ -44,6 +45,6 @@ def assess(bars, *, as_of, estimates=(), observations=(), outcomes=(), cost_bps=
         estimates=estimates,observations=observations,as_of=as_of,
         instrument=key[0],venue=key[1],cost_bps=cost_bps)
     return dict(available_at=stamp.isoformat(),assessment=result,
-        technical=dict(regime_shocks=classify(b,as_of=as_of),overlays=overlay,zones=zones,reversal=reversal,momentum=mom,
+        technical=dict(session_context=session_schedule(as_of),regime_shocks=classify(b,as_of=as_of),overlays=overlay,zones=zones,reversal=reversal,momentum=mom,
                        consolidation=geometry,cups=cups,structure=structure(b,as_of=as_of)),
         learning=learn(outcomes,as_of),execution_authorized=False)

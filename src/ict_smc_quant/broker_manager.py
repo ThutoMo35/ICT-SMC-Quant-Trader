@@ -20,6 +20,7 @@ from .broker_connection import (
 )
 from .telemetry import TelemetryStore
 from .task_manager import TaskManager
+from .temporal import session_schedule
 
 UI_PATH = Path(__file__).with_name("broker_manager.html")
 PAIRING_REF = "mt4-readonly-bridge-pairing-token"
@@ -224,6 +225,7 @@ class BrokerManagerState:
             "broker_matches": [m.profile.display_name for m in locate_broker(
                 (mt4 or {}).get("broker_company", (mt5 or {}).get("broker_company", "")))],
             "execution_mode": "READ_ONLY_DEMO_VALIDATION",
+            "session_context": session_schedule(datetime.now(timezone.utc)),
             "telemetry": self.telemetry.summary(),
         }
 
