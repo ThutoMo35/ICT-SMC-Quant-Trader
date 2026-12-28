@@ -107,3 +107,24 @@ def test_management_requires_exact_origin_but_allows_paired_heartbeat():
         thread.join()
         server.server_close()
         s.tasks.close()
+
+
+def test_contract_endpoint_requires_local_origin_and_connected_demo():
+    import http.client,json
+    from threading import Thread
+    from http.server import ThreadingHTTPServer
+    from ict_smc_quant.broker_manager import make_handler
+    s=state();server=ThreadingHTTPServer(("127.0.0.1",0),make_handler(s));thread=Thread(target=server.serve_forever,daemon=True);thread.start()
+    def post(origin=None):
+        conn=http.client.HTTPConnection("127.0.0.1",server.server_port,timeout=3)
+        headers={"Content-Type":"application/json"}
+        if origin:headers["Origin"]=origin
+        try:
+            conn.request("POST","/api/mt5/contract",json.dumps({"symbol":"EURUSD"}),headers)
+            r=conn.getresponse();return r.status,json.loads(r.read())
+        finally:conn.close()
+    try:
+        origin=f"http://127.0.0.1:{server.server_port}"
+        assert post()[0]==403
+        assert post(origin)[0]==400
+    finally:server.shutdown();thread.join();server.server_close();s.tasks.close()

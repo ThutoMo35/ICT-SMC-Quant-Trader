@@ -18,6 +18,8 @@ from .internal_intelligence import ForecastScope, ModelEstimate
 from .interoperability import ingest, advisory_evidence
 from .temporal import session_profile
 from .session_matrix import affinity_review
+from .feed_crosscheck import latest_crosscheck
+from .footprint import footprint
 from .mirror_descent import replay
 from .regime_shocks import classify
 from .scanner import scan_bars
@@ -85,7 +87,7 @@ class UnifiedRuntime:
 
     def cycle(self, adapter, bars, *, now, forecast, rates, proposal, target,
               loss_history=(), cost_bps=6, version="paper-v1", directional_context=None,
-              trailing_distance=None, breakeven_after=None, horizon_bars=1, h4_reference=None, higher_timeframes=None, require_top_down=False, require_valid_zone=False, trusted_intelligence_sources=(), session_matrix=None, require_session_affinity=False):
+              trailing_distance=None, breakeven_after=None, horizon_bars=1, h4_reference=None, higher_timeframes=None, require_top_down=False, require_valid_zone=False, trusted_intelligence_sources=(), session_matrix=None, require_session_affinity=False, reference_feed=(), require_crosscheck=False, primary_market=None, reference_market=None, crosscheck_tolerance_bps=5, reference_timestamp_verified=False, footprint_trades=(), footprint_window=None, footprint_bin=None, footprint_window_complete=False, require_footprint=False):
         if (now.utcoffset() != timedelta(0) or (self.last is not None and now <= self.last)
                 or (self._last_quote is not None and now < self._last_quote)):
             raise ValueError("nonmonotonic decision clock")
@@ -136,6 +138,33 @@ class UnifiedRuntime:
             raise ValueError("invalid runtime configuration")
         scope = ForecastScope(proposal.side, proposal.entry, proposal.stop, target, horizon_bars)
         trace.update(side=scope.side, horizon_bars=horizon_bars)
+        if require_crosscheck:
+            try:
+                check=latest_crosscheck(bars,reference_feed,as_of=now,primary_market=primary_market,
+                    reference_market=reference_market,tolerance_bps=crosscheck_tolerance_bps,timestamp_verified=reference_timestamp_verified)
+            except (ValueError,TypeError,AttributeError,OverflowError):
+                check={"status":"abstain","reason":"invalid_reference_context","execution_authorized":False}
+            result["feed_crosscheck"]=check
+            if check["status"]!="shadow_corroborated":
+                withdrawn=self.engine.review_pending(now,block_reason="crosscheck_unqualified")
+                for oid in withdrawn:self.issued.pop(oid,None)
+                trace["withdrawn_ids"].extend(withdrawn)
+                return finish("abstain","crosscheck_unqualified")
+        if footprint_window is not None or require_footprint:
+            try:
+                prints=tuple(footprint_trades)
+                if any((x.instrument,x.venue)!=(self.instrument,self.venue) for x in prints):raise ValueError("footprint scope mismatch")
+                if footprint_window is None or not now-timedelta(minutes=15)<=footprint_window[1]<=now:raise ValueError("stale footprint")
+                flow=footprint(prints,start=footprint_window[0],end=footprint_window[1],as_of=now,
+                    bin_size=footprint_bin,window_complete=footprint_window_complete)
+            except (ValueError,TypeError,AttributeError,OverflowError,ArithmeticError):
+                flow={"status":"unavailable","execution_authorized":False}
+            result["footprint_context"]=flow
+            if require_footprint and flow["status"]!="observed_window":
+                withdrawn=self.engine.review_pending(now,block_reason="footprint_unqualified")
+                for oid in withdrawn:self.issued.pop(oid,None)
+                trace["withdrawn_ids"].extend(withdrawn)
+                return finish("abstain","footprint_unqualified")
         if require_top_down:
             top=safe_top_down_context(bars,as_of=now,higher_timeframes=higher_timeframes)
             result["top_down_gate"]=top

@@ -4,6 +4,8 @@ from math import isfinite
 from .llm_orchestration import Budget, Orchestrator
 
 _REASONS = {
+    "footprint_unqualified":"Trade-level footprint is missing, stale, incomplete or has unknown aggressor sides.",
+    "crosscheck_unqualified":"Reference data absent, incompatible or disagreeing at the exact closed-bar timestamp.",
     "invalid_entry_zone":"No valid directional zone and protective stop.",
     "session_affinity_unqualified":"No historically qualified strategy/session/instrument cell; entry review blocked.",
     "top_down_not_aligned": "Higher timeframes and the M15 trigger did not align; entry review blocked.",

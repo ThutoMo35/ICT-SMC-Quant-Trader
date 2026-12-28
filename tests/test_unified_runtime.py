@@ -391,3 +391,12 @@ def test_session_affinity_blocks_unqualified_before_forecasting():
     assert r["trace"]["reason"]=="session_affinity_unqualified"
     assert r["session_affinity"]["status"]=="abstain" and not rt.engine.events
     assert not r["execution_authorized"]
+
+
+def test_required_crosscheck_and_footprint_fail_closed_before_forecast():
+    rt=runtime()
+    r=cycle(rt,forecast=forbidden,require_crosscheck=True,primary_market="spot_fx",reference_market="spot_fx")
+    assert r["trace"]["reason"]=="crosscheck_unqualified" and not rt.engine.events
+    rt=runtime()
+    r=cycle(rt,forecast=forbidden,require_footprint=True)
+    assert r["trace"]["reason"]=="footprint_unqualified" and not rt.engine.events

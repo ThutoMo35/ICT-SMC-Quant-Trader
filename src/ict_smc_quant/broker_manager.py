@@ -19,6 +19,7 @@ from .broker_connection import (
     TerminalKind, locate_broker,
 )
 from .telemetry import TelemetryStore
+from .broker_detection import account_detection
 from .task_manager import TaskManager
 from .temporal import session_schedule
 
@@ -165,6 +166,8 @@ class BrokerManagerState:
                 "observed_at_utc": datetime.now(timezone.utc).isoformat(),
                 "jitter_ms": round(jitter, 1) if jitter is not None else None,
                 "trading_allowed": bool(payload.get("trading_allowed", False)),
+                "broker_detection":{"platform":"MT4","account_mode":"demo","margin_model":"unverified",
+                    "broker_execution_business_model":"unverified","legal_entity":"unverified","execution_authorized":False},
             }
 
         self._record_snapshot(dict(self.mt4_snapshot))
@@ -201,6 +204,7 @@ class BrokerManagerState:
                         "terminal_ping_ms": ping_ms,
                         "received_epoch": time.time(), "observed_at_utc": datetime.now(timezone.utc).isoformat(),
                         "heartbeat_interval_ms": 5000,
+                        "broker_detection":account_detection(mt5,account,terminal),
                         "bridge_rtt_ms": None, "jitter_ms": round(ping_jitter, 1) if ping_jitter is not None else None,
                     })
                     snapshot = dict(self.mt5_snapshot)
@@ -308,6 +312,12 @@ def make_handler(state: BrokerManagerState):
                     token = self.headers.get("Authorization", "").removeprefix("Bearer ").strip()
                     state.accept_mt4(token, payload, time.time())
                     return self._json(200, {"accepted": True, "mode": "READ_ONLY"})
+                if path == "/api/mt5/contract":
+                    with state.mt5_lock:
+                        if state.mt5_config is None:
+                            return self._json(400,{"error":"Read-only demo account not connected"})
+                        result=state.mt5_adapter.inspect_symbol(payload.get("symbol"),state.mt5_config)
+                        return self._json(200,{"contract":result})
                 if path == "/api/mt5/connect":
                     if payload.get("environment") != "demo":
                         return self._json(403, {"error": "Only explicitly selected demo accounts may be paired in this milestone"})
@@ -344,6 +354,7 @@ def make_handler(state: BrokerManagerState):
                                 "leverage": result.leverage, "is_demo": True,
                                 "trading_allowed": result.trading_allowed,
                                 "account_mode": result.account_mode,
+                                "broker_detection":getattr(result,"broker_detection",None),
                                 "terminal_ping_ms": None, "bridge_rtt_ms": None,
                                 "heartbeat_interval_ms": 5000, "received_epoch": time.time(),
                                 "jitter_ms": None,

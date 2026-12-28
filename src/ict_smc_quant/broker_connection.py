@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 from typing import Mapping, Protocol, Sequence
+from .broker_detection import account_detection,symbol_detection
 
 
 class TerminalKind(str, Enum):
@@ -121,6 +122,7 @@ class BrokerAccountSnapshot:
     trading_allowed: bool
     observed_at_utc: str
     account_mode: str = "unknown"
+    broker_detection: dict | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -248,9 +250,8 @@ class MetaTrader5ReadOnlyAdapter:
             if str(account.server).casefold() != config.server_name.casefold():
                 raise RuntimeError("Connected server does not match the selected server")
             from datetime import datetime, timezone
-            mode_value = getattr(account, "trade_mode", None)
-            demo_value = getattr(mt5, "ACCOUNT_TRADE_MODE_DEMO", None)
-            account_mode = "demo" if demo_value is not None and mode_value == demo_value else ("real" if mode_value is not None else "unknown")
+            detection=account_detection(mt5,account)
+            account_mode=detection["account_mode"]
             if config.account_label == "demo" and account_mode != "demo":
                 raise RuntimeError("Selected demo profile but MT5 reports a non-demo or unknown account mode")
             if config.account_label == "live":
@@ -264,7 +265,7 @@ class MetaTrader5ReadOnlyAdapter:
                 leverage=int(account.leverage), connected=True,
                 trading_allowed=bool(getattr(account, "trade_allowed", False)),
                 observed_at_utc=datetime.now(timezone.utc).isoformat(),
-                account_mode=account_mode,
+                account_mode=account_mode,broker_detection=detection,
             )
         except Exception:
             if initialized:
@@ -273,6 +274,19 @@ class MetaTrader5ReadOnlyAdapter:
         finally:
             kwargs.pop("password", None)
             password = None  # Best-effort reference release; Python cannot guarantee zeroization.
+
+    def inspect_symbol(self, symbol, config):
+        if not self._connected or not isinstance(symbol,str) or not symbol.strip() or len(symbol)>80:
+            raise ValueError("Connected demo account and exact symbol required")
+        mt5=self._library()
+        def scope():
+            a=mt5.account_info()
+            return (a is not None and str(a.login)==config.login and str(a.server).casefold()==config.server_name.casefold()
+                    and account_detection(mt5,a)["account_mode"]=="demo")
+        if not scope():raise ValueError("Account identity or mode changed")
+        result=symbol_detection(mt5,mt5.symbol_info(symbol))
+        if result["symbol"]!=symbol or not scope():raise ValueError("Symbol or account scope changed")
+        return result
 
     def disconnect(self) -> None:
         if self._mt5 is not None and self._connected:
