@@ -70,3 +70,11 @@ distinct protected PD/OTE matched-entry testing and independent adaptive
 regime logic; preserve existing hard risk and no-martingale, demo-only
 governor. No Stage 2 promotion until useful repeated predictive and
 net expectancy evidence; no live orders.
+
+The exact historical protocol code is preserved in commit [ce3ddab1](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/commit/ce3ddab151538d4a90e82db0b9db67ef131fb317).
+The next revision repairs NumPy scalar serialization; this necessarily
+changes the source fingerprint, so a new run requires its own development
+receipt. For reproducing this historical report, check out the frozen
+commit and use the same evaluated archives, receipt and versions; convert
+the returned scalar with `json.dump(result, stream, default=lambda x:x.item())`.
+No parameter search or historical threshold adjustment was made after unlock.

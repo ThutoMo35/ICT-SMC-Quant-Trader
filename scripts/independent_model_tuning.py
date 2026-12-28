@@ -72,7 +72,7 @@ def scores(model,prior,rows):
         clipped=[min(1-1e-12,max(1e-12,float(p))) for p in ps]
         return mean(-y*log(p)-(1-y)*log(1-p) for p,y in zip(clipped,ys))
     return dict(n=len(ys),log_loss=loss(probs),prior_log_loss=loss([prior]*len(ys)),
-        brier=binary_brier_score(probs,ys),prior_brier=binary_brier_score([prior]*len(ys),ys)),probs
+        brier=float(binary_brier_score(probs,ys)),prior_brier=float(binary_brier_score([prior]*len(ys),ys))),probs
 
 def select(cells):
     selected=[]

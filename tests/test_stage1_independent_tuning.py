@@ -45,3 +45,5 @@ def test_prior_brier_and_logloss_use_same_observed_validation_labels():
     assert result["brier"]==pytest.approx(.04)
     assert result["prior_brier"]==pytest.approx(.25)
     assert result["log_loss"]<result["prior_log_loss"]
+    import json
+    assert json.loads(json.dumps({"gate":result["brier"]<result["prior_brier"]}))=={"gate":True}
