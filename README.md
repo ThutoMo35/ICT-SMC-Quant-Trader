@@ -3,6 +3,42 @@
 Research-first ICT/SMC market scanning and forecasting primitives, with
 read-only MetaTrader broker handshake foundations.
 
+## Intraday and day trading in paper simulation
+
+Use the existing Python runtime with a simulation ReservationBook and a closed M15 feed.
+
+```python
+from ict_smc_quant.unified_runtime import UnifiedRuntime
+
+def make_paper_runtime(book, symbol, venue, currency, spread_cap, fee, calendar):
+    return UnifiedRuntime(
+        book, symbol, venue, quote_currency=currency, account_currency=currency,
+        max_spread=spread_cap, round_trip_cost=fee,
+        trading_mode="day_trading", session="london", session_closes=calendar,
+    )
+```
+
+Pass the same positive integer `horizon_bars` to `cycle` and the forecast scope.
+The default is one M15 bar. Use 1–4 for `intraday` or 1–96 for `day_trading`.
+Time runs from the signal bar close. The earlier of the horizon and five minutes
+before session close determines the planned exit. A session can shorten a forecast's
+holding period. Review `trace["exit_at"]` for the actual deadline. Omitting the mode
+and session keeps baseline behaviour.
+
+- `london` runs 08:00–17:00 London time on weekdays.
+- `ny_equities` runs 09:30–16:00 New York time on weekdays.
+- `crypto_utc` runs midnight to midnight UTC every day.
+
+These are simulation windows. Supply a mapping of exchange-local dates to aware
+early-close datetimes or None for holidays. Unlisted dates follow the weekly schedule.
+Only signals whose last bar opens in session qualify. Entries stop 20 minutes before
+close, and one pending or open order is allowed per timed runtime.
+Keep feeding `on_quote` even after the cutoff. Stops and targets take priority.
+A missing quote can delay settlement overnight. The first later quote is flagged
+`late_quote` and no fill is backdated. No broker orders are sent.
+
+Run `python -m pytest -q tests/test_unified_runtime.py` with test dependencies installed.
+
 ## Current modules
 - [Paper decision review](docs/PAPER_DECISION_REVIEW.md) covers scoped numeric forecasts,
   comparable settled cases, evidence-based explanations and offline M15 evaluation.
