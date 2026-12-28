@@ -103,7 +103,7 @@ def backprop_walk_forward(bars, *, resources, epochs=20, seed=42):
         pipeline=build("neural_network",resources,seed=seed)
         scaler,model=pipeline.steps[0][1],pipeline.steps[1][1]
         train_x=scaler.fit_transform(x[tr]);valid_x=scaler.transform(x[va]);test_x=scaler.transform(x[te])
-        model.set_params(batch_size=min(128,int(tr.sum())),shuffle=False)
+        model.set_params(batch_size=min(128,max(1,int(resources.get("batch_size",128))),int(tr.sum())),shuffle=False)
         curve=[]
         with threadpool_limits(limits=1):
             for epoch in range(epochs):
@@ -199,7 +199,7 @@ def session_feature_ablation(bars, *, start, validation, holdout, end, resources
                 vp=model.predict_proba(valid)[:,1]
                 curve.append({"epoch":0,"train_loss":float(log_loss(ys["train"],model.predict_proba(train)[:,1],labels=[0,1])),"validation_log_loss":float(log_loss(ys["validation"],vp,labels=[0,1]))})
             else:
-                model.set_params(batch_size=min(128,len(train)),shuffle=False)
+                model.set_params(batch_size=min(128,max(1,int(resources.get("batch_size",128))),len(train)),shuffle=False)
                 for epoch in range(epochs):
                     model.partial_fit(train,ys["train"],classes=np.array([0,1]))
                     vp=model.predict_proba(valid)[:,1]

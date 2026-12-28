@@ -10,9 +10,13 @@ from strategy_session_matrix import load,SYM,START,END
 def main():
     p=argparse.ArgumentParser();p.add_argument("--folder",type=Path,required=True);p.add_argument("--output",type=Path,required=True);a=p.parse_args()
     utc=timezone.utc;validation=datetime(2026,11,8,tzinfo=utc);holdout=datetime(2026,11,16,tzinfo=utc)
-    resource=budget(detect());results=[]
+    results=[]
     for sym in ("BTCUSDT",*SYM):
         try:
+            resource=budget(detect(a.output.parent))
+            if not resource["training_allowed"]:
+                results.append({"instrument":sym,"status":"deferred_resource_limits","resources":resource,"execution_authorized":False})
+                continue
             if sym=="BTCUSDT":
                 data=parse_binance_usdm_klines(_bundled_rows(),symbol=sym,interval="15m",retrieved_at=datetime(2026,12,26,0,0,2,tzinfo=utc),require_contiguous=True)
                 bars=[x for x in data.bars if START<=x.timestamp<END];sha=data.content_sha256
