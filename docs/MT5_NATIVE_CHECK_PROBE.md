@@ -1,3 +1,5 @@
+> **Superseded for current native commissioning by [adaptive exposure and AutoLot](ADAPTIVE_EXPOSURE.md).** This earlier fixed 1x variant is retained for historical fixture/control evidence only.
+
 # Native demo hypothetical order-check commissioning
 
 The owner successfully compiled and ran the native read-only risk probe in

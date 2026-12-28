@@ -198,3 +198,7 @@ The owner installed package 0.2.1 and compiled the one-shot native MQL5 observat
 ## Native check-only commissioning
 
 Actual owner risk native receipt 0.2.2: compiler 0 errors/warnings; exact demo scope, one protected pre-existing USDCAD position, no pending orders, no unknown or missing stop estimates, account-currency gross remaining stop risk 0.537% equity. Broker-server-day history is advisory; replay correctly rejected. Exact required Windows/APEX/research workflows passed. The [native check probe](MT5_NATIVE_CHECK_PROBE.md) uses the same local inventory primitives, canonical gross policy limits and native OrderCheck only, not an order-send route. Actual native compile and check/block results are still pending. Local native files are unattested, no verified policy-day baseline or durable broker risk authorization. Candidate strategy and prospective performance still unqualified.
+
+## Adaptive exposure and AutoLot
+
+At the owner's explicit direction, the active native check-only route now replaces the fixed 1x diagnostic gross ceiling with measured per-symbol adverse-move exposure, actual broker stop/margin values and account-conditioned lot ceilings. See [adaptive exposure policy](ADAPTIVE_EXPOSURE.md). The original fixture/legacy Python evidence remains reproducible and does not become a runtime trading route. Adaptive native compilation and actual measurements still need owner verification. No hard stop-loss/daily-loss/drawdown controls changed; strategy execution lots stay zero while unqualified.

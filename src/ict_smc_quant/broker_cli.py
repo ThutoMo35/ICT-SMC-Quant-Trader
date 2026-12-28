@@ -164,13 +164,13 @@ def main() -> None:
         try:
             common = args.common_dir or common_directory()
             if args.command == "native-check-prepare":
-                from .native_mt5_check import prepare as check_prepare
+                from .native_adaptive_check import prepare as check_prepare
                 if args.mt5_data_dir is None:parser.error("native-check-prepare requires --mt5-data-dir")
                 result=check_prepare(common,args.mt5_data_dir,server=input("Exact demo server: ").strip(),
                     login=input("Demo account login: ").strip(),symbol=input("Hypothetical test symbol: ").strip(),
                     side=input("Hypothetical side (buy/sell): ").strip().lower())
             elif args.command == "native-check-verify":
-                from .native_mt5_check import verify as check_verify
+                from .native_adaptive_check import verify as check_verify
                 result=check_verify(common,args.challenge or input("Challenge: ").strip())
             elif args.command == "native-risk-prepare":
                 from .native_mt5_risk import prepare as risk_prepare
