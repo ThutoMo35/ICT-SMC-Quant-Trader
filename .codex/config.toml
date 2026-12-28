@@ -1,0 +1,17 @@
+[mcp_servers.metaeditor]
+url = "http://127.0.0.1:22345/mcp"
+enabled = true
+bearer_token_env_var = "MT_LOCAL_MCP_TOKEN"
+default_tools_approval_mode = "prompt"
+
+[mcp_servers.terminal]
+url = "http://127.0.0.1:22346/mcp"
+enabled = true
+bearer_token_env_var = "MT_LOCAL_MCP_TOKEN"
+default_tools_approval_mode = "prompt"
+
+[mcp_servers.marketdata]
+url = "https://www.metatrader.com/mcp"
+enabled = true
+bearer_token_env_var = "MT_MARKETDATA_MCP_TOKEN"
+default_tools_approval_mode = "prompt"
