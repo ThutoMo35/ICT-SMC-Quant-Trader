@@ -87,7 +87,7 @@ class UnifiedRuntime:
 
     def cycle(self, adapter, bars, *, now, forecast, rates, proposal, target,
               loss_history=(), cost_bps=6, version="paper-v1", directional_context=None,
-              trailing_distance=None, breakeven_after=None, horizon_bars=1, h4_reference=None, higher_timeframes=None, require_top_down=False, require_valid_zone=False, trusted_intelligence_sources=(), session_matrix=None, require_session_affinity=False, reference_feed=(), require_crosscheck=False, primary_market=None, reference_market=None, crosscheck_tolerance_bps=5, reference_timestamp_verified=False, footprint_trades=(), footprint_window=None, footprint_bin=None, footprint_window_complete=False, require_footprint=False, m1_bars=(), require_precision_entry=False, macro_calendar=None, require_macro_evidence=False, strategy_rule=None, require_day_affinity=False, day_discovery=None, day_evaluation=None):
+              trailing_distance=None, breakeven_after=None, horizon_bars=1, h4_reference=None, higher_timeframes=None, require_top_down=False, require_valid_zone=False, trusted_intelligence_sources=(), session_matrix=None, require_session_affinity=False, reference_feed=(), require_crosscheck=False, primary_market=None, reference_market=None, crosscheck_tolerance_bps=5, reference_timestamp_verified=False, footprint_trades=(), footprint_window=None, footprint_bin=None, footprint_window_complete=False, require_footprint=False, m1_bars=(), require_precision_entry=False, macro_calendar=None, require_macro_evidence=False, strategy_rule=None, require_day_affinity=False, day_discovery=None, day_evaluation=None, require_pd_array=False, require_ote=False):
         if (now.utcoffset() != timedelta(0) or (self.last is not None and now <= self.last)
                 or (self._last_quote is not None and now < self._last_quote)):
             raise ValueError("nonmonotonic decision clock")
@@ -210,6 +210,21 @@ class UnifiedRuntime:
                 for oid in withdrawn:self.issued.pop(oid,None)
                 trace["withdrawn_ids"].extend(withdrawn)
                 return finish("abstain", "top_down_not_aligned")
+        if require_pd_array or require_ote:
+            from .structure_context import structure
+            from .entry_context import validate_pd_entry
+            try:
+                structural=structure(bars,as_of=now,timeframe="M15")
+                pd=validate_pd_entry(structural.get("premium_discount",{}),entry_context(bars,as_of=now),
+                    side=scope.side,entry=scope.entry,stop=scope.stop,require_ote=require_ote)
+            except (ValueError,TypeError,AttributeError,OverflowError,KeyError):
+                pd={"status":"abstain","reason":"invalid_pd_inputs","execution_authorized":False}
+            result["premium_discount_gate"]=pd
+            if pd["status"]!="qualified":
+                withdrawn=self.engine.review_pending(now,block_reason="pd_array_unqualified")
+                for oid in withdrawn:self.issued.pop(oid,None)
+                trace["withdrawn_ids"].extend(withdrawn)
+                return finish("abstain","pd_array_unqualified")
         if require_valid_zone:
             try:
                 confirmation=validate_zone_entry(entry_context(bars,as_of=now),side=scope.side,entry=scope.entry,stop=scope.stop)

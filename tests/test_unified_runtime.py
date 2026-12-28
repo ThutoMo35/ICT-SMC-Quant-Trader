@@ -419,3 +419,9 @@ def test_explicit_unknown_strategy_abstains_before_forecast():
 def test_weekday_review_abstains_before_forecast():
     r=cycle(runtime(),forecast=forbidden,strategy_rule="crt",require_day_affinity=True)
     assert r["trace"]["reason"]=="weekday_not_validated"
+
+
+def test_pd_required_without_confirmed_range_abstains_before_forecast():
+    r=cycle(runtime(),forecast=forbidden,require_pd_array=True)
+    assert r["trace"]["reason"]=="pd_array_unqualified"
+    assert not r["premium_discount_gate"]["execution_authorized"]

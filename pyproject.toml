@@ -28,7 +28,7 @@ ict-smc-broker = "ict_smc_quant.broker_cli:main"
 ict-smc-broker-manager = "ict_smc_quant.broker_manager:serve"
 
 [tool.setuptools.package-data]
-ict_smc_quant = ["broker_manager.html", "resources/walk_forward/*.csv"]
+ict_smc_quant = ["broker_manager.html", "resources/walk_forward/*.csv", "resources/strategy_catalogue.json"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -304,7 +304,8 @@ def run_bundled_top_down_diagnostic():
         "execution_authorized":False
     }
 
-    return dict(result,research_only=True,source="Bundled historical BTCUSDT M15; close-plus-delay receipt assumption",data_rows=len(bars))
+    from .strategy_registry import catalogue_summary, catalogue_index
+    return dict(result,strategy_catalogue=catalogue_summary(),catalogue_index=catalogue_index(),research_only=True,source="Bundled historical BTCUSDT M15; close-plus-delay receipt assumption",data_rows=len(bars))
 
 
 def run_bundled_backprop_diagnostic():

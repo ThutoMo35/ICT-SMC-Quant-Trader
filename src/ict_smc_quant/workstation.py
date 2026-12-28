@@ -10,9 +10,11 @@ def historical_chart():
     batch = parse_binance_usdm_klines(_bundled_rows(), symbol="BTCUSDT", interval="15m",
         retrieved_at=datetime(2026,12,26,0,0,2,tzinfo=timezone.utc), require_contiguous=True)
     bars = batch.bars[-192:]
+    from .structure_context import structure
+    pd=structure(bars,as_of=bars[-1].received_at).get("premium_discount",{})
     return {"symbol":"BTCUSDT","timeframe":"M15","source":"Bundled historical Binance USDT-M fixture",
             "digest":batch.content_sha256,"total_rows":len(batch.bars),"live":False,
-            "execution_authorized":False,"bars":[{"timestamp":b.timestamp.isoformat(),
+            "execution_authorized":False,"premium_discount":pd,"pd_as_of":bars[-1].received_at.isoformat(),"bars":[{"timestamp":b.timestamp.isoformat(),
             "open":b.open,"high":b.high,"low":b.low,"close":b.close,"volume":b.volume}
             for b in bars]}
 

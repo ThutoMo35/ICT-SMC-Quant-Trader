@@ -3,6 +3,8 @@ from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 from math import isfinite, log
 from statistics import mean, pstdev
+from functools import lru_cache
+from copy import deepcopy
 
 FAMILIES = {
  "ict_smc": ("ohlcv", "structure"),
@@ -64,3 +66,41 @@ def grid_levels(low,high,intervals,roundtrip_cost=0.0006):
     ratio=(high/low)**(1/intervals)
     if ratio-1<=roundtrip_cost: raise ValueError("spacing does not clear assumed costs")
     return [low*ratio**i for i in range(intervals+1)]
+
+
+@lru_cache(maxsize=1)
+def _read_catalogue():
+    from importlib.resources import files
+    import json
+    data=json.loads(files("ict_smc_quant").joinpath("resources/strategy_catalogue.json").read_text(encoding="utf-8"))
+    entries=data["entries"]
+    if (data["schema"]!="supplied-strategy-catalogue-v1"
+        or data["distinct_named_concepts"]!=len(entries)
+        or len({x["id"] for x in entries})!=len(entries)
+        or any(x["execution_authorized"] is not False or x["promotion_allowed"] is not False for x in entries)):
+        raise ValueError("invalid catalogue")
+    return data
+
+
+def catalogue_summary():
+    """Versioned research knowledge overview, not a new executable strategy list."""
+    from collections import Counter
+    data=_read_catalogue()
+    entries=data["entries"]
+    return dict(schema=data["schema"],source_rows=data["source_rows"],unique_concepts=len(entries),
+                source_duplicates=data["source_duplicate_rows"],maturity=dict(Counter(x["maturity"] for x in entries)),
+                families=dict(Counter(x["family"] for x in entries)),components=len({x["component"] for x in entries}),
+                promotion_allowed=False,execution_authorized=False)
+
+
+def catalogue_index():
+    """Bounded UI index, one row per distinct source concept."""
+    return [{k:x[k] for k in ("id","name","family","role","component","maturity")} for x in _read_catalogue()["entries"]]
+
+
+def catalogue_lookup(query, *, limit=50):
+    if not isinstance(query,str) or not query.strip() or type(limit) is not int or not 1<=limit<=100:
+        raise ValueError("invalid lookup")
+    q=query.casefold().strip()
+    return deepcopy([x for x in _read_catalogue()["entries"] if q in x["name"].casefold()
+            or q in x["family"].casefold() or q in x["component"].casefold()][:limit])

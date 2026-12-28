@@ -134,3 +134,87 @@ def momentum(bars):
             for v in m[n:len(m)-shift]: a+=(v-a)/n
             out[name]=a
     return out
+
+
+def premium_discount_context(highs, lows, zones, *, trend, close):
+    """Confirmed swing dealing range and active PD-array location.
+
+    highs/lows come from the existing confirmed pivot detector, with indexes
+    in chronological closed history. No new swing, OB or FVG detector.
+    A range can be mapped with neutral structure, but cannot qualify entry.
+    """
+    result=dict(status="unavailable",trend=trend,arrays=[],execution_authorized=False)
+    if trend not in (-1,0,1) or not isfinite(close) or close<=0:
+        return result
+    try:
+        highs=list(highs);lows=list(lows)
+        if not highs or not lows or any(not isfinite(p) or p<=0 or type(i) is not int or i<0 for i,p in highs+lows):
+            return result
+        if any(a[0]>=b[0] for seq in (highs,lows) for a,b in zip(seq,seq[1:])):
+            return result
+        if highs[-1][0]==lows[-1][0] and trend==0:
+            return dict(result,status="ambiguous_swing")
+        # Directional dealing range: last completed directional swing leg.
+        leg=trend or (1 if highs[-1][0]>lows[-1][0] else -1)
+        if leg==1:
+            hi_i,hi=highs[-1]
+            prior=[x for x in lows if x[0]<hi_i]
+            if not prior:return result
+            lo_i,lo=prior[-1]
+            breached=any(i>hi_i and p<lo for i,p in lows)
+        else:
+            lo_i,lo=lows[-1];prior=[x for x in highs if x[0]<lo_i]
+            if not prior:return result
+            hi_i,hi=prior[-1]
+            breached=any(i>lo_i and p>hi for i,p in highs)
+        if not 0<lo<hi:return result
+        eq=(hi+lo)/2
+        def loc(a,b):
+            if a<lo or b>hi:return "outside_range"
+            if b<eq:return "discount"
+            if a>eq:return "premium"
+            if a==b==eq:return "equilibrium"
+            return "cross_equilibrium"
+        price_zone="outside_range" if not lo<=close<=hi else "discount" if close<eq else "premium" if close>eq else "equilibrium"
+        arrays=[]
+        for z in zones:
+            if z.get("kind") not in ("fvg","order_block") or z.get("status") not in ("fresh","touched"):
+                continue
+            a,b=z["remaining_low"],z["remaining_high"]
+            if not all(isfinite(x) for x in (a,b)) or not 0<a<=b:continue
+            arrays.append(dict(source=z["source"],kind=z["kind"],direction=z["direction"],
+                               low=a,high=b,status=z["status"],location=loc(a,b)))
+        return dict(result,status="range_broken" if breached or price_zone=="outside_range" else "mapped",
+            low=lo,high=hi,equilibrium=eq,low_pivot_index=lo_i,high_pivot_index=hi_i,
+            discount=[lo,eq],premium=[eq,hi],leg_direction="bullish" if leg==1 else "bearish",
+            price_location=price_zone,relative_position=(close-lo)/(hi-lo),
+            bullish_ote=ote(lo,hi,"bullish"),bearish_ote=ote(lo,hi,"bearish"),arrays=arrays)
+    except (ValueError,TypeError,KeyError,IndexError,OverflowError):
+        return result
+
+
+def validate_pd_entry(context,zones,*,side,entry,stop,require_ote=False):
+    """Qualify only like-direction valid PD arrays with correct structural stop."""
+    result=dict(status="abstain",reason="pd_range_unqualified",matching_zone_ids=[],
+                execution_authorized=False)
+    if side not in ("buy","sell") or not all(isfinite(x) and x>0 for x in (entry,stop)):
+        return result
+    if context.get("status")!="mapped":
+        return result
+    d=1 if side=="buy" else -1;direction="bullish" if d==1 else "bearish"
+    half="discount" if d==1 else "premium"
+    if context.get("trend")!=d or context.get("leg_direction")!=direction:
+        return dict(result,reason="pd_bias_unqualified")
+    lo,eq,hi=context["low"],context["equilibrium"],context["high"]
+    if not (lo<=entry<eq if d==1 else eq<entry<=hi):
+        return dict(result,reason="wrong_dealing_range_half")
+    if require_ote:
+        values=list(context["bullish_ote" if d==1 else "bearish_ote"].values())
+        if not min(values)<=entry<=max(values):
+            return dict(result,reason="outside_ote")
+    existing=validate_zone_entry(zones,side=side,entry=entry,stop=stop)
+    matching=set(existing["matching_zone_ids"])
+    matching&={z["source"] for z in context["arrays"] if z["location"]==half and z["direction"]==direction}
+    return dict(result,status="qualified" if matching else "abstain",
+                reason="matching_active_pd_array" if matching else "no_matching_active_pd_array",
+                matching_zone_ids=sorted(matching))

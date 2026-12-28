@@ -21,7 +21,7 @@ try {
     const job=await (await response).json();
     await page.getByText(expected,{exact:false}).first().waitFor({timeout:45000});
     if(node==='Optimisation')await page.getByRole('heading',{name:'HCIDM optimization and fine-tuning needs'}).waitFor();
-    if(node==='Trading strategy'){await page.getByRole('heading',{name:'Validated FVGs and order blocks'}).waitFor();await page.getByRole('heading',{name:'ICT/SMC market structure labels'}).waitFor();await page.getByRole('rowheader',{name:'M30'}).waitFor();await page.getByRole('heading',{name:'Session opening ranges (first two M15 candles)'}).waitFor();}
+    if(node==='Trading strategy'){await page.getByRole('heading',{name:'Validated FVGs and order blocks'}).waitFor();await page.getByRole('heading',{name:'ICT/SMC market structure labels'}).waitFor();await page.getByRole('rowheader',{name:'M30'}).waitFor();await page.getByRole('heading',{name:'Session opening ranges (first two M15 candles)'}).waitFor();await page.getByRole('heading',{name:'Premium, discount and equilibrium arrays'}).waitFor();await page.getByRole('heading',{name:'Consolidated strategy knowledge catalogue'}).waitFor();await page.getByLabel('Find strategy concept').fill('Girsanov');await page.getByRole('cell',{name:/Girsanov/}).waitFor();await page.getByText(/1 matching concepts/).waitFor();}
     if(node==='HCIDM'){await page.getByRole('heading',{name:'Economic release observations'}).waitFor();if(process.env.EXPECT_MACRO_FIXTURE)await page.getByText(/Federal Open Market Committee/).first().waitFor();}
     await page.getByText(job.id.slice(0,8)+" · completed").waitFor({timeout:45000});
     await page.getByRole('button',{name:'Close menu'}).click();
@@ -45,7 +45,7 @@ try {
   const open=async(name)=>{await nav.getByRole('button',{name:new RegExp('^'+name.replace('&','&'))}).click();await dialog.getByRole('heading',{name,exact:true}).waitFor();};
   const close=async()=>{await dialog.getByRole('button',{name:'Close menu'}).click();await dialog.waitFor({state:'hidden'});};
   await open('Market charts');
-  await dialog.getByRole('img',{name:'Historical BTCUSDT candlesticks'}).waitFor();
+  await dialog.getByRole('img',{name:'Historical BTCUSDT candlesticks'}).waitFor();await dialog.getByText(/Latest confirmed PD range: mapped/).waitFor();
   await dialog.getByLabel('Visible bars').selectOption('48');
   if(await dialog.getByLabel('Inspect candle').locator('option').count()!==48)throw Error('Chart range did not change');
   await dialog.getByLabel('Inspect candle').selectOption('0');

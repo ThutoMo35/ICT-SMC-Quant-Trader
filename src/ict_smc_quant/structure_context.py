@@ -2,7 +2,7 @@
 from math import isfinite
 from datetime import timedelta
 from .scanner import scan_bars
-from .entry_context import entry_context
+from .entry_context import entry_context, premium_discount_context
 from .data_pipeline import timeframe_seconds, completed_at, aggregate_closed_utc
 
 def structure(bars, *, as_of, pivot=2, window=40, timeframe="15m"):
@@ -76,14 +76,18 @@ def structure(bars, *, as_of, pivot=2, window=40, timeframe="15m"):
     if lows:label("SSL","Latest confirmed swing low; possible sell-side liquidity",level=lows[-1][1])
     if last.high>hi>last.close:label("BSL_SWEEP","External high taken and close reclaimed below",level=hi)
     if last.low<lo<last.close:label("SSL_SWEEP","External low taken and close reclaimed above",level=lo)
+    pd=premium_discount_context(highs,lows,active,trend=trend,close=last.close)
     if hi>lo:
-        mid=(hi+lo)/2
-        label("EQ","Dealing-range midpoint",level=mid)
+        # Keep one EQ descriptor: confirmed dealing range when available;
+        # rolling-range fallback is explicitly non-actionable.
+        mapped=pd.get("status")=="mapped"
+        pl,ph=(pd["low"],pd["high"]) if mapped else (lo,hi)
+        mid=(pl+ph)/2
+        label("EQ","Confirmed dealing-range midpoint" if mapped else "Rolling range midpoint; no confirmed dealing range",level=mid)
         label("PREMIUM" if last.close>mid else "DISCOUNT" if last.close<mid else "EQ_PRICE",
-              "Price location relative to dealing-range midpoint",low=lo,high=hi)
-        if trend:
-            from .entry_context import ote
-            label("OTE","Fibonacci retracement zone proxy; not a trade signal",levels=ote(lo,hi,"bullish" if trend>0 else "bearish"))
+              "Confirmed dealing-range half" if mapped else "Rolling range location only",low=pl,high=ph)
+        if mapped and trend:
+            label("OTE","Confirmed swing retracement proxy; not a trade signal",levels=pd["bullish_ote" if trend>0 else "bearish_ote"])
     for z in active:
         label("OB" if z["kind"]=="order_block" else "FVG",
               "Displacement and structure confirmed order-block proxy" if z["kind"]=="order_block" else "Displacement-confirmed unfilled three-candle imbalance",
@@ -104,7 +108,7 @@ def structure(bars, *, as_of, pivot=2, window=40, timeframe="15m"):
         resistance=[p for _,p in highs],support=[p for _,p in lows],
         suspected_stop_hunt_up=last.high>hi>last.close,suspected_stop_hunt_down=last.low<lo<last.close,
         range_state="breakout_up" if last.close>hi else "breakout_down" if last.close<lo else "inside",
-        range_position=(last.close-lo)/(hi-lo) if hi>lo else None,atr=atr,order_blocks=blocks,
+        range_position=(last.close-lo)/(hi-lo) if hi>lo else None,atr=atr,order_blocks=blocks,premium_discount=pd,
         market_structure_labels=labels,label_schema="ict-smc-descriptors-v1",
         scanner_evidence=[dict(id=c.setup_id,kind=c.setup_type,direction=c.direction) for c in candidates],
         execution_authorized=False)
@@ -154,7 +158,7 @@ def top_down_context(m15, *, as_of, higher_timeframes=None, utc_continuous=None)
         conflicting_shift=bool(trend and shift and ((trend>0 and shift.startswith("bearish")) or (trend<0 and shift.startswith("bullish"))))
         return dict(base,status="shadow",trend=trend,structure_shift=shift,conflicting_shift=conflicting_shift,
                     external_high=x.get("external_high"), external_low=x.get("external_low"),
-                    range_state=x.get("range_state"),range_position=x.get("range_position"),
+                    range_state=x.get("range_state"),range_position=x.get("range_position"),premium_discount=x.get("premium_discount"),
                     market_structure_labels=x.get("market_structure_labels",[]))
     for tf in ("D1","H4","H1","M30"):
         if tf in supplied:

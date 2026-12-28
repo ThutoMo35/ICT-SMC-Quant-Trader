@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from math import isfinite
 from .cross_strategy_inference import infer, paired_effect
-from .strategy_registry import research_features
+from .strategy_registry import research_features, catalogue_summary
 
 @dataclass(frozen=True, slots=True)
 class ForecastScope:
@@ -77,7 +77,7 @@ def shadow_assessment(*, events, closes, estimates, observations, as_of,
     return {"mode":"shadow","instrument":instrument,"venue":venue,
             "as_of":as_of.isoformat(),"features":features,"links":links,
             "model_net_lower_bps":accepted,"conservative_net_bps":lower,
-            "relationship_effect":effect,"conflict":conflict,"research_board":board,
+            "relationship_effect":effect,"conflict":conflict,"research_board":board,"strategy_catalogue":catalogue_summary(),
             "status":"review" if features and lower is not None and lower>0 and not conflict else "abstain",
             "execution_authorized":False,"user_interface":False}
 
