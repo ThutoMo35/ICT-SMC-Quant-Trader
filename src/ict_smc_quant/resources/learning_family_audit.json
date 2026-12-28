@@ -133,5 +133,65 @@
   ],
   "contextual_exit_review": "fixture_contract_only",
   "next": "no model qualified; independent net-profit test required",
-  "qnn_dqn": "numerical_fixture_prototypes_only"
+  "qnn_dqn": "numerical_fixture_prototypes_only",
+  "dependent_stack_audit": {
+    "scope": "ETHUSDT H1 2024 protected historical diagnostic, fixed independent base models and OOF stack",
+    "development_sha256": "86dffa3807832a92f6f493475cc7f2659005d124ed36365ec0aeb8745a0e8c57",
+    "evaluation_sha256": "dcfad5a008ca3fe0c78e154daa596f3bfa516943e3809618d9d3b67a0ba101e7",
+    "oof_examples": 397,
+    "dependency_plan": [
+      [
+        "extra_trees_classifier",
+        "gradient_boosting_classifier",
+        "logistic_regression",
+        "random_forest_classifier"
+      ],
+      [
+        "stack"
+      ]
+    ],
+    "oof_correlation": {
+      "random_forest_classifier|logistic_regression": 0.4885986439241773,
+      "extra_trees_classifier|logistic_regression": 0.5329396992241076,
+      "extra_trees_classifier|random_forest_classifier": 0.4998448785432165,
+      "gradient_boosting_classifier|logistic_regression": 0.38385036387849214,
+      "gradient_boosting_classifier|random_forest_classifier": 0.7365200892299869,
+      "gradient_boosting_classifier|extra_trees_classifier": 0.2102420056343221
+    },
+    "scores": {
+      "logistic_regression": {
+        "brier": 0.2444217834796074,
+        "log_loss": 0.6825620799233452
+      },
+      "random_forest_classifier": {
+        "brier": 0.24458894958798952,
+        "log_loss": 0.6829039062304723
+      },
+      "extra_trees_classifier": {
+        "brier": 0.2393486660433256,
+        "log_loss": 0.6717307132498636
+      },
+      "gradient_boosting_classifier": {
+        "brier": 0.25246085152975684,
+        "log_loss": 0.7005244124705389
+      },
+      "equal": {
+        "brier": 0.2435723364132973,
+        "log_loss": 0.6806973488695184
+      },
+      "stack": {
+        "brier": 0.2391780969193957,
+        "log_loss": 0.6713731476176874
+      },
+      "prior": {
+        "brier": 0.2391808135784342,
+        "log_loss": 0.6713585679248331
+      }
+    },
+    "evaluation_examples": 263,
+    "stack_selected_trades": 0,
+    "historical_gate_pass": false,
+    "promotion_allowed": false,
+    "execution_authorized": false
+  }
 }

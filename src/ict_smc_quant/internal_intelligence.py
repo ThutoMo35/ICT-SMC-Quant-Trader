@@ -112,6 +112,9 @@ def optimization_needs_check(matrix, ablation, selection_bias=None):
         needs.append("historical_supervised_and_hybrid_models_do_not_beat_prior")
     if not any(v["mae"]<v["baseline_mae"] for v in learning["sequence"].values()):
         needs.append("historical_sequence_and_lora_models_do_not_beat_simple_mean")
+    stack=learning.get("dependent_stack_audit",{})
+    if stack.get("historical_gate_pass") is not True:
+        needs.append("dependent_stack_requires_independent_net_edge_not_just_interlinking")
     needs.append("contextual_exit_learning_requires_verified_paired_quote_cost_receipts")
     needs.extend(("multiple_testing_adjustment_required","independent_untouched_future_paper_required","real_bid_ask_fee_funding_contract_required"))
     return dict(status="research_not_ready_for_promotion",qualified_cells=len(accepted),needs=needs,

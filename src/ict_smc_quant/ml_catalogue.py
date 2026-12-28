@@ -1,5 +1,6 @@
 """Research-only model catalogue; no execution authority."""
 CATALOGUE = (
+("random_forest_classifier","classification"),("extra_trees_classifier","classification"),("gradient_boosting_classifier","classification"),
 ("linear_regression","forecast"),("logistic_regression","classification"),
 ("decision_tree","classification"),("random_forest","forecast"),
 ("svm","classification"),("knn","classification"),("naive_bayes","classification"),
@@ -19,7 +20,7 @@ def build(name, resources, seed=42):
     from sklearn.preprocessing import StandardScaler
     from sklearn.linear_model import LinearRegression, LogisticRegression
     from sklearn.tree import DecisionTreeClassifier
-    from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor, AdaBoostClassifier, IsolationForest
+    from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor, AdaBoostClassifier, IsolationForest, RandomForestClassifier, ExtraTreesClassifier, GradientBoostingClassifier
     from sklearn.svm import SVC
     from sklearn.neighbors import KNeighborsClassifier
     from sklearn.naive_bayes import GaussianNB
@@ -32,6 +33,9 @@ def build(name, resources, seed=42):
       "linear_regression":lambda:make_pipeline(StandardScaler(),LinearRegression(n_jobs=workers)),
       "logistic_regression":lambda:make_pipeline(StandardScaler(),LogisticRegression(max_iter=300,random_state=seed)),
       "decision_tree":lambda:DecisionTreeClassifier(max_depth=4,min_samples_leaf=30,random_state=seed),
+      "random_forest_classifier":lambda:RandomForestClassifier(n_estimators=100,max_depth=3,min_samples_leaf=20,n_jobs=workers,random_state=seed),
+      "extra_trees_classifier":lambda:ExtraTreesClassifier(n_estimators=100,max_depth=3,min_samples_leaf=20,n_jobs=workers,random_state=seed),
+      "gradient_boosting_classifier":lambda:GradientBoostingClassifier(n_estimators=60,max_depth=2,min_samples_leaf=20,random_state=seed),
       "random_forest":lambda:RandomForestRegressor(n_estimators=100,max_depth=4,min_samples_leaf=30,n_jobs=workers,random_state=seed),
       "svm":lambda:make_pipeline(StandardScaler(),SVC(cache_size=max(1,min(128,resources["memory_bytes"]//(4*2**20))))),
       "knn":lambda:make_pipeline(StandardScaler(),KNeighborsClassifier(n_jobs=workers)),

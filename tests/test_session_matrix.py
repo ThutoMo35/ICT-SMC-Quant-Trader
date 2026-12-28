@@ -49,3 +49,12 @@ def test_central_learning_report_exposes_prior_viewed_deficits():
     assert a["prior_viewed_development"] and not a["execution_authorized"]
     assert "historical_supervised_and_hybrid_models_do_not_beat_prior" in r["needs"]
     assert "historical_sequence_and_lora_models_do_not_beat_simple_mean" in r["needs"]
+
+
+def test_dependent_stack_audit_reports_nonqualification():
+    from ict_smc_quant.internal_intelligence import optimization_needs_check
+    r=optimization_needs_check({"cells":[]},{"variants":{}})
+    a=r["historical_learning_audit"]["dependent_stack_audit"]
+    assert a["oof_examples"]==397 and a["stack_selected_trades"]==0
+    assert "dependent_stack_requires_independent_net_edge_not_just_interlinking" in r["needs"]
+    assert not a["execution_authorized"]
