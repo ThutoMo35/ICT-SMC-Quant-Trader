@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Supply and demand · M15</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#dce9f4;background:#0b1420;font:14px/1.5 system-ui}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h2{font-size:17px;margin:0}p{color:#a1b9d2;margin:9px 0}
+input{max-width:100%}input::file-selector-button,button{background:#153249;color:#9eeaff;padding:8px;border:1px solid #367196;border-radius:6px;cursor:pointer}
+svg{width:100%;height:auto;background:#08121e;border-radius:8px}
+button{margin:4px;text-align:left}button[aria-pressed=true]{border-color:white}
+#detail{color:#e2eef5}main{padding:12px}strong{color:#66dec6}
+</style>
+<main><header><h2>Supply &amp; demand · M15</h2><input type="file" accept=".json" aria-label="Open zone snapshot"></header>
+<p id="status" role="status">Open a local M15 snapshot or saved runtime result. Files stay on this device.</p>
+<div id="chart"></div><div id="list"></div><p id="detail"></p>
+<p><strong>Demand</strong> · <span style="color:#ffad89">Supply</span> · Dashed regions are inactive. Select a zone to inspect it. All times UTC. Historical analysis only.</p></main>
+<script>
+const $=id=>document.getElementById(id);
+const fmt=n=>Number(n.toPrecision(7)).toString();
+const utc=t=>new Date(t).toISOString().slice(0,16).replace('T',' ');
+function show(d,selected=0){
+ const b=d.candles,z=d.zones;
+ if(d.schema!=='sd-m15-v1'||d.execution_authorized!==false||!Array.isArray(b)||!b.length||b.length>112||
+ !Array.isArray(z)||z.length>96||!b.every(r=>Array.isArray(r)&&r.length===5&&r.slice(1).every(Number.isFinite)&&Number.isFinite(Date.parse(r[0])))||
+ !z.every(a=>['demand','supply'].includes(a.kind)&&Number.isInteger(a.confirmed)&&a.confirmed>=0&&a.confirmed<=a.end&&Number.isInteger(a.end)&&a.end<b.length&&Number.isFinite(a.low)&&Number.isFinite(a.high)&&a.high>a.low))throw Error();
+ $('status').textContent=d.instrument+' · '+d.venue+' · '+utc(d.as_of)+' UTC · '+b.length+' candles · '+z.length+' zones'+(d.stale?' · stale':'');
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ svg.setAttribute('viewBox','0 0 840 332');svg.setAttribute('aria-label','M15 candles and confirmed zones');
+ function draw(tag,attrs,label){
+  const e=document.createElementNS(svg.namespaceURI,tag);
+  for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);
+  if(label!==undefined)e.textContent=label;svg.appendChild(e);
+ }
+ const lo=Math.min(...b.map(r=>r[3])),hi=Math.max(...b.map(r=>r[2])),range=hi-lo||1;
+ const w=730/b.length,x=i=>12+(i+.5)*w,y=v=>289-264*(v-lo)/range;
+ for(let i=0;i<=4;i++){
+  const v=lo+range*i/4;
+  draw('line',{x1:12,x2:744,y1:y(v),y2:y(v),stroke:'#213346'});
+  draw('text',{x:753,y:y(v)+4,fill:'#a1b9d2','font-size':13},fmt(v));
+ }
+ b.forEach(([t,o,h,l,c],i)=>{
+  const color=c>=o?'#6ed9d4':'#ea927d';
+  draw('line',{x1:x(i),x2:x(i),y1:y(l),y2:y(h),stroke:color});
+  draw('rect',{x:x(i)-w*.31,width:w*.62,y:y(Math.max(o,c)),height:Math.max(1,Math.abs(y(o)-y(c))),fill:color});
+  if(i%Math.ceil(b.length/6)===0)draw('text',{x:x(i)-4,y:317,fill:'#a1b9d2','font-size':13},utc(t).slice(11));
+ });
+ $('list').replaceChildren();$('detail').textContent='No qualifying base and displacement in this window.';
+ z.forEach((a,i)=>{
+  const color=a.kind==='demand'?'#48f2c7':'#ffaf76';
+  const left=x(a.confirmed)+w/2+Math.max(0,(Date.parse(a.available_at)-Date.parse(b[a.confirmed][0]))/900000-1)*w;
+  draw('rect',{x:left,y:y(a.high),width:Math.max(2,x(a.end)+w/2-left),height:Math.max(2,y(a.low)-y(a.high)),fill:color,'fill-opacity':selected===i ? .24 : .09,stroke:color,'stroke-width':selected===i?2:1,'stroke-dasharray':a.valid?'none':'5 4'});
+  draw('text',{x:left-3,y:y(a.high)-6,fill:color,'text-anchor':'end','font-size':14},a.kind.toUpperCase()+' '+(i+1));
+  const btn=document.createElement('button');btn.style.color=color;
+  btn.textContent=(i+1)+' · '+a.kind+' '+fmt(a.low)+' – '+fmt(a.high)+' · '+a.status;
+  btn.setAttribute('aria-pressed',String(selected===i));btn.onclick=()=>show(d,i);$('list').appendChild(btn);
+  if(selected===i)$('detail').textContent='Available '+utc(a.available_at)+' UTC · '+a.displacement_atr+' × ATR body · broke '+fmt(a.break_level)+' · '+a.visits+' visits · '+(a.valid?'rule-valid':'inactive')+
+   (a.room_after_cost_bps==null?'':' · distance less '+d.cost_bps+' bps costs = '+a.room_after_cost_bps.toFixed(2)+' bps (not predicted return)');
+ });
+ $('chart').replaceChildren(svg);
+}
+document.querySelector('input').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{if(f.size>4e6)throw Error();const d=JSON.parse(await f.text());show(d.technical?.supply_demand??d)}
+ catch{$('status').textContent='Invalid or oversized snapshot. Use sd-m15-v1 JSON under 4 MB.';for(const id of ['chart','list','detail'])$(id).replaceChildren()}
+};
+</script></html>

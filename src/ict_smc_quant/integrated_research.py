@@ -6,6 +6,7 @@ from .regime_shocks import classify
 from .structure_context import structure
 from .strategy_overlay import map_overlays
 from .entry_context import entry_context, momentum
+from .supply_demand import zone_snapshot
 from .reversal_features import features
 from .consolidation_patterns import detect
 from .cup_patterns import detect_cups
@@ -44,6 +45,7 @@ def assess(bars, *, as_of, estimates=(), observations=(), outcomes=(), cost_bps=
         estimates=estimates,observations=observations,as_of=as_of,
         instrument=key[0],venue=key[1],cost_bps=cost_bps)
     return dict(available_at=stamp.isoformat(),assessment=result,
-        technical=dict(regime_shocks=classify(b,as_of=as_of),overlays=overlay,zones=zones,reversal=reversal,momentum=mom,
+        technical=dict(supply_demand=zone_snapshot(b, as_of=as_of, cost_bps=cost_bps),
+                       regime_shocks=classify(b,as_of=as_of),overlays=overlay,zones=zones,reversal=reversal,momentum=mom,
                        consolidation=geometry,cups=cups,structure=structure(b,as_of=as_of)),
         learning=learn(outcomes,as_of),execution_authorized=False)
