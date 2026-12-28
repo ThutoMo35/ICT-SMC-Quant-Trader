@@ -149,7 +149,7 @@ def check_interactive(adapter,config,state_dir):
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="ict-smc-broker")
-    parser.add_argument("command", choices=("connect","check","diagnose","diagnose-mcp","native-prepare","native-verify","native-risk-prepare","native-risk-verify"), nargs="?", default="connect")
+    parser.add_argument("command", choices=("connect","check","diagnose","diagnose-mcp","native-prepare","native-verify","native-risk-prepare","native-risk-verify","native-check-prepare","native-check-verify"), nargs="?", default="connect")
     parser.add_argument("--state-dir",type=Path,help="Local persistent check evidence directory (required for check)")
     parser.add_argument("--terminal-path", help="Exact MT5 executable path for credential-free IPC diagnosis")
     parser.add_argument("--timeout-ms", type=int, default=15000, help="IPC diagnostic timeout (1000–60000 ms)")
@@ -159,11 +159,20 @@ def main() -> None:
     parser.add_argument("--common-dir", type=Path, help="MT5 common Files directory (defaults to APPDATA)")
     parser.add_argument("--challenge", help="One-shot native probe challenge")
     args = parser.parse_args()
-    if args.command in {"native-prepare","native-verify","native-risk-prepare","native-risk-verify"}:
+    if args.command in {"native-prepare","native-verify","native-risk-prepare","native-risk-verify","native-check-prepare","native-check-verify"}:
         from .native_mt5_probe import common_directory, prepare, verify
         try:
             common = args.common_dir or common_directory()
-            if args.command == "native-risk-prepare":
+            if args.command == "native-check-prepare":
+                from .native_mt5_check import prepare as check_prepare
+                if args.mt5_data_dir is None:parser.error("native-check-prepare requires --mt5-data-dir")
+                result=check_prepare(common,args.mt5_data_dir,server=input("Exact demo server: ").strip(),
+                    login=input("Demo account login: ").strip(),symbol=input("Hypothetical test symbol: ").strip(),
+                    side=input("Hypothetical side (buy/sell): ").strip().lower())
+            elif args.command == "native-check-verify":
+                from .native_mt5_check import verify as check_verify
+                result=check_verify(common,args.challenge or input("Challenge: ").strip())
+            elif args.command == "native-risk-prepare":
                 from .native_mt5_risk import prepare as risk_prepare
                 if args.mt5_data_dir is None:parser.error("native-risk-prepare requires --mt5-data-dir")
                 result=risk_prepare(common,args.mt5_data_dir,server=input("Exact demo server: ").strip(),
