@@ -31,6 +31,18 @@ The existing scanner and independent risk book retain their roles. The detector 
 | May 9 11:00 | 1.38104–1.38118 | 1.939 | May 9 21:00 | Fresh, zero visits |
 | May 13 11:15 | 1.37066–1.37145 | 1.306 | May 13 18:30 | Broken, one visit |
 
+### Second-feed check
+
+Use the same filenames from [LEAN FXCM](https://github.com/QuantConnect/Lean/tree/master/Data/forex/fxcm/minute/eurusd) with `--venue fxcm --segment 0` for the three examples. The files themselves do not identify the provider. Select the correct venue because FXCM uses fixed UTC−05 in this dataset while OANDA uses UTC. The same nine source dates yield 754 complete candles and 359 eligible departure bars. The UTC coverage differs at day boundaries.
+
+| FXCM confirmation UTC | Supply | Comparison |
+|---|---|---|
+| May 9 11:00 | 1.38106–1.38121 | Same minute, fresh. Edges differ by 0.2 and 0.3 pips. |
+| May 12 10:30 | 1.37653–1.37682 | Broken. No OANDA detection in the screened sample. |
+| May 13 11:15 | 1.37071–1.37150 | Same minute, broken. Both edges differ by 0.5 pips. |
+
+Two providers observing the same market are not independent trials. Missing minutes and price differences can change qualification. Do not pool the counts to estimate a win rate.
+
 No profitability inference is possible. Demand is covered by mirrored synthetic tests. Run `python -m pytest -q tests/test_supply_demand.py tests/test_unified_runtime.py`.
 
 ## Study library and hypotheses
