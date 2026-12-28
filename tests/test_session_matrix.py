@@ -58,3 +58,11 @@ def test_dependent_stack_audit_reports_nonqualification():
     assert a["oof_examples"]==397 and a["stack_selected_trades"]==0
     assert "dependent_stack_requires_independent_net_edge_not_just_interlinking" in r["needs"]
     assert not a["execution_authorized"]
+
+
+def test_logic_gate_audit_redundancy_and_no_promotion():
+    from ict_smc_quant.internal_intelligence import optimization_needs_check
+    r=optimization_needs_check({"cells":[]},{"variants":{}})
+    a=r["historical_learning_audit"]["logic_gate_audit"]
+    assert a["matched_fills"]==354 and a["pd_or_ote_redundant"] and not a["holdout_accessed"]
+    assert "pd_or_ote_is_duplicate_evidence" in r["needs"] and "logic_gate_confluence_no_cost_adjusted_edge" in r["needs"]

@@ -193,5 +193,22 @@
     "historical_gate_pass": false,
     "promotion_allowed": false,
     "execution_authorized": false
+  },
+  "logic_gate_audit": {
+    "scope": "ETHUSDT M15 Jan-Jun 2021 historical modeled limit entry",
+    "development_sha256": "4d3ffd44ee63a1f2ca058d55a03b110006dedd71b7127ac994f52fc5f9573bf1",
+    "cost_diagnostic_sha256": "33d5efd73a87e92e058b29c5644ee75a5a5f4f051972795d48e85965c0f18e93",
+    "bars": 17376,
+    "funding_records": 543,
+    "matched_fills": 354,
+    "gate_policies": 15,
+    "qualified": null,
+    "holdout_accessed": false,
+    "pd_or_ote_redundant": true,
+    "baseline_return_20bp": -0.5824462271563985,
+    "gross_return": -0.1923134753031964,
+    "median_20bp_cost_in_R": 0.47581848823128037,
+    "promotion_allowed": false,
+    "execution_authorized": false
   }
 }

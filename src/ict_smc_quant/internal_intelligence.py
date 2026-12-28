@@ -115,6 +115,11 @@ def optimization_needs_check(matrix, ablation, selection_bias=None):
     stack=learning.get("dependent_stack_audit",{})
     if stack.get("historical_gate_pass") is not True:
         needs.append("dependent_stack_requires_independent_net_edge_not_just_interlinking")
+    logic_review=learning.get("logic_gate_audit",{})
+    if not logic_review.get("qualified"):
+        needs.append("logic_gate_confluence_no_cost_adjusted_edge")
+    if logic_review.get("pd_or_ote_redundant") is True:
+        needs.append("pd_or_ote_is_duplicate_evidence")
     needs.append("contextual_exit_learning_requires_verified_paired_quote_cost_receipts")
     needs.extend(("multiple_testing_adjustment_required","independent_untouched_future_paper_required","real_bid_ask_fee_funding_contract_required"))
     return dict(status="research_not_ready_for_promotion",qualified_cells=len(accepted),needs=needs,
