@@ -75,3 +75,12 @@ def test_stage3_tail_stress_audit_in_existing_hcidm_report():
     assert a["replications"]==40000 and not a["execution_authorized"]
     assert a["paths"]["12"]["block_p99"]>a["paths"]["12"]["shuffle_p99"]
     assert "historical_drawdown_tail_stress_unqualified" in r["needs"]
+
+def test_london_orb_locked_result_reported_without_promotion():
+    from ict_smc_quant.internal_intelligence import optimization_needs_check
+    r=optimization_needs_check({"cells":[]},{"variants":{}})
+    a=r["historical_learning_audit"]["eurusd_london_orb_locked_audit"]
+    assert a["locked_trades"]==127 and a["net_expectancy_bps"]<0
+    assert a["gross_expectancy_bps"]<0 and not a["qualified"] and not a["execution_authorized"]
+    assert not a["actual_bid_ask_verified"] and not a["promotion_allowed"]
+    assert "eurusd_london_orb_locked_cost_adjusted_edge_unqualified" in r["needs"]

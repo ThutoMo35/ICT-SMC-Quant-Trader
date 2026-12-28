@@ -234,5 +234,22 @@
     "qualified": false,
     "execution_authorized": false,
     "promotion_allowed": false
+  },
+  "eurusd_london_orb_locked_audit": {
+    "scope": "EURUSD H1 TickerLayer 2024\u20132025 development, 2026 locked; London 08:00\u201310:00 opening range",
+    "bars": 18438,
+    "locked_trades": 127,
+    "roundtrip_assumed_bps": 2,
+    "net_expectancy_bps": -2.822945190467988,
+    "profit_factor": 0.6714407867717386,
+    "bootstrap95_bps": [
+      -5.648390521290908,
+      0.21579824136408463
+    ],
+    "gross_expectancy_bps": -0.8229451904679879,
+    "actual_bid_ask_verified": false,
+    "qualified": false,
+    "promotion_allowed": false,
+    "execution_authorized": false
   }
 }

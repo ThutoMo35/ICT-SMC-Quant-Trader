@@ -98,3 +98,34 @@ def test_preflight_rejects_persistent_path_inside_versioned_release(tmp_path,mon
     monkeypatch.setattr(m.shutil,"disk_usage",lambda p:type("Usage",(),{"free":20*m.GIB})())
     with pytest.raises(ValueError,match="outside versioned releases"):
         m.preflight(tmp_path,path,tmp_path)
+
+
+def test_windows_frontend_audit_failure_prevents_build_and_activation(tmp_path, monkeypatch):
+    import types
+    m = load()
+    monkeypatch.setattr(m, "preflight", lambda *a: {})
+    monkeypatch.setattr(m, "SOURCE", tmp_path / "empty-source")
+    monkeypatch.setattr(m, "os", types.SimpleNamespace(name="nt", environ={}))
+    monkeypatch.setattr(m.shutil, "which", lambda n: n)
+    base = tmp_path / "ICT-SMC-Brain"
+    base.mkdir()
+    active = base / "active.json"
+    active.write_text("previous")
+    invocations = []
+    def fake_run(args, token, env, allow_failure=False):
+        args = list(map(str, args))
+        invocations.append((args, allow_failure))
+        if "audit" in args:
+            raise m.subprocess.CalledProcessError(1, args)
+        return 0
+    monkeypatch.setattr(m, "run", fake_run)
+    with pytest.raises(m.subprocess.CalledProcessError):
+        m.install(tmp_path, tmp_path, tmp_path)
+    assert active.read_text() == "previous"
+    assert list(base.iterdir()) == [active]
+    audit = [(args, allowed) for args, allowed in invocations if "audit" in args]
+    assert len(audit) == 1
+    assert "--audit-level=high" in audit[0][0] and "--include=dev" in audit[0][0] and "--omit=dev" not in audit[0][0]
+    assert audit[0][1] is False
+    assert not any("build" in args for args, _ in invocations)
+    assert not any(",media," in arg or "[media]" in arg for args, _ in invocations for arg in args)

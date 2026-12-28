@@ -149,13 +149,38 @@ def check_interactive(adapter,config,state_dir):
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="ict-smc-broker")
-    parser.add_argument("command", choices=("connect","check","diagnose","diagnose-mcp"), nargs="?", default="connect")
+    parser.add_argument("command", choices=("connect","check","diagnose","diagnose-mcp","native-prepare","native-verify"), nargs="?", default="connect")
     parser.add_argument("--state-dir",type=Path,help="Local persistent check evidence directory (required for check)")
     parser.add_argument("--terminal-path", help="Exact MT5 executable path for credential-free IPC diagnosis")
     parser.add_argument("--timeout-ms", type=int, default=15000, help="IPC diagnostic timeout (1000–60000 ms)")
-    parser.add_argument("--show-password", action="store_true", help="Opt-in local visible input for connect/check; never a password argument")
+    parser.add_argument("--show-password", action="store_true", help="Opt-in local visible credential input; never a password argument")
     parser.add_argument("--mcp-port", type=int, default=22346, help="Native local terminal MCP port")
+    parser.add_argument("--mt5-data-dir", type=Path, help="The intended MT5 File > Open Data Folder location")
+    parser.add_argument("--common-dir", type=Path, help="MT5 common Files directory (defaults to APPDATA)")
+    parser.add_argument("--challenge", help="One-shot native probe challenge")
     args = parser.parse_args()
+    if args.command in {"native-prepare","native-verify"}:
+        from .native_mt5_probe import common_directory, prepare, verify
+        try:
+            common = args.common_dir or common_directory()
+            if args.command == "native-prepare":
+                if args.mt5_data_dir is None:
+                    parser.error("native-prepare requires --mt5-data-dir")
+                result=prepare(common,args.mt5_data_dir,server=input("Exact demo server: ").strip(),
+                    login=input("Demo account login: ").strip(),symbol=input("Exact chart symbol: ").strip())
+            else:
+                result=verify(common,args.challenge or input("Challenge: ").strip())
+            print(json.dumps(result,indent=2))
+        except UnicodeError:
+            print("Native MQL5 probe: invalid file encoding. No trade authority.")
+            raise SystemExit(4)
+        except ValueError as exc:
+            print(f"Native MQL5 probe: {exc}. No trade authority.")
+            raise SystemExit(4)
+        except OSError:
+            print("Native MQL5 probe: required local file or directory unavailable. Check selected data folder and native script Journal. No trade authority.")
+            raise SystemExit(4)
+        raise SystemExit(0)
     if args.command == "diagnose":
         from .mt5_diagnostics import diagnose_ipc
         try:
@@ -169,7 +194,8 @@ def main() -> None:
         if not 1 <= args.mcp_port <= 65535:
             parser.error("MCP port must be 1–65535")
         print("Native local MCP discovery only. No account operations or tool calls.")
-        key = getpass("Terminal MCP API key (hidden): ")
+        key = (input("Terminal MCP API key (visible): ") if args.show_password else
+               getpass("Terminal MCP API key (hidden): "))
         result = diagnose_native_mcp(port=args.mcp_port, api_key=key)
         print(json.dumps(result, indent=2))
         raise SystemExit(0 if result["status"] == "mcp_discovery_ready" else 4)

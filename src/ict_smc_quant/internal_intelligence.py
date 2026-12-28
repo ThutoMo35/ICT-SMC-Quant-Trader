@@ -120,6 +120,9 @@ def optimization_needs_check(matrix, ablation, selection_bias=None):
         needs.append("logic_gate_confluence_no_cost_adjusted_edge")
     if logic_review.get("pd_or_ote_redundant") is True:
         needs.append("pd_or_ote_is_duplicate_evidence")
+    orb=learning.get("eurusd_london_orb_locked_audit",{})
+    if orb.get("qualified") is not True:
+        needs.append("eurusd_london_orb_locked_cost_adjusted_edge_unqualified")
     stress=learning.get("stage3_drawdown_stress_audit",{})
     if stress.get("qualified") is not True:
         needs.append("historical_drawdown_tail_stress_unqualified")

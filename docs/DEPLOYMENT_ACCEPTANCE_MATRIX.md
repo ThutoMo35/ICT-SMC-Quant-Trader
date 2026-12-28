@@ -182,3 +182,11 @@ it becomes stale after restore. New test suite: 660 core tests passed,
 plus targeted post-suite checks passed; compile and dependency check.
 Production Next build and real Chromium 19 cockpit checks plus browser
 to backend to fake MT5 check-only roundtrip passed. Exact new CI pending.
+
+## 2026-12-29 native diagnostic and release audit
+
+The exact previous candidate 7bad069 passed all three required hosted CI workflows. The owner installed the D-drive package and reproduced credential-free IPC timeout on Python 3.10 and 3.13; the authentic MT5 local MCP endpoint returned HTTP 401 twice despite correct port ownership. Community sign-in was reported. A native MQL5 one-shot file diagnostic now exists, but its compile and exact demo runtime on the owner's PC must be verified. See [native probe instructions](MT5_NATIVE_FILE_PROBE.md). This evidence is never an order or reservation receipt.
+
+The [exact-head operational audit](research/2026-12-29-wp9-release-audit.md) found that actual Windows frontend build dependencies lacked an activation audit gate; the installer now audits the installed dependency graph before frontend build and activation. The previous exact frontend lock audit had no reported advisories. Actual signed release, owner Windows recovery/ACLs, media quarantine, broker lifecycle and profitable forward evidence remain unresolved. No release approval or order routing.
+
+Work package 7 additionally tested the predeclared [EURUSD London H1 ORB](research/2026-12-29-london-orb-locked.md) on 18,438 actual historical OHLC bars. Locked 127 trades were negative even before costs; after 2bp expectancy -2.823bp, PF 0.671, Kelly negative, bootstrap interval includes zero. No new candidate qualifies. Historical test completed; profitability acceptance remains failed.

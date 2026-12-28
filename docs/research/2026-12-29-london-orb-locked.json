@@ -1,0 +1,340 @@
+{
+  "source": "TickerLayer historical EURUSD hourly forex UTC, six inclusive half-year windows 2024-01-01 to 2026-12-27, limit5000 ascending offset0, all next_offset null",
+  "manifest": [
+    {
+      "file": "source-0-0.json",
+      "sha256": "ff4dd05f82520bc716dbc0911dfc0533ca1c7a2415984031cc786a608ebd0d17",
+      "rows": 800
+    },
+    {
+      "file": "source-0-1600.json",
+      "sha256": "4af0740c2a8a26f0dbe00ec05efaa395d22e5f5794cefaea3ec24710f61c6108",
+      "rows": 800
+    },
+    {
+      "file": "source-0-2400.json",
+      "sha256": "ba0916d1d3c47acc7fb93cc396f3f1f98866962ba0c329cf1d330800caea4da0",
+      "rows": 664
+    },
+    {
+      "file": "source-0-800.json",
+      "sha256": "a4fbd3a7f4d5bd707a22f616d81ad86e503eb5b87eb9505231eab95250da48de",
+      "rows": 800
+    },
+    {
+      "file": "source-1-0.json",
+      "sha256": "994ec9978a8c847c8cbf0f2f98295d873316f0b653ad7ab14a9df3f6073a7b23",
+      "rows": 800
+    },
+    {
+      "file": "source-1-1600.json",
+      "sha256": "8c1d6bfde97fd3d1953382f5ec9c8fa5049041c97c9db52e1675b6d6c5273179",
+      "rows": 800
+    },
+    {
+      "file": "source-1-2400.json",
+      "sha256": "d72d129b89be483806bf77c366826e87dd36a347969a1227b64b7652b1ca4d9e",
+      "rows": 692
+    },
+    {
+      "file": "source-1-800.json",
+      "sha256": "75c45e0ce7e4681d65f61e009cbe569954d462da6bf61b5ae9be3a2a684217ed",
+      "rows": 800
+    },
+    {
+      "file": "source-2-0.json",
+      "sha256": "55875f456fbcde993a5640486279baf2224f607fd44cda859547613fd4e9039a",
+      "rows": 800
+    },
+    {
+      "file": "source-2-1600.json",
+      "sha256": "aeb9c53113d4e48030b78a7b68241436145b4ed8f551500a794d19ae899c215c",
+      "rows": 800
+    },
+    {
+      "file": "source-2-2400.json",
+      "sha256": "2d12cb7d2365a535b595f389c81e52f06e32f1ec787e01952b831c740cc5f8a9",
+      "rows": 625
+    },
+    {
+      "file": "source-2-800.json",
+      "sha256": "c5e56f770c37840efe88ff85788e3702d19ab556f84ccc25243a0cfd09bfff6e",
+      "rows": 800
+    },
+    {
+      "file": "source-3-0.json",
+      "sha256": "963be5c467fae30bdb3e30e066eb7317646f4d13c9fa1e168de7e9d224fc89cd",
+      "rows": 800
+    },
+    {
+      "file": "source-3-1600.json",
+      "sha256": "3047490292f1329bb8ce121755cb3ef4e0b7562187924afa247e4fcd3939b097",
+      "rows": 800
+    },
+    {
+      "file": "source-3-2400.json",
+      "sha256": "a0d6765713839a4f73ac18bd5137832addf0105c8582d63befbecb63a124e37a",
+      "rows": 702
+    },
+    {
+      "file": "source-3-800.json",
+      "sha256": "e8a9f24aca6dee9b0b97e9e34d8fa510f585c14a836dca0db49149b88de44e10",
+      "rows": 800
+    },
+    {
+      "file": "source-4-0.json",
+      "sha256": "7744d62983a38aaa76313aaccd1d3af112bb75de1b8674181d469b5ac4f8c068",
+      "rows": 800
+    },
+    {
+      "file": "source-4-1600.json",
+      "sha256": "a94b40a7b05b719ff41f254a059ea457ef2510c4f0f25c78b2d0b91bc12317c7",
+      "rows": 800
+    },
+    {
+      "file": "source-4-2400.json",
+      "sha256": "e65e2d701712cf82bda1fa091dde1ddced32555827f20719df6a05511ef66a38",
+      "rows": 684
+    },
+    {
+      "file": "source-4-800.json",
+      "sha256": "17d223a55053456e392ced66f946e2d048e29d404704297bc843cc18becdc113",
+      "rows": 800
+    },
+    {
+      "file": "source-5-0.json",
+      "sha256": "d04f322d8a02039824a030ba6f6cc4492903bf0d5d34f66bd194942f26a5de82",
+      "rows": 800
+    },
+    {
+      "file": "source-5-1600.json",
+      "sha256": "71acfb47ffaa3cbb4ab844584740b2dcd1dbc1d09d81dffcaa8080d5962a8752",
+      "rows": 800
+    },
+    {
+      "file": "source-5-2400.json",
+      "sha256": "61808225b7be0bfdd4b15db1855093e923505def3af79724c79b268e0be3b846",
+      "rows": 671
+    },
+    {
+      "file": "source-5-800.json",
+      "sha256": "2fc2bf7d49440f2cefb953544cdab5518690f8224b64af01c914b07c5fb2dbe1",
+      "rows": 800
+    }
+  ],
+  "rows": 18438,
+  "research_only": true,
+  "execution_authorized": false,
+  "method": {
+    "hypothesis": "Fixed EURUSD London opening-range continuation; no parameter fitting or retuning.",
+    "range": "08:00\u201310:00 Europe/London with DST, use completed 08 and 09 hourly high/low",
+    "entry": "First close at 11 or 12 outside range, next hourly open (zero-latency proxy); at most one trade per calendar date",
+    "exit": "Opposite range edge stop; adverse opening gaps exit at that open; otherwise stop at first touched level, or 16:00 London close. No same signal-candle trades, no targets, no rollover.",
+    "session_coverage": "Require complete 08\u201315 London hourly bars and report all missing weekdays; no holiday calendar or bid/ask verification.",
+    "costs": "2bp total round trip base, 4/8bp stress; 0bp gross diagnostic only. Provider OHLC quotation side unknown; spread, slippage and commission not independently observed.",
+    "risk": "1% equity notional allocated per trade, unlevered; no martingale. Return, maximum drawdown, annualized Sharpe/Sortino/Calmar calculated on daily equity proxy, not actual broker account. Annualization 252 sessions, zero risk-free; Kelly binary average-payoff estimate diagnostic only, no sizing authorization.",
+    "uncertainty": "3000 circular blocks of 5 completed trading sessions, seed 72619; conditional per-trade net return percentile interval; missing sessions excluded transparently.",
+    "locked_gate": "n>=100, net expectancy>0, 95% lower bound>0, PF>1.2 at 2bp AND net expectancy>0 at 4bp. No retuning or live promotion.",
+    "windows": [
+      [
+        "2024-01-01",
+        "2024-06-30"
+      ],
+      [
+        "2024-07-01",
+        "2024-12-31"
+      ],
+      [
+        "2025-01-01",
+        "2025-06-30"
+      ],
+      [
+        "2025-07-01",
+        "2025-12-31"
+      ],
+      [
+        "2026-01-01",
+        "2026-06-30"
+      ],
+      [
+        "2026-07-01",
+        "2026-12-27"
+      ]
+    ],
+    "provider_params": {
+      "asset_class": "forex",
+      "symbol": "EURUSD",
+      "multiplier": 1,
+      "timespan": "hour",
+      "sort": "asc",
+      "limit": 5000,
+      "offset": 0
+    },
+    "source_rows_by_window": [
+      3064,
+      3092,
+      3025,
+      3102,
+      3084,
+      3071
+    ],
+    "raw_manifest": "sha256 of each local JSON array chunk written with trailing newline; content preserved, source raw not redistributed."
+  },
+  "development": {
+    "complete_sessions": 514,
+    "missing_weekdays": [
+      "2024-01-01",
+      "2024-12-24",
+      "2024-12-25",
+      "2024-12-31",
+      "2025-01-01",
+      "2025-04-28",
+      "2025-12-24",
+      "2025-12-25",
+      "2025-12-31"
+    ],
+    "first": "2024-01-02",
+    "last": "2025-12-30",
+    "costs": {
+      "0": {
+        "n": 213,
+        "win_rate": 0.4460093896713615,
+        "net_expectancy_bps": 0.7171794965955364,
+        "profit_factor": 1.0812429124946563,
+        "max_drawdown": 0.00032707414822408243,
+        "account_proxy_return": 0.00015270725495675208,
+        "sharpe": 0.29957680532130926,
+        "sortino": 0.5222427146189123,
+        "calmar": 0.22889376962392752,
+        "kelly": 0.029986837718539494,
+        "ci95_bps": [
+          -2.6470650825943696,
+          4.270906273263091
+        ]
+      },
+      "2": {
+        "n": 213,
+        "win_rate": 0.41784037558685444,
+        "net_expectancy_bps": -1.282820503404464,
+        "profit_factor": 0.8711591151492009,
+        "max_drawdown": 0.0004843963047507227,
+        "account_proxy_return": -0.00027326718006515094,
+        "sharpe": -0.5355567681936706,
+        "sortino": -0.8560791936792028,
+        "calmar": -0.2766013691403915,
+        "kelly": -0.061796889662091625,
+        "ci95_bps": [
+          -4.64706508259437,
+          2.2709062732630905
+        ]
+      },
+      "4": {
+        "n": 213,
+        "win_rate": 0.38967136150234744,
+        "net_expectancy_bps": -3.2828205034044644,
+        "profit_factor": 0.7056355658853791,
+        "max_drawdown": 0.0008338794978990371,
+        "account_proxy_return": -0.0006990610399799646,
+        "sharpe": -1.364437411347888,
+        "sortino": -2.016786841411608,
+        "calmar": -0.4110802584143794,
+        "kelly": -0.16255613430622434,
+        "ci95_bps": [
+          -6.647065082594371,
+          0.27090627326309075
+        ]
+      },
+      "8": {
+        "n": 213,
+        "win_rate": 0.3145539906103286,
+        "net_expectancy_bps": -7.282820503404463,
+        "profit_factor": 0.46941133139094976,
+        "max_drawdown": 0.0016220917929253842,
+        "account_proxy_return": -0.0015501073392034659,
+        "sharpe": -2.9667192365496655,
+        "sortino": -3.837816746650407,
+        "calmar": -0.4687005276761255,
+        "kelly": -0.3555491142257836,
+        "ci95_bps": [
+          -10.64706508259437,
+          -3.729093726736909
+        ]
+      }
+    }
+  },
+  "locked": {
+    "complete_sessions": 256,
+    "missing_weekdays": [
+      "2026-01-01"
+    ],
+    "first": "2026-01-02",
+    "last": "2026-12-25",
+    "costs": {
+      "0": {
+        "n": 127,
+        "win_rate": 0.4645669291338583,
+        "net_expectancy_bps": -0.8229451904679875,
+        "profit_factor": 0.8897876157500088,
+        "max_drawdown": 0.00027603241432183623,
+        "account_proxy_return": -0.00010452909086944295,
+        "sharpe": -0.511183140471335,
+        "sortino": -0.760086374718825,
+        "calmar": -0.37276748134281323,
+        "kelly": -0.057542977669318984,
+        "ci95_bps": [
+          -3.6483905212909074,
+          2.215798241364085
+        ]
+      },
+      "2": {
+        "n": 127,
+        "win_rate": 0.41732283464566927,
+        "net_expectancy_bps": -2.822945190467988,
+        "profit_factor": 0.6714407867717386,
+        "max_drawdown": 0.00047967253875302873,
+        "account_proxy_return": -0.0003584707515283947,
+        "sharpe": -1.743611878565346,
+        "sortino": -2.3616437372412227,
+        "calmar": -0.7356490227750977,
+        "kelly": -0.2042105051029353,
+        "ci95_bps": [
+          -5.648390521290908,
+          0.21579824136408463
+        ]
+      },
+      "4": {
+        "n": 127,
+        "win_rate": 0.36220472440944884,
+        "net_expectancy_bps": -4.822945190467988,
+        "profit_factor": 0.5088857902588197,
+        "max_drawdown": 0.0007055397937107966,
+        "account_proxy_return": -0.0006123484267708257,
+        "sharpe": -2.944374905550664,
+        "sortino": -3.6741464741050747,
+        "calmar": -0.8543577162603763,
+        "kelly": -0.349555618172,
+        "ci95_bps": [
+          -7.648390521290907,
+          -1.7842017586359153
+        ]
+      },
+      "8": {
+        "n": 127,
+        "win_rate": 0.29133858267716534,
+        "net_expectancy_bps": -8.822945190467987,
+        "profit_factor": 0.2962685053175336,
+        "max_drawdown": 0.001157122548110956,
+        "account_proxy_return": -0.0011199118849783973,
+        "sharpe": -5.177455740056779,
+        "sortino": -5.651976291330936,
+        "calmar": -0.9527278788158714,
+        "kelly": -0.6920213676655671,
+        "ci95_bps": [
+          -11.648390521290908,
+          -5.784201758635915
+        ]
+      }
+    }
+  },
+  "qualified": false
+}

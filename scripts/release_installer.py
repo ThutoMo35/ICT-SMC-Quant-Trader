@@ -203,7 +203,10 @@ def install(parent, data, models, token=None, historical_data=False):
             if not node or not npm:
                 raise RuntimeError("Node.js and npm are required for APEX desktop installation")
             run([py, "-m", "pip", "install", "pywebview==5.4"], token, env)
-            run([npm, "--prefix", src / "frontend", "ci"], token, env)
+            run([npm, "--prefix", src / "frontend", "ci", "--include=dev"], token, env)
+            # Audit the complete actual frontend install, including build tooling.
+            # Nonzero (advisory, offline, or audit failure) blocks activation.
+            run([npm, "--prefix", src / "frontend", "audit", "--include=dev", "--audit-level=high"], token, env)
             run([npm, "--prefix", src / "frontend", "run", "build"], token, env)
             if not (src / "frontend" / ".next" / "BUILD_ID").is_file():
                 raise RuntimeError("APEX build missing")
@@ -218,7 +221,7 @@ def install(parent, data, models, token=None, historical_data=False):
         else:
             history_status = "skipped"
         check_cancel(token)
-        state = {"dependency_audit": "passed", "optional_media": "not_installed_by_default", "historical_data": history_status, "release": release.name, "data": str(data), "models": str(models), "hardware": info, "xgboost": status}
+        state = {"frontend_dependency_audit": "passed_high_threshold" if os.name == "nt" else "not_applicable", "dependency_audit": "passed", "optional_media": "not_installed_by_default", "historical_data": history_status, "release": release.name, "data": str(data), "models": str(models), "hardware": info, "xgboost": status}
         atomic_json(release / "validated.json", state)
         atomic_json(base / "active.json", state)
         activated = True
