@@ -137,10 +137,16 @@ def engineer_features(
 
 
 def fractional_difference(values: Iterable[float], order: float, *,
-                          threshold: float = 1e-5, max_weights: int = 1000) -> list[float]:
-    """Fixed-width fractional differencing; weights are truncated by magnitude."""
+                          threshold: float = 1e-5, max_weights: int = 1000,
+                          full_window: bool = False) -> list[float | None]:
+    """Fixed-width fractional differencing; weights truncated by magnitude.
+
+    With full_window=True, early partial-window observations are unavailable.
+    The default retains the older partial-window feature for compatibility.
+    No stationarity or predictive efficacy is implied.
+    """
     data = list(values)
-    if not 0 <= order <= 1 or not 0 < threshold < 1 or max_weights < 1:
+    if not 0 <= order <= 1 or not 0 < threshold < 1 or max_weights < 1 or not all(isfinite(v) for v in data):
         raise ValueError("invalid fractional-difference parameters")
     weights = [1.0]
     for k in range(1, max_weights):
@@ -151,7 +157,8 @@ def fractional_difference(values: Iterable[float], order: float, *,
     out = []
     for i in range(len(data)):
         n = min(i + 1, len(weights))
-        out.append(sum(weights[j] * data[i - j] for j in range(n)))
+        out.append(None if full_window and n < len(weights) else
+                   sum(weights[j] * data[i - j] for j in range(n)))
     return out
 
 

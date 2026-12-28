@@ -47,3 +47,10 @@ class PipelineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+def test_strict_fixed_width_fractional_difference_has_no_partial_warmup_or_future():
+    from ict_smc_quant.data_pipeline import fractional_difference
+    xs=[1.,2.,3.,4.,5.,6.]
+    a=fractional_difference(xs, .5, threshold=.07, full_window=True)
+    assert a[:2]==[None,None] and a[2] is not None
+    assert a==fractional_difference(xs+[9999.],.5,threshold=.07,full_window=True)[:len(xs)]

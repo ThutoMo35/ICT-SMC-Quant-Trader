@@ -38,10 +38,21 @@ GROUPS={
  107:("risk_governance","verified_account_and_operational_evidence"),108:("systems_intelligence","measured_infrastructure"),
  109:("adversarial_intelligence","lawful_market_observations"),110:("quant_theory","causal_and_statistical_assumptions"),
  111:("learning_intelligence","frozen_hypotheses_and_independent_validation"),
+ 112:("order_flow","sequenced_venue_order_book_and_trade_data"),
+ 113:("options_volatility","point_in_time_option_chains_greeks_and_contracts"),
+ 114:("macro_carry","point_in_time_cross_asset_macro_funding_and_liquidity"),
+ 115:("ml_alternative_data","licensed_point_in_time_text_and_behavioral_data"),
+ 116:("crypto_onchain","verified_chain_state_contracts_and_venue_data"),
+ 117:("risk_governance","verified_account_portfolio_and_treasury_records"),
 }
 # Multiple concepts may use one existing implementation; this does not make
 # their separately specified strategies interchangeable or separately routed.
 MAP=(
+ (r"fractional differentiation|fractional differencing","data_intelligence","data_pipeline.fractional_difference","shared_component"),
+ (r"multi-asset tick synchronization|point-in-time alignment","data_intelligence","data_pipeline","shared_component"),
+ (r"cumulative volume delta|footprint diagonal imbalance|stacked imbalance","order_flow","footprint.footprint","shared_component"),
+ (r"realized spread|effective spread vs|wire-to-fill attribution","execution_tactics","execution_diagnostic","reference_only"),
+ (r"stop-loss cluster mapping","ict_smc","structure_context.top_down_context","shared_component"),
  (r"deflated sharpe|probabilistic sharpe|minimum track record length","validation_intelligence","validation.selection_bias_report","implemented_diagnostic"),
  (r"probability of backtest overfitting|combinatorially symmetric","validation_intelligence","validation.cscv_overfitting","implemented_diagnostic"),
  (r"combinatorial purged|purged k-fold|purged cross-validation|embargo","validation_intelligence","validation.purged_walk_forward","shared_component"),
@@ -102,8 +113,8 @@ MAP=(
  (r"fx last-look|fx ecn last-look","execution_tactics","last_look_reference","unsupported_market_or_data"),
  (r"cross-listed dual|adr vs. local","arbitrage","cross_listing_spread_reference","unsupported_market_or_data"),
 )
-EXCLUDE=re.compile(r"front-runn|mev sandwich|mev atomic backrunning|momentum ignition|sybil farming|sports betting|prediction market|queue jumping|memecoin bonding curve sniping",re.I)
-UNSUPPORTED={2,5,6,7,8,10,11,12,14,16,18,20,21,27,28,29,30,33,34,36,38,39,40,43,44,46,105}
+EXCLUDE=re.compile(r"front-runn|mev sandwich|mev atomic backrunning|momentum ignition|sybil farming|sports betting|prediction market|queue[- ]jump(?:ing)?|memecoin bonding curve sniping",re.I)
+UNSUPPORTED={2,5,6,7,8,10,11,12,14,16,18,20,21,27,28,29,30,33,34,36,38,39,40,43,44,46,105,112,113,114,115,116,117}
 
 
 def normalized(name):
@@ -121,8 +132,16 @@ def import_records(rows):
         if key in by:
             entry=by[key]
             different=entry["name"]!=name or entry["source_description"]!=row["description"]
-            if different and any(x["group"]==group for x in entry["source_refs"]):
-                raise ValueError("conflicting same-group definition requires review")
+            # Compare with the definition previously supplied in this group,
+            # not merely the primary definition from a different pillar.
+            variants = {tuple(sorted(v["source"].items())): (v["name"], v["description"])
+                        for v in entry.get("definition_variants", [])}
+            for previous in entry["source_refs"]:
+                if previous["group"] == group:
+                    previous_definition = variants.get(tuple(sorted(previous.items())),
+                        (entry["name"], entry["source_description"]))
+                    if previous_definition != (name, row["description"]):
+                        raise ValueError(f"conflicting same-group definition requires review: {name}")
             if different:
                 entry.setdefault("definition_variants",[]).append({"name":name,"description":row["description"],"source":source})
                 entry["requires_definition_review"]=True
@@ -160,7 +179,7 @@ def write_sharded(out,path,chunk_size=400):
         (path.parent/name).write_bytes(raw)
         parts.append(dict(file=name,sha256=sha256(raw).hexdigest(),count=len(rows)))
     meta["parts"]=parts
-    path.write_text(json.dumps(meta,separators=(",",":"),allow_nan=False)+"\n",encoding="utf-8")
+    path.write_bytes((json.dumps(meta,separators=(",",":"),allow_nan=False)+"\n").encode("utf-8"))
 
 
 if __name__=="__main__":

@@ -27,8 +27,9 @@ def purged_walk_forward(
 
     label_end_indices[i] is the final observation consumed by label i. The
     training sample is purged when its label interval reaches the test window.
-    An embargo removes observations immediately after each test window from
-    later training windows. No random shuffling is performed.
+    For strictly past-only training, embargo is a gap BEFORE each test.
+    A training label must also finish before that gap. Unlike symmetric
+    purged K-fold, no future rows are ever used in training.
     """
     if n_samples < 1 or min_train_size < 1 or test_size < 1 or embargo < 0:
         raise ValueError("invalid walk-forward dimensions")
@@ -39,7 +40,7 @@ def purged_walk_forward(
         raise ValueError("label_end_indices must contain one integer per sample")
     if any(x < i or x >= n_samples for i, x in enumerate(ends)):
         raise ValueError("each label end must be >= its sample index and < n_samples")
-    stride = step or test_size
+    stride = test_size if step is None else step
     if stride < 1:
         raise ValueError("step must be >= 1")
     folds = []
@@ -49,11 +50,10 @@ def purged_walk_forward(
         test = tuple(range(test_start, test_stop))
         purged, embargoed, train = [], [], []
         embargo_start = max(0, test_start - embargo)
-        embargo_stop = min(n_samples, test_stop + embargo)
         for i in range(test_start):
             if ends[i] >= test_start:
                 purged.append(i)
-            elif embargo and embargo_start <= i < embargo_stop:
+            elif embargo and ends[i] >= embargo_start:
                 embargoed.append(i)
             else:
                 train.append(i)

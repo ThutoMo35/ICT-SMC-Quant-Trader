@@ -28,3 +28,11 @@ class ValidationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+def test_past_only_gap_applies_to_label_end_not_only_start():
+    ends=list(range(30))
+    ends[5]=9
+    ends[6]=8
+    fold=purged_walk_forward(30,min_train_size=10,test_size=5,label_end_indices=ends,embargo=2)[0]
+    assert {5,6}.issubset(fold.embargoed_indices)
+    assert all(ends[i]<8 for i in fold.train_indices)

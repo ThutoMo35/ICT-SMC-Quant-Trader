@@ -103,7 +103,7 @@ def replay(hourly, funding, timeframe, rule):
         exposure=min(1.,.005/(risk/entry))
         gross=d*(price-entry)/entry
         outcomes={str(c):log1p(exposure*(gross-c/10000-funding_cost)) for c in COSTS}
-        records.append({"at":at,"direction":d,"reason":reason,"ambiguous":ambiguous,
+        records.append({"at":at,"signal_index":i,"signal_available_at":b[i].received_at,"entry_at":entry_bar.timestamp,"direction":d,"reason":reason,"ambiguous":ambiguous,
             "gross_unit_return":gross,"funding_stress":funding_cost,"exposure":exposure,
             "log_account_proxy":outcomes})
         # Cannot reenter before the full exit hour ends.
