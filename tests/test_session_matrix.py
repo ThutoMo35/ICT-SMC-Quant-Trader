@@ -40,3 +40,12 @@ def test_central_readiness_is_not_a_promotion_gate():
     assert "model_training_unavailable_or_insufficient" in r["needs"]
     assert "data_gaps_require_venue_calendar_and_quote_validation" in r["needs"]
     assert not r["promotion_allowed"] and not r["execution_authorized"]
+
+
+def test_central_learning_report_exposes_prior_viewed_deficits():
+    from ict_smc_quant.internal_intelligence import optimization_needs_check
+    r=optimization_needs_check({"cells":[]},{"variants":{}})
+    a=r["historical_learning_audit"]
+    assert a["prior_viewed_development"] and not a["execution_authorized"]
+    assert "historical_supervised_and_hybrid_models_do_not_beat_prior" in r["needs"]
+    assert "historical_sequence_and_lora_models_do_not_beat_simple_mean" in r["needs"]

@@ -217,3 +217,108 @@ def session_feature_ablation(bars, *, start, validation, holdout, end, resources
           "test_brier":float(brier_score_loss(ys["test"],tp)),"base_rate_brier":float(brier_score_loss(ys["test"],np.full(len(tp),np.mean(ys["train"])))), "metrics":metrics}
     return dict(status="research_only",instrument=b[0].instrument,venue=b[0].venue,
         counts={k:len(v) for k,v in splits.items()},variants=variants,epochs=epochs,promotion_allowed=False,execution_authorized=False)
+
+
+def supervised_unsupervised_review(train, test, *, cutoff, resources):
+    """Research-only learning comparison on resolved, chronological feature rows.
+
+    Each row contains (signal/exit receipt dict, features, binary cost-net label).
+    Unsupervised transforms fit only on prior rows. No trade authority or
+    automatic model promotion. SVM margins are not treated as probabilities.
+    """
+    from datetime import timedelta
+    from math import isfinite
+    if resources.get("training_allowed") is not True:
+        return {"status":"deferred_resource_limits","execution_authorized":False}
+    if cutoff.utcoffset() != timedelta(0) or not 100<=len(train)<=50000 or not 30<=len(test)<=50000:
+        raise ValueError("invalid review window or sample size")
+    from sklearn.metrics import accuracy_score,balanced_accuracy_score,brier_score_loss,log_loss
+    from threadpoolctl import threadpool_limits
+    import numpy as np
+    def unpack(rows, training):
+        last=None
+        for r,x,y in rows:
+            t,e=r["signal_available_at"],r["at"]
+            if (t.utcoffset()!=timedelta(0) or e.utcoffset()!=timedelta(0) or e<t
+                or last is not None and t<=last
+                or training and e>=cutoff-timedelta(hours=24)
+                or not training and t<cutoff or y not in (0,1)
+                or not x or not all(isfinite(v) for v in x)):
+                raise ValueError("unresolved, overlapping cutoff, invalid or unordered sample")
+            last=t
+        x=np.asarray([v for _,v,_ in rows],dtype=float)
+        if x.ndim!=2 or not 1<=x.shape[1]<=64:
+            raise ValueError("invalid feature shape")
+        return x,np.asarray([y for _,_,y in rows],dtype=int)
+    a,ya=unpack(train,True);b,yb=unpack(test,False)
+    if a.shape[1]!=b.shape[1] or len(set(ya))!=2 or len(set(yb))!=2:
+        raise ValueError("two-class matched evaluation required")
+    prior=float(ya.mean());threshold=.55
+    def score(p,label):
+        result=dict(accuracy=float(accuracy_score(yb,label)),balanced_accuracy=float(balanced_accuracy_score(yb,label)))
+        if p is not None:
+            result.update(brier=float(brier_score_loss(yb,p)),log_loss=float(log_loss(yb,p,labels=[0,1])),
+                          accepted=int(np.sum(p>=threshold)))
+        return result
+    def evaluate(name,model,x,z):
+        model.fit(x,ya)
+        pred=model.predict(z)
+        if hasattr(model,"predict_proba"):
+            pp=model.predict_proba(z)[:,list(model.classes_).index(1)]
+        else:pp=None
+        result=dict(score=score(pp,pred),positive_predictions=int(sum(pred==1)))
+        if name=="neural_network":
+            result["iterations"]=int(model.steps[-1][1].n_iter_)
+            result["iteration_cap_reached"]=bool(model.steps[-1][1].n_iter_>=50)
+        return result
+    with threadpool_limits(limits=1):
+        supervised={}
+        for key in ("svm","knn","neural_network","logistic_regression"):
+            model=build(key,resources,seed=17)
+            if key=="neural_network":
+                model.set_params(mlpclassifier__activation="relu",mlpclassifier__max_iter=50,
+                                 mlpclassifier__batch_size=min(64,resources.get("batch_size",64),len(a)),
+                                 mlpclassifier__shuffle=False)
+            supervised[key]=evaluate(key,model,a,b)
+        # Fit KMeans and PCA using the same training rows, never recompute
+        # centroids or normalization on evaluation data.
+        clusters=build("kmeans",resources,seed=17).fit(a)
+        pca=build("pca",resources,seed=17).fit(a)
+        anomaly=build("isolation_forest",resources,seed=17).fit(a)
+        ca,cb=clusters.predict(a),clusters.predict(b)
+        pa,pb=pca.transform(a),pca.transform(b)
+        counts_a=np.bincount(ca,minlength=3);counts_b=np.bincount(cb,minlength=3)
+        # Cluster identity is a regime descriptor, never a trade direction.
+        unsupervised=dict(train_cluster_counts=counts_a.tolist(),test_cluster_counts=counts_b.tolist(),
+             cluster_distribution_l1=float(np.abs(counts_a/len(a)-counts_b/len(b)).sum()),
+             pca_components=int(pa.shape[1]),pca_explained_variance=float(pca.steps[-1][1].explained_variance_ratio_.sum()),
+             train_anomaly_count=int((anomaly.predict(a)==-1).sum()),test_anomaly_count=int((anomaly.predict(b)==-1).sum()))
+        za=np.column_stack([a,pa,np.eye(3)[ca]])
+        zb=np.column_stack([b,pb,np.eye(3)[cb]])
+        hybrid=evaluate("regime_logistic",build("logistic_regression",resources,seed=17),za,zb)
+    from .mathematical_diagnostics import group_comparison,causal_vector_trajectory,set_diagnostics
+    # Train-fitted clusters are descriptive group labels, not trading signals.
+    math_report={}
+    if all("log_account_proxy" in r and "entry_at" in r for r,_,_ in test):
+        names=[str(int(v)) for v in cb]
+        net=[r["log_account_proxy"]["20"] for r,_,_ in test]
+        duration=[(r["at"]-r["entry_at"]).total_seconds() for r,_,_ in test]
+        try:
+            math_report["anova"]=group_comparison(names,net)
+            math_report["manova"]=group_comparison(names,list(zip(net,duration)),multivariate=True)
+        except ValueError as exc:
+            math_report["group_statistics_unavailable"]=str(exc)
+    keys=[f"feature_{i}" for i in range(a.shape[1])]
+    scales=dict(zip(keys,map(float,np.maximum(np.std(a,axis=0),1e-12))))
+    recent=[(r["signal_available_at"],r["signal_available_at"],dict(zip(keys,x))) for r,x,_ in test[-10:]]
+    math_report["feature_trajectory"]=causal_vector_trajectory(recent,as_of=recent[-1][0],feature_scales=scales)
+    base_brier=float(brier_score_loss(yb,np.full(len(b),prior)))
+    req={"matched_history","prior_relative_predictive_improvement","positive_independent_profit","broker_demo_verified"}
+    obs={"matched_history"}
+    if hybrid["score"]["brier"]<base_brier:obs.add("prior_relative_predictive_improvement")
+    math_report["evidence_sets"]=set_diagnostics(req,obs,{"live_authority"})
+    return dict(status="research_only",training_samples=len(a),evaluation_samples=len(b),
+        prior=prior,baseline=score(np.full(len(b),prior),np.full(len(b),int(prior>=.5))),
+        supervised=supervised,unsupervised=unsupervised,hybrid=hybrid,mathematics=math_report,
+        promotion_allowed=False,execution_authorized=False,
+        limitations="Historical diagnostic; predictive scores not trade profit. SVM uses class labels only, not calibrated probabilities.")

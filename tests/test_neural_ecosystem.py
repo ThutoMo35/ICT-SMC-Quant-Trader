@@ -70,3 +70,8 @@ class NeuralEcosystemTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_user_sequence_aliases_reuse_canonical_models():
+    assert resolve_architecture_key("long_gru")=="gru"
+    assert resolve_architecture_key("qnn")=="quantum_hybrid"

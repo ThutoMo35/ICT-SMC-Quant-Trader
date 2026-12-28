@@ -1,0 +1,137 @@
+{
+  "protocol": "prior-viewed-learning-audit-v1",
+  "prior_viewed_development": true,
+  "execution_authorized": false,
+  "promotion_allowed": false,
+  "scope": "BTCUSDT USD-M H1; already examined historical windows; no actual orders",
+  "supervised_samples": [
+    593,
+    579
+  ],
+  "sequence_samples": [
+    391,
+    212,
+    593
+  ],
+  "prior_brier": 0.23402790497478076,
+  "supervised": {
+    "svm": {
+      "accuracy": 0.614853195164076,
+      "balanced_accuracy": 0.4981143692757639
+    },
+    "knn": {
+      "accuracy": 0.5354058721934369,
+      "balanced_accuracy": 0.5000384822596783,
+      "brier": 0.27882556131260794,
+      "log_loss": 1.514286347403936,
+      "accepted": 212
+    },
+    "neural_network": {
+      "accuracy": 0.5906735751295337,
+      "balanced_accuracy": 0.5113715077349342,
+      "brier": 0.24200886256314616,
+      "log_loss": 0.6778107081532811,
+      "accepted": 41
+    },
+    "logistic_regression": {
+      "accuracy": 0.6113989637305699,
+      "balanced_accuracy": 0.5189332717617179,
+      "brier": 0.23907664719414506,
+      "log_loss": 0.6716207797058492,
+      "accepted": 30
+    }
+  },
+  "hybrid": {
+    "accuracy": 0.5993091537132987,
+    "balanced_accuracy": 0.5044639421226814,
+    "brier": 0.23927568484648334,
+    "log_loss": 0.6721100693611628,
+    "accepted": 28
+  },
+  "unsupervised": {
+    "train_cluster_counts": [
+      105,
+      249,
+      239
+    ],
+    "test_cluster_counts": [
+      111,
+      243,
+      225
+    ],
+    "cluster_distribution_l1": 0.029288154549187845,
+    "pca_components": 6,
+    "pca_explained_variance": 0.9592139332478109,
+    "train_anomaly_count": 77,
+    "test_anomaly_count": 130
+  },
+  "sequence": {
+    "gru": {
+      "mae": 46.86839348512223,
+      "baseline_mae": 44.664781886778044
+    },
+    "lstm": {
+      "mae": 46.83873968040314,
+      "baseline_mae": 44.664781886778044
+    },
+    "cnn": {
+      "mae": 46.75550451232202,
+      "baseline_mae": 44.664781886778044
+    },
+    "gru_lora": {
+      "mae": 46.868016816296006,
+      "baseline_mae": 44.664781886778044
+    }
+  },
+  "mathematical_diagnostics": {
+    "anova": {
+      "version": "mathematical-diagnostics-v1",
+      "test": "ANOVA_F",
+      "statistic": 1.6115435864874144,
+      "sample_size": 579,
+      "outcome_dimension": 1,
+      "group_counts": {
+        "2": 225,
+        "1": 243,
+        "0": 111
+      },
+      "df_between": 2,
+      "df_residual": 576,
+      "permutation_p": null,
+      "inference": "descriptive_only",
+      "caution": "No predictive or causal evidence; historical data can be dependent and selected.",
+      "eta_squared": 0.005564500525532937
+    },
+    "manova": {
+      "version": "mathematical-diagnostics-v1",
+      "test": "MANOVA_Pillai",
+      "statistic": 0.006029184341967246,
+      "sample_size": 579,
+      "outcome_dimension": 2,
+      "group_counts": {
+        "2": 225,
+        "1": 243,
+        "0": 111
+      },
+      "df_between": 2,
+      "df_residual": 576,
+      "permutation_p": null,
+      "inference": "descriptive_only",
+      "caution": "No predictive or causal evidence; historical data can be dependent and selected.",
+      "pillai_upper_bound": 2
+    }
+  },
+  "source_evidence": [
+    {
+      "path": "docs/research/2026-12-28-learning-family-review.json",
+      "sha256": "e64733d795904ebc7d55d46e374ee926c9333bfe2e6351810105ad01729003f3"
+    },
+    {
+      "path": "docs/research/2026-12-28-sequence-family-review.json",
+      "sha256": "e8f44907d4307e9a8c4ebe8ed0583e123110c14b41efa48a2471dc9569146a9a"
+    }
+  ],
+  "contextual_exit_review": "fixture_contract_only",
+  "next": "no model qualified; independent net-profit test required",
+  "qnn_dqn": "numerical_fixture_prototypes_only"
+}

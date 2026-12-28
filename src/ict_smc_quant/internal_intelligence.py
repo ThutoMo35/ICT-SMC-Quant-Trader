@@ -107,10 +107,16 @@ def optimization_needs_check(matrix, ablation, selection_bias=None):
         needs.append("calibration_and_regularization_before_complexity")
     if any(x["later_trades"]<20 for x in model_checks):needs.append("insufficient_later_trade_evidence")
     if matrix.get("segments",1)>1:needs.append("data_gaps_require_venue_calendar_and_quote_validation")
+    learning=bundled_learning_family_audit()
+    if not any(v.get("brier",1.)<learning["prior_brier"] for v in (*learning["supervised"].values(),learning["hybrid"])):
+        needs.append("historical_supervised_and_hybrid_models_do_not_beat_prior")
+    if not any(v["mae"]<v["baseline_mae"] for v in learning["sequence"].values()):
+        needs.append("historical_sequence_and_lora_models_do_not_beat_simple_mean")
+    needs.append("contextual_exit_learning_requires_verified_paired_quote_cost_receipts")
     needs.extend(("multiple_testing_adjustment_required","independent_untouched_future_paper_required","real_bid_ask_fee_funding_contract_required"))
     return dict(status="research_not_ready_for_promotion",qualified_cells=len(accepted),needs=needs,
                 best_exploratory_rules=[dict(strategy=x["strategy"],later_mean_bps_12=x["test"]["12"]["mean_bps"],n=x["test"]["12"]["n"]) for x in candidates[:3]],
-                model_checks=model_checks,execution_authorized=False,promotion_allowed=False)
+                model_checks=model_checks,historical_learning_audit=learning,execution_authorized=False,promotion_allowed=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,3 +157,16 @@ def fx_friction_review(evidence, estimates, *, instrument, venue, scope, as_of):
     return dict(result,status="advisory_cost_clear" if lower>hurdle else "below_full_cost_hurdle",
                 total_cost_bps=total,required_gross_lower_bps=hurdle,conservative_gross_lower_bps=lower,
                 conservative_net_lower_bps=lower-total,broker_costs_independently_verified=False)
+
+
+
+def bundled_learning_family_audit():
+    """Prior-viewed model evidence, not current forecasts or execution permission."""
+    from importlib.resources import files
+    import json
+    data=json.loads(files("ict_smc_quant").joinpath("resources/learning_family_audit.json").read_text(encoding="utf-8"))
+    if (data.get("protocol")!="prior-viewed-learning-audit-v1"
+        or data.get("prior_viewed_development") is not True or data.get("execution_authorized") is not False
+        or data.get("promotion_allowed") is not False):
+        raise ValueError("invalid historical learning evidence")
+    return data

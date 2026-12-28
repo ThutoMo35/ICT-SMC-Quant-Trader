@@ -224,6 +224,7 @@ _ARCHITECTURES = _ARCHITECTURES + _QUANT_SPECIALISTS
 ARCHITECTURE_ALIASES: Mapping[str, str] = MappingProxyType({
     "feedforward_neural_network": "mlp", "convolutional_neural_network": "cnn",
     "long_short_term_memory": "lstm", "gated_recurrent_unit": "gru",
+    "long_gru": "gru", "qnn": "quantum_hybrid", "quantum_neural_network": "quantum_hybrid",
     "bidirectional_gru": "bidirectional_gru", "wave_net": "wavenet",
     "bert_family": "bert", "text_to_text_transformer": "t5",
     "self_organizing_map": "som", "graph_attention_network": "gat",
