@@ -425,3 +425,19 @@ def test_pd_required_without_confirmed_range_abstains_before_forecast():
     r=cycle(runtime(),forecast=forbidden,require_pd_array=True)
     assert r["trace"]["reason"]=="pd_array_unqualified"
     assert not r["premium_discount_gate"]["execution_authorized"]
+
+
+def test_required_fx_governance_missing_evidence_abstains_before_risk():
+    rt=runtime()
+    result=cycle(rt,require_fx_model_review=True)
+    assert result["status"]=="abstain" and result["trace"]["reason"]=="fx_model_review_unqualified"
+    assert result["model_pool_review"]["status"]=="insufficient_resolved_history"
+    assert result["fx_friction_review"]["status"]=="cost_evidence_unavailable"
+    assert rt.book.snapshot.reserved_loss==0 and not rt.engine.events
+
+
+def test_invalid_optimizer_history_is_fail_closed():
+    rt=runtime()
+    result=cycle(rt,loss_history=[(T,{"numeric-fixture":0.})])
+    assert result["status"]=="abstain" and result["trace"]["reason"]=="invalid_model_pool_evidence"
+    assert not rt.engine.events

@@ -111,3 +111,43 @@ def optimization_needs_check(matrix, ablation, selection_bias=None):
     return dict(status="research_not_ready_for_promotion",qualified_cells=len(accepted),needs=needs,
                 best_exploratory_rules=[dict(strategy=x["strategy"],later_mean_bps_12=x["test"]["12"]["mean_bps"],n=x["test"]["12"]["n"]) for x in candidates[:3]],
                 model_checks=model_checks,execution_authorized=False,promotion_allowed=False)
+
+
+@dataclass(frozen=True, slots=True)
+class FXFrictionEvidence:
+    instrument: str
+    venue: str
+    side: str
+    horizon_bars: int
+    available_at: datetime
+    spread_bps: float
+    roundtrip_commission_bps: float
+    adverse_swap_bps: float
+    slippage_gap_reserve_bps: float
+    source: str
+
+def fx_friction_review(evidence, estimates, *, instrument, venue, scope, as_of):
+    """Conservative 2.5x full round-trip hurdle over explicit cost components.
+
+    Inputs are advisory observations from the caller, not independently
+    authenticated broker receipts. Missing costs cannot be interpreted as zero.
+    Uses side-relative bps, equally for BUY and SELL, not invented Kelly odds.
+    """
+    result=dict(status="cost_evidence_unavailable",execution_authorized=False,advisory_only=True)
+    if type(evidence) is not FXFrictionEvidence or not estimates:return result
+    if ((evidence.instrument,evidence.venue,evidence.side,evidence.horizon_bars)!=
+        (instrument,venue,scope.side,scope.horizon_bars) or evidence.available_at.utcoffset()!=timedelta(0)
+        or as_of.utcoffset()!=timedelta(0) or not as_of-timedelta(seconds=5)<=evidence.available_at<=as_of
+        or not isinstance(evidence.source,str) or not evidence.source.strip()):return result
+    costs=(evidence.spread_bps,evidence.roundtrip_commission_bps,evidence.adverse_swap_bps,evidence.slippage_gap_reserve_bps)
+    if any(type(v) not in (int,float) or not isfinite(v) or v<0 for v in costs) or not costs[0]>0:return result
+    total=sum(costs)
+    if not isfinite(total):return result
+    if any(type(m) is not ModelEstimate or m.scope!=scope or (m.instrument,m.venue)!=(instrument,venue)
+           or not isfinite(m.gross_bps) or not isfinite(m.uncertainty_bps) or m.uncertainty_bps<0
+           or not m.trained_through<m.available_at<=as_of for m in estimates):return result
+    lower=min(m.gross_bps-m.uncertainty_bps for m in estimates)
+    hurdle=2.5*total
+    return dict(result,status="advisory_cost_clear" if lower>hurdle else "below_full_cost_hurdle",
+                total_cost_bps=total,required_gross_lower_bps=hurdle,conservative_gross_lower_bps=lower,
+                conservative_net_lower_bps=lower-total,broker_costs_independently_verified=False)
