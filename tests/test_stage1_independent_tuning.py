@@ -35,7 +35,7 @@ def test_changed_development_receipt_rejected_before_data_access():
         evaluate(None,None,b"{}", "0"*64)
 
 def test_prior_brier_and_logloss_use_same_observed_validation_labels():
-    import numpy as np
+    np = pytest.importorskip("numpy")
     pytest.importorskip("sklearn")
     from scripts.independent_model_tuning import scores
     class Model:
