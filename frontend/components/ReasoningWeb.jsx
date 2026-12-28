@@ -185,7 +185,17 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
         // pointer-events:none (decorative), but this child re-enables events for itself only.
         const hit = mk('circle', { cx: n.x, cy: n.y, r: Math.max(rr + 13, 17), fill: 'transparent' })
         hit.style.pointerEvents = 'all'; hit.style.cursor = 'pointer'   // 'all' captures over a transparent fill ('auto' needs visible paint)
-        hit.addEventListener('click', () => onSelectRef.current && onSelectRef.current({ name: n.label, key: n.id, color: n.col }))
+        const select = () => onSelectRef.current?.({ name: n.label, key: n.id, color: n.col })
+        hit.setAttribute('role', 'button')
+        hit.setAttribute('tabindex', '0')
+        hit.setAttribute('aria-label', n.label)
+        hit.setAttribute('aria-haspopup', 'dialog')
+        hit.addEventListener('click', select)
+        hit.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select() } })
+        hit.addEventListener('focus', () => { hit.setAttribute('stroke', n.col); hit.setAttribute('stroke-width', '2') })
+        hit.addEventListener('blur', () => hit.removeAttribute('stroke'))
+        t.style.pointerEvents = 'all'; t.style.cursor = 'pointer'
+        t.addEventListener('click', select)
         nodesG.append(hit)
       })
       fire = (ids) => {
@@ -313,7 +323,7 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
       <svg ref={svgRef} width="100%" height="100%" viewBox={viewBox || "0 0 680 480"}
            preserveAspectRatio="xMidYMid meet"
            style={{ fontFamily: 'inherit', pointerEvents: 'none', overflow: 'visible' }}
-           role="img" aria-label="Apex reasoning web" />
+           role={onSelect ? "group" : "img"} aria-label="Apex reasoning web" />
     </>
   )
 }
