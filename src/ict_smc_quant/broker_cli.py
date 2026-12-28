@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 from pathlib import Path
 from getpass import getpass
@@ -24,7 +25,7 @@ def _credential_ref(terminal: str, server: str, login: str) -> str:
     return f"broker-credential-{digest}"
 
 
-def connect_interactive(*, check=False, state_dir=None) -> int:
+def connect_interactive(*, check=False, state_dir=None, show_password=False) -> int:
     raw_terminal = input("Terminal (MT5/MT4): ").strip().upper()
     try:
         terminal = TerminalKind(raw_terminal.lower())
@@ -41,7 +42,10 @@ def connect_interactive(*, check=False, state_dir=None) -> int:
     else:
         print("No directory match; continuing with the broker name you entered.")
 
-    server_name = input("Exact server name from the terminal (demo/live): ").strip()
+    server_name = input("Exact server name from MT5 (e.g. MetaQuotes-Demo, NOT demo): ").strip()
+    if server_name.casefold() in {"demo", "live", "unknown"}:
+        print("That is an account environment, not a server. Enter the exact name from MT5.")
+        return 2
     login = input("Trading account login: ").strip()
     if not all((broker_name, server_name, login)):
         print("Broker, exact server and account login are required.")
@@ -50,12 +54,16 @@ def connect_interactive(*, check=False, state_dir=None) -> int:
     if environment not in {"demo", "live", "unknown"}:
         print("Environment must be demo, live or unknown.")
         return 2
+    if environment == "live":
+        print("Live pairing is disabled.")
+        return 2
     if check and (terminal != TerminalKind.MT5 or environment != "demo"):
         print("Order-check requires an explicitly selected MT5 demo account.")
         return 2
     terminal_path = input("Terminal executable path (optional; press Enter to auto-detect): ").strip() or None
 
-    secret = getpass("Broker password (hidden input; never sent to ChatGPT): ")
+    secret = (input("Broker password (visible in local terminal): ") if show_password else
+              getpass("Broker password (hidden input; never sent to ChatGPT): "))
     if not secret:
         print("Password was empty; no credential was saved.")
         return 2
@@ -66,7 +74,7 @@ def connect_interactive(*, check=False, state_dir=None) -> int:
         vault.store_secret(credential_ref, secret)
     except Exception as exc:
         secret = None
-        print(f"Secure keychain storage failed; connection cancelled: {exc}")
+        print("Secure keychain storage failed; connection cancelled.")
         return 3
     secret = None
 
@@ -98,7 +106,9 @@ def connect_interactive(*, check=False, state_dir=None) -> int:
         print("Access mode: READ ONLY")
         print("No orders were submitted or modified.")
     print(result.message)
-    if not check:return 0
+    if not check:
+        service.disconnect(terminal)
+        return 0
     try:
         return check_interactive(adapters[terminal],config,state_dir)
     finally:
@@ -139,11 +149,32 @@ def check_interactive(adapter,config,state_dir):
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="ict-smc-broker")
-    parser.add_argument("command", choices=("connect","check"), nargs="?", default="connect")
+    parser.add_argument("command", choices=("connect","check","diagnose","diagnose-mcp"), nargs="?", default="connect")
     parser.add_argument("--state-dir",type=Path,help="Local persistent check evidence directory (required for check)")
+    parser.add_argument("--terminal-path", help="Exact MT5 executable path for credential-free IPC diagnosis")
+    parser.add_argument("--timeout-ms", type=int, default=15000, help="IPC diagnostic timeout (1000–60000 ms)")
+    parser.add_argument("--show-password", action="store_true", help="Opt-in local visible input for connect/check; never a password argument")
+    parser.add_argument("--mcp-port", type=int, default=22346, help="Native local terminal MCP port")
     args = parser.parse_args()
+    if args.command == "diagnose":
+        from .mt5_diagnostics import diagnose_ipc
+        try:
+            result = diagnose_ipc(terminal_path=args.terminal_path, timeout_ms=args.timeout_ms)
+        except ValueError as exc:
+            parser.error(str(exc))
+        print(json.dumps(result.as_dict(), indent=2))
+        raise SystemExit(0 if result.status == "ipc_demo_ready" else 4)
+    if args.command == "diagnose-mcp":
+        from .mt5_mcp import diagnose_native_mcp
+        if not 1 <= args.mcp_port <= 65535:
+            parser.error("MCP port must be 1–65535")
+        print("Native local MCP discovery only. No account operations or tool calls.")
+        key = getpass("Terminal MCP API key (hidden): ")
+        result = diagnose_native_mcp(port=args.mcp_port, api_key=key)
+        print(json.dumps(result, indent=2))
+        raise SystemExit(0 if result["status"] == "mcp_discovery_ready" else 4)
     if args.command=="check" and args.state_dir is None:parser.error("check requires --state-dir")
-    raise SystemExit(connect_interactive(check=args.command=="check",state_dir=args.state_dir))
+    raise SystemExit(connect_interactive(check=args.command=="check",state_dir=args.state_dir,show_password=args.show_password))
 
 
 if __name__ == "__main__":

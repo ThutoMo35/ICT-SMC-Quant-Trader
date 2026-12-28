@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Mapping, Protocol, Sequence
 from .broker_detection import account_detection,symbol_detection
+from .mt5_diagnostics import error_code, error_guidance
 
 
 class TerminalKind(str, Enum):
@@ -35,6 +36,7 @@ class BrokerProfile:
 
 # Brand hints only: the broker terminal remains authoritative for server selection.
 BROKER_DIRECTORY: tuple[BrokerProfile, ...] = (
+    BrokerProfile("metaquotes_demo", "MetaQuotes Demo", ("MetaQuotes", "MetaQuotes-Demo")),
     BrokerProfile("ic_markets", "IC Markets", ("icmarkets", "international capital markets")),
     BrokerProfile("pepperstone", "Pepperstone", ("pepper stone",)),
     BrokerProfile("exness", "Exness", ("exness group",)),
@@ -232,19 +234,21 @@ class MetaTrader5ReadOnlyAdapter:
 
     def connect_read_only(self, config: BrokerConnectionConfig,
                           secret_provider: SecretProvider) -> BrokerAccountSnapshot:
+        if config.account_label == "live":
+            raise RuntimeError("Live account pairing is disabled in this release")
+        if config.server_name.strip().casefold() in {"demo", "live", "unknown"}:
+            raise ValueError("Enter the exact server name shown in MT5, not an account environment label.")
         mt5 = self._library()
         password = secret_provider.get_secret(config.credential_ref)
         kwargs = {"login": int(config.login), "password": password, "server": config.server_name}
-        if config.terminal_path:
-            kwargs["path"] = config.terminal_path
-        initialized = False
+        args = (config.terminal_path,) if config.terminal_path else ()
         try:
-            if not mt5.initialize(**kwargs):
-                raise RuntimeError(f"MT5 handshake failed: {mt5.last_error()}")
-            initialized = True
+            if not mt5.initialize(*args, **kwargs):
+                code = error_code(mt5)
+                raise RuntimeError(f"MT5 handshake failed ({code}). {error_guidance(code)}")
             account = mt5.account_info()
             if account is None:
-                raise RuntimeError(f"MT5 connected but account_info unavailable: {mt5.last_error()}")
+                raise RuntimeError(f"MT5 connected but account_info unavailable ({error_code(mt5)})")
             if str(account.login) != str(config.login):
                 raise RuntimeError("MT5 returned a different account login; connection rejected")
             if str(account.server).casefold() != config.server_name.casefold():
@@ -268,8 +272,11 @@ class MetaTrader5ReadOnlyAdapter:
                 account_mode=account_mode,broker_detection=detection,
             )
         except Exception:
-            if initialized:
+            self._connected = False
+            try:
                 mt5.shutdown()
+            except Exception:
+                pass
             raise
         finally:
             kwargs.pop("password", None)

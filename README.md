@@ -79,6 +79,8 @@ ict-smc-broker-manager
 
 Open `http://127.0.0.1:8765`. MT5 demo pairing and the MT4 read-only demo EA bridge are supported as an integration scaffold. The MT4 EA source is in `mt4/ICTSMC_ReadOnlyBridge.mq4`; compile it in MetaEditor, allow WebRequest to the loopback manager URL, generate a pairing token in the UI and paste it into the EA inputs. Never expose the manager port outside loopback.
 
+For credential-free MT5 IPC diagnosis and an independent, authenticated native MCP discovery probe, see [MT5 connection diagnostics](docs/MT5_CONNECTION_DIAGNOSTICS.md). Neither diagnostic grants order authority.
+
 The manager has no trade placement/modification/close endpoints. CI tests do not replace terminal-specific demo integration tests. Broker company/server detection is automatic from terminal metadata, but legal entity, regulator and current terms remain unverified until primary documents and the exact account jurisdiction are researched. See `docs/GRAPHICAL_BROKER_MANAGER_MT4_BRIDGE.md`.
 
 
