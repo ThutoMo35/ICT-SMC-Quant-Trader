@@ -323,3 +323,43 @@ def test_transport_quote_requires_exact_market_series_before_mutation():
     with pytest.raises(TypeError):feed.quote(q)
     out=feed.quote(q,instrument='X',venue='SIM')
     assert not out['trade_validation']['execution_authorized']
+
+
+def test_valid_zone_gate_abstains_before_forecast_or_reservation():
+    rt=runtime()
+    r=cycle(rt,forecast=forbidden,require_valid_zone=True)
+    assert r["trace"]["reason"]=="invalid_entry_zone"
+    assert r["zone_validation"]["status"]=="abstain"
+    assert rt.book.snapshot.reserved_loss==0 and not rt.engine.events
+
+
+@pytest.mark.parametrize("killed",[False,True])
+def test_validated_zone_reaches_hard_risk_and_paper_fill(killed):
+    prices=[(100,101,99,100)]*42+[(100,101,99,99.5),(99.5,105,99.2,104.5),(104.5,106,103,105)]
+    bars=[MarketBar("X","SIM","15m",T-(len(prices)-i)*STEP,T-(len(prices)-i-1)*STEP,*row,volume=1,volume_type="exchange_traded")
+          for i,row in enumerate(prices)]
+    rt=runtime(killed=killed)
+    scope=ForecastScope("buy",102,100.5,108,4)
+    plan=Proposal("simulation","buy",102,100.5,10,1,1,2,50)
+    r=rt.cycle(Fixture(),bars,now=T,forecast=lambda b,t:[estimate(scope,t)],
+              rates=[],proposal=plan,target=108,horizon_bars=4,require_valid_zone=True)
+    assert r["zone_validation"]["status"]=="qualified"
+    assert r["execution_authorized"] is False
+    if killed:
+        assert r["status"]=="risk_rejected" and rt.book.snapshot.reserved_loss==0
+    else:
+        assert r["status"]=="paper_pending"
+        rt.on_quote(Quote(T+SEC,101.9,102))
+        assert rt.engine.events[-1].state=="hypothetical_fill"
+        rt.on_quote(Quote(T+2*SEC,108,108.1))
+        assert rt.engine.events[-1].state=="target_exit"
+        assert len(rt.outcomes)==1
+        assert rt.book.snapshot.reserved_loss==0
+
+def test_premature_bar_receipt_cannot_begin_reasoning():
+    rt=runtime()
+    rows=candles()
+    rows[-1]=replace(rows[-1],received_at=rows[-1].timestamp)
+    with pytest.raises(ValueError,match="before its close"):
+        cycle(rt,bars=rows,forecast=forbidden,require_valid_zone=True)
+    assert not rt.engine.events and rt.last is None

@@ -36,7 +36,7 @@ def assess(bars, *, as_of, estimates=(), observations=(), outcomes=(), cost_bps=
     evidence=[Evidence(c.setup_id,"ict_smc",c.setup_id,key[0],key[1],1 if c.direction=='bullish' else -1,c.detected_at+step)
               for c in candidates if c.detected_at==b[-1].timestamp]
     overlay=map_overlays(b)
-    zones=entry_context(b)
+    zones=entry_context(b,as_of=as_of)
     reversal=features(b)
     mom=momentum(b)
     geometry=detect(b)

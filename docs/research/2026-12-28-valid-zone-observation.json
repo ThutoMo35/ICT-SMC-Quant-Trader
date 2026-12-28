@@ -1,0 +1,66 @@
+{
+  "data": "bundled BTCUSDT USD-M closed historical M15",
+  "as_of": "2026-12-26T00:00:01+00:00",
+  "bars": 11136,
+  "counts": {
+    "fvg": {
+      "invalidated": 943,
+      "expired": 170,
+      "mitigated": 6,
+      "fresh": 1
+    },
+    "order_block": {
+      "invalidated": 234,
+      "expired": 96,
+      "fresh": 1
+    }
+  },
+  "active": [
+    {
+      "kind": "fvg",
+      "direction": "bullish",
+      "low": 49499.0,
+      "high": 49617.4,
+      "remaining_low": 49499.0,
+      "remaining_high": 49617.4,
+      "source": "4ad0ac6ce5a48b273f81cbcb",
+      "rule_version": "validated-zones-v1",
+      "available_at": "2026-12-25T21:45:01+00:00",
+      "origin": "2026-12-25T21:00:00+00:00",
+      "confirmed_at": "2026-12-25T21:30:00+00:00",
+      "status": "fresh",
+      "touch_count": 0,
+      "penetration": 0.0,
+      "atr": 120.74999999999793,
+      "execution_authorized": false,
+      "updated_at": "2026-12-25T21:45:01+00:00",
+      "displacement_atr": 2.2277432712215703,
+      "structure_break": true
+    },
+    {
+      "kind": "order_block",
+      "direction": "bullish",
+      "low": 49326.9,
+      "high": 49419.2,
+      "remaining_low": 49326.9,
+      "remaining_high": 49419.2,
+      "source": "4e6dbf911379237eb7c5907a",
+      "rule_version": "validated-zones-v1",
+      "available_at": "2026-12-25T21:45:01+00:00",
+      "origin": "2026-12-25T20:45:00+00:00",
+      "confirmed_at": "2026-12-25T21:30:00+00:00",
+      "status": "fresh",
+      "touch_count": 0,
+      "penetration": 0.0,
+      "atr": 120.74999999999793,
+      "execution_authorized": false,
+      "updated_at": "2026-12-25T21:45:01+00:00",
+      "displacement_atr": 2.2277432712215703,
+      "structure_break": true,
+      "break_level": 49520.0,
+      "confirming_fvg": "4ad0ac6ce5a48b273f81cbcb"
+    }
+  ],
+  "execution_authorized": false,
+  "profitability_test": false
+}

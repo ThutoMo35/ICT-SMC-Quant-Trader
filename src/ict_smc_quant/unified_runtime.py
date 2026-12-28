@@ -12,6 +12,7 @@ from .currency import convert
 from .crt_orb import h4_m15_context
 from .directional_intelligence import decide
 from .execution_engine import ExecutionEngine, Intent
+from .entry_context import entry_context, validate_zone_entry
 from .integrated_research import assess
 from .internal_intelligence import ForecastScope, ModelEstimate
 from .interoperability import ingest
@@ -82,7 +83,7 @@ class UnifiedRuntime:
 
     def cycle(self, adapter, bars, *, now, forecast, rates, proposal, target,
               loss_history=(), cost_bps=6, version="paper-v1", directional_context=None,
-              trailing_distance=None, breakeven_after=None, horizon_bars=1, h4_reference=None, higher_timeframes=None, require_top_down=False):
+              trailing_distance=None, breakeven_after=None, horizon_bars=1, h4_reference=None, higher_timeframes=None, require_top_down=False, require_valid_zone=False):
         if (now.utcoffset() != timedelta(0) or (self.last is not None and now <= self.last)
                 or (self._last_quote is not None and now < self._last_quote)):
             raise ValueError("nonmonotonic decision clock")
@@ -92,6 +93,8 @@ class UnifiedRuntime:
             raise ValueError("wrong bar series")
         if any(x.timestamp >= y.timestamp for x, y in zip(bars, bars[1:])):
             raise ValueError("nonmonotonic history")
+        if any(x.received_at<x.timestamp+STEP for x in bars):
+            raise ValueError("bar received before its close")
         received = max(x.received_at for x in bars)
         if received > now:
             raise ValueError("bar not yet received")
@@ -138,6 +141,17 @@ class UnifiedRuntime:
                 for oid in withdrawn:self.issued.pop(oid,None)
                 trace["withdrawn_ids"].extend(withdrawn)
                 return finish("abstain", "top_down_not_aligned")
+        if require_valid_zone:
+            try:
+                confirmation=validate_zone_entry(entry_context(bars,as_of=now),side=scope.side,entry=scope.entry,stop=scope.stop)
+            except (ValueError,TypeError,AttributeError,OverflowError):
+                confirmation={"status":"abstain","reason":"invalid_zone_inputs","execution_authorized":False}
+            result["zone_validation"]=confirmation
+            if confirmation["status"]!="qualified":
+                withdrawn=self.engine.review_pending(now,block_reason="invalid_entry_zone")
+                for oid in withdrawn:self.issued.pop(oid,None)
+                trace["withdrawn_ids"].extend(withdrawn)
+                return finish("abstain", "invalid_entry_zone")
         events = ingest(adapter, as_of=now)
         result["event_ids"] = [e.event_id for e in events
                                if (e.instrument, e.venue) == (self.instrument, self.venue)

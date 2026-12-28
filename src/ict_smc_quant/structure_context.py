@@ -2,6 +2,7 @@
 from math import isfinite
 from datetime import timedelta
 from .scanner import scan_bars
+from .entry_context import entry_context
 from .data_pipeline import timeframe_seconds, completed_at, aggregate_closed_utc
 
 def structure(bars, *, as_of, pivot=2, window=40, timeframe="15m"):
@@ -45,13 +46,8 @@ def structure(bars, *, as_of, pivot=2, window=40, timeframe="15m"):
         if l1[0]<h1[0]<l2[0]<h2[0] and l2[1]<l1[1] and h2[1]>h1[1] and abs(last.low-l1[1])<=.25*atr and last.close>l1[1]:
             qm="bullish_quasimodo_proxy"
     candidates=[c for c in scan_bars(b) if c.detected_at==last.timestamp]
-    blocks=[]
-    for c in candidates:
-        if c.setup_type!="bos_continuation": continue
-        d=1 if c.direction=="bullish" else -1
-        if abs(last.close-last.open)<.8*atr or d*(last.close-last.open)<=0: continue
-        opposite=next((x for x in reversed(a[-10:]) if d*(x.close-x.open)<0),None)
-        if opposite: blocks.append(dict(direction=c.direction,low=opposite.low,high=opposite.high,kind="order_block_proxy",source=c.setup_id))
+    blocks=[z for z in entry_context(b,minutes=int(step.total_seconds()/60),as_of=as_of)
+            if z["kind"]=="order_block" and z["status"] in ("fresh","touched")]
     return dict(status="shadow",available_at=(last.timestamp+step).isoformat(),trend=trend,structure_shift=shift,
         quasimodo=qm,liquidity_pools=pools,external_high=hi,external_low=lo,
         resistance=[p for _,p in highs],support=[p for _,p in lows],

@@ -126,8 +126,9 @@ def run_exact_scanner(rows,symbol,cutoff,original=False):
 
 def _bundled_rows():
     """Fixed bundled public BTC fixture; no arbitrary path, no broker or execution."""
-    source=Path(os.environ.get("ICT_SMC_SOURCE_DIR",str(Path(__file__).resolve().parents[2])))
-    folder=source / "tests" / "fixtures" / "walk_forward"
+    source=os.environ.get("ICT_SMC_SOURCE_DIR")
+    folder=(Path(source) / "tests" / "fixtures" / "walk_forward" if source else
+            Path(__file__).resolve().parent / "resources" / "walk_forward")
     rows=[]
     for name in ("btc_2026-09-01.csv","btc_2026-10-01.csv","btc_2026-11-01.csv","btc_2026-12-01.csv"):
         path=folder/name
@@ -293,4 +294,14 @@ def run_bundled_top_down_diagnostic():
     bars=parse_binance_usdm_klines(_bundled_rows(),symbol="BTCUSDT",interval="15m",
         retrieved_at=datetime(2026,12,26,0,0,2,tzinfo=timezone.utc),require_contiguous=True).bars
     result=safe_top_down_context(bars,as_of=bars[-1].received_at)
+    from .entry_context import entry_context
+    from collections import Counter
+    zones=entry_context(bars,as_of=bars[-1].received_at)
+    result["validated_zones"]={
+        "counts":{kind:dict(Counter(z["status"] for z in zones if z["kind"]==kind))
+                  for kind in ("fvg","order_block")},
+        "active":[z for z in zones if z["status"] in ("fresh","touched")],
+        "execution_authorized":False
+    }
+
     return dict(result,research_only=True,source="Bundled historical BTCUSDT M15; close-plus-delay receipt assumption",data_rows=len(bars))
