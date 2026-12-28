@@ -131,3 +131,24 @@ records an immutable blocked decision. Existing hard-policy ceilings are used
 for gross diagnostic comparisons. Stage 4 is still partial: authoritative
 history, actual cost and gap valuation and true broker-bound durable
 reservations are not proven; no broker order check/send is introduced.
+
+## Engineering milestone checkpoint — 2026-12-28
+
+This is a sequential **work-package** tracker, not a production acceptance
+percentage. Several acceptance gates above require the actual local terminal.
+
+| Work package | Evidence | Status |
+|---|---|---|
+| 1. Demo inventory and lifecycle reconciliation | Durable fixture ledger, read-only inventory | Engineering complete; real account unverified |
+| 2. Durable fixture reservations and broker risk preview | Idempotent reservation fixture and broker-calculated read-only estimates | Engineering complete; real reservations not authorized |
+| 3. Broker-account risk reconciliation | Scope-bound inventory, position and deal valuation receipts | Engineering complete; real account baselines pending |
+| 4. Evidence-bound candidate risk | Independent read-only combined eligibility, no execution authorization | Engineering complete; broker-backed persistent reservation/lifecycle incomplete |
+| 5. Independent strategy replication | 52,992 actual bars, 1,802 cells, zero qualified | Testing complete; efficacy failed |
+| 6. Historical quote-path protection | 45.26 million quotes, 35 episodes; no profitable protected candidate | Testing complete; actual broker execution unverified |
+| 7. Protected, cost/funding-aware strategy improvement | 30,696 H1 bars, 3,837 funding events; one locked candidate failed held-out evaluation | In progress: profitability gate failed |
+| 8. Actual MT5 demo commissioning and prospective performance | Read-only forecasts scheduled; local terminal unavailable | Blocked on real integration and evidence |
+| 9. Final operational/security deployment review | Required software CI green; optional media quarantined | Pending actual install, operational and real broker/forward acceptance |
+
+No live or real-funds orders, no strategy or model promotion. Nine work
+packages are not interchangeable with nine acceptance gates. No software
+test or historical replay certifies profitability or deployment readiness.
