@@ -60,6 +60,10 @@ def current_context(display_zone: str = "UTC") -> TemporalContext:
     return temporal_context(datetime.now(timezone.utc), display_zone)
 
 
+# Indicative ORB clocks, shared across replay and chart context.
+SESSION_OPENINGS = (("sydney","Australia/Sydney","08:00"),("tokyo","Asia/Tokyo","09:00"),
+                    ("london","Europe/London","08:00"),("new_york","America/New_York","08:30"))
+
 # Predeclared research windows on local market clocks. Crypto itself stays 24/7.
 OPENING_WINDOWS = (("london_open", "Europe/London", time(8), time(10)),
                    ("new_york_open", "America/New_York", time(8,30), time(11)))

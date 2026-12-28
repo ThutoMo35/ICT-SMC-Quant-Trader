@@ -34,7 +34,7 @@ def test_top_down_mixed_native_series_abstains():
 def test_real_bundled_top_down_available_but_never_authorizes():
     r=run_bundled_top_down_diagnostic()
     assert r['data_rows']>10000
-    assert set(r['timeframes'])=={'D1','H4','H1','M15'}
+    assert set(r['timeframes'])=={'D1','H4','H1','M30','M15'}
     assert all(x['source']=='strict_utc_aggregate' for key,x in r['timeframes'].items() if key!='M15')
     assert not r['execution_authorized']
 

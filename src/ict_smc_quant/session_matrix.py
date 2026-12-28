@@ -6,15 +6,14 @@ from statistics import mean
 from .scanner import scan_bars
 from .crt_orb import CRTConfig,ORBConfig,scan_crt,scan_orb
 from .entry_context import entry_context
-from .temporal import session_profile
+from .temporal import session_profile, SESSION_OPENINGS
 from .risk_advanced import closed_replay_metrics
 
 STEP=timedelta(minutes=15)
 STRATEGIES=("erl_sweep_reversal","irl_sweep_reversal","fvg_continuation","bos_continuation",
             "cisd_displacement_proxy","crt","orb_sydney","orb_tokyo","orb_london","orb_new_york",
             "validated_fvg","validated_order_block","keltner_breakout","keltner_reversion","pretzel_mini_pup_proxy")
-ORBS=(("sydney","Australia/Sydney","08:00"),("tokyo","Asia/Tokyo","09:00"),
-      ("london","Europe/London","08:00"),("new_york","America/New_York","08:30"))
+ORBS=SESSION_OPENINGS
 
 def channel_signals(bars):
     """EMA20/Wilder ATR20 x2 channel; 15,3 stochastic recross proxy. Closed bars only."""

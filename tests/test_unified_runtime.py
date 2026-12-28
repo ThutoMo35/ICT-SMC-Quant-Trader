@@ -400,3 +400,11 @@ def test_required_crosscheck_and_footprint_fail_closed_before_forecast():
     rt=runtime()
     r=cycle(rt,forecast=forbidden,require_footprint=True)
     assert r["trace"]["reason"]=="footprint_unqualified" and not rt.engine.events
+
+
+def test_precision_and_macro_required_fail_before_forecast():
+    r=cycle(runtime(),forecast=forbidden,require_precision_entry=True)
+    assert r["trace"]["reason"]=="precision_entry_unqualified"
+    assert not r["precision_entry_gate"]["execution_authorized"]
+    r=cycle(runtime(),forecast=forbidden,require_macro_evidence=True)
+    assert r["trace"]["reason"]=="macro_calendar_unqualified"

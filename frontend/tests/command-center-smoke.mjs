@@ -21,7 +21,8 @@ try {
     const job=await (await response).json();
     await page.getByText(expected,{exact:false}).first().waitFor({timeout:45000});
     if(node==='Optimisation')await page.getByRole('heading',{name:'HCIDM optimization and fine-tuning needs'}).waitFor();
-    if(node==='Trading strategy'){await page.getByRole('heading',{name:'Validated FVGs and order blocks'}).waitFor();await page.getByRole('heading',{name:'ICT/SMC market structure labels'}).waitFor();}
+    if(node==='Trading strategy'){await page.getByRole('heading',{name:'Validated FVGs and order blocks'}).waitFor();await page.getByRole('heading',{name:'ICT/SMC market structure labels'}).waitFor();await page.getByRole('rowheader',{name:'M30'}).waitFor();await page.getByRole('heading',{name:'Session opening ranges (first two M15 candles)'}).waitFor();}
+    if(node==='HCIDM'){await page.getByRole('heading',{name:'Economic release observations'}).waitFor();if(process.env.EXPECT_MACRO_FIXTURE)await page.getByText(/Federal Open Market Committee/).first().waitFor();}
     await page.getByText(job.id.slice(0,8)+" · completed").waitFor({timeout:45000});
     await page.getByRole('button',{name:'Close menu'}).click();
     console.log(`${node}: click -> actual backend task -> result passed`);

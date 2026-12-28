@@ -141,7 +141,8 @@ def top_down_context(m15, *, as_of, higher_timeframes=None, utc_continuous=None)
         if not eligible:return dict(status="unavailable",source=source)
         latest=eligible[-1]
         base=dict(source=source,closed_bars=len(eligible),last_open=latest.timestamp.isoformat(),
-                  available_at=latest.received_at.isoformat())
+                  available_at=latest.received_at.isoformat(), candle_high=latest.high, candle_low=latest.low,
+                  candle_open=latest.open, candle_close=latest.close)
         if completed_at(latest)+step<=as_of:return dict(base,status="stale")
         # Require a contiguous trailing structure window, never bridge a gap.
         tail=eligible[-41:]
@@ -155,7 +156,7 @@ def top_down_context(m15, *, as_of, higher_timeframes=None, utc_continuous=None)
                     external_high=x.get("external_high"), external_low=x.get("external_low"),
                     range_state=x.get("range_state"),range_position=x.get("range_position"),
                     market_structure_labels=x.get("market_structure_labels",[]))
-    for tf in ("D1","H4","H1"):
+    for tf in ("D1","H4","H1","M30"):
         if tf in supplied:
             values=supplied[tf];source="native"
         elif utc_continuous:
@@ -164,6 +165,24 @@ def top_down_context(m15, *, as_of, higher_timeframes=None, utc_continuous=None)
             values=[];source="native_timeframe_required"
         result["timeframes"][tf]=observation(values,tf,source)
     result["timeframes"]["M15"]=observation(bars,"M15","native_closed_m15")
+    from .crt_orb import session_opening_context
+    result["opening_ranges"]=session_opening_context(bars,as_of=as_of)
+    from .regime_shocks import classify
+    observed=[x for x in result["opening_ranges"] if x["state"] in (
+        "range_complete","inside_range","high_sweep_rejection","low_sweep_rejection","double_sweep",
+        "accepted_above","accepted_below","breakout_above_unconfirmed","breakout_below_unconfirmed")]
+    phase_by_state={"range_complete":"range_building","inside_range":"range_building",
+                    "high_sweep_rejection":"liquidity_raid","low_sweep_rejection":"liquidity_raid",
+                    "double_sweep":"ambiguous_raid","accepted_above":"directional_expansion",
+                    "accepted_below":"directional_expansion","breakout_above_unconfirmed":"unconfirmed_expansion",
+                    "breakout_below_unconfirmed":"unconfirmed_expansion"}
+    regime_input=[b for b in bars if b.is_closed and completed_at(b)<=as_of and b.received_at<=as_of]
+    result["market_cycle_context"]=dict(kind="intraday_range_raid_expansion_proxy",
+        sessions=[dict(session=x["session"],phase=phase_by_state[x["state"]],bias=x["bias"]) for x in observed],
+        regime=classify(regime_input,as_of=as_of) if regime_input else {"regime":"unavailable","entry_review_blocked":True},
+        verified_wyckoff_phase=False,execution_authorized=False)
+    result["daily_bias"]=dict(trend=result["timeframes"]["D1"].get("trend"),
+         status=result["timeframes"]["D1"].get("status"),kind="closed_swing_bias_not_prediction")
     eligible=[b for b in bars if b.is_closed and completed_at(b)<=as_of and b.received_at<=as_of]
     if not eligible:return result
     tail=eligible[-41:]
@@ -203,3 +222,50 @@ def safe_top_down_context(bars, *, as_of, higher_timeframes=None):
     except (ValueError,TypeError,AttributeError,OverflowError):
         return {"status":"abstain","reason":"invalid_top_down_inputs","direction":None,
                 "timeframes":{},"execution_authorized":False}
+
+
+def precision_entry_context(m15, m1, *, as_of, higher_timeframes=None):
+    """D1/H4/H1/M30/M15/M1 shadow precision path; no order authorization."""
+    result={"status":"abstain","reason":"invalid_precision_context","execution_authorized":False}
+    try:
+        top=top_down_context(m15,as_of=as_of,higher_timeframes=higher_timeframes)
+        result["top_down"]=top
+        data=list(m1)
+        key=(top["instrument"],top["venue"])
+        if any((b.instrument,b.venue)!=key or timeframe_seconds(b.timeframe)!=60 for b in data):
+            return result
+        if any(a.timestamp>=b.timestamp for a,b in zip(data,data[1:])):
+            return result
+        eligible=[b for b in data if b.is_closed and completed_at(b)<=as_of and b.received_at<=as_of]
+        if any(b.received_at<completed_at(b) or b.low<=0 for b in eligible):
+            return result
+        tail=eligible[-41:]
+        if len(tail)<41:
+            return dict(result,reason="m1_warmup_or_missing")
+        if completed_at(tail[-1])+timedelta(minutes=1)<=as_of or any(b.timestamp-a.timestamp!=timedelta(minutes=1) for a,b in zip(tail,tail[1:])):
+            return dict(result,reason="m1_stale_or_discontinuous")
+        latest=tail[-1]; setups=[c for c in scan_bars(tail) if c.detected_at==latest.timestamp]
+        dirs={c.direction for c in setups}
+        result["m1"]=dict(high=latest.high,low=latest.low,open_utc=latest.timestamp.isoformat(),
+                          trigger_ids=[c.setup_id for c in setups],trigger_directions=sorted(dirs))
+        if top["status"]!="shadow_aligned":
+            return dict(result,reason="higher_timeframe_bias_unqualified")
+        d=1 if top["direction"]=="bullish" else -1
+        m30=top["timeframes"]["M30"]
+        if m30.get("status")!="shadow" or m30.get("trend")!=d or m30.get("conflicting_shift"):
+            return dict(result,reason="m30_unqualified")
+        # Opening-range acceptance or sweep rejection is a structural hypothesis,
+        # not a calibrated forecast. Require at least one and no opposing bias.
+        active={r["bias"] for r in top["opening_ranges"] if r["bias"]!="neutral"}
+        if active!={top["direction"]}:
+            return dict(result,reason="opening_range_unqualified")
+        m15_open=top["timeframes"]["M15"]["last_open"]
+        from datetime import datetime
+        if (latest.timestamp<datetime.fromisoformat(m15_open)+timedelta(minutes=15)
+                or latest.received_at<datetime.fromisoformat(top["timeframes"]["M15"]["available_at"])):
+            return dict(result,reason="m1_trigger_precedes_m15_confirmation")
+        if dirs!={top["direction"]}:
+            return dict(result,reason="m1_trigger_unqualified")
+        return dict(result,status="shadow_aligned",reason="all_frames_and_opening_bias_aligned",direction=top["direction"])
+    except (ValueError,TypeError,AttributeError,OverflowError,KeyError):
+        return result

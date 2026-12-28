@@ -23,7 +23,7 @@ from .footprint import footprint
 from .mirror_descent import replay
 from .regime_shocks import classify
 from .scanner import scan_bars
-from .structure_context import safe_top_down_context
+from .structure_context import safe_top_down_context, precision_entry_context
 from .risk_metrics import pretrade_validation_metrics, simulated_trade_validation_metrics
 
 STEP = timedelta(minutes=15)
@@ -87,7 +87,7 @@ class UnifiedRuntime:
 
     def cycle(self, adapter, bars, *, now, forecast, rates, proposal, target,
               loss_history=(), cost_bps=6, version="paper-v1", directional_context=None,
-              trailing_distance=None, breakeven_after=None, horizon_bars=1, h4_reference=None, higher_timeframes=None, require_top_down=False, require_valid_zone=False, trusted_intelligence_sources=(), session_matrix=None, require_session_affinity=False, reference_feed=(), require_crosscheck=False, primary_market=None, reference_market=None, crosscheck_tolerance_bps=5, reference_timestamp_verified=False, footprint_trades=(), footprint_window=None, footprint_bin=None, footprint_window_complete=False, require_footprint=False):
+              trailing_distance=None, breakeven_after=None, horizon_bars=1, h4_reference=None, higher_timeframes=None, require_top_down=False, require_valid_zone=False, trusted_intelligence_sources=(), session_matrix=None, require_session_affinity=False, reference_feed=(), require_crosscheck=False, primary_market=None, reference_market=None, crosscheck_tolerance_bps=5, reference_timestamp_verified=False, footprint_trades=(), footprint_window=None, footprint_bin=None, footprint_window_complete=False, require_footprint=False, m1_bars=(), require_precision_entry=False, macro_calendar=None, require_macro_evidence=False):
         if (now.utcoffset() != timedelta(0) or (self.last is not None and now <= self.last)
                 or (self._last_quote is not None and now < self._last_quote)):
             raise ValueError("nonmonotonic decision clock")
@@ -165,6 +165,23 @@ class UnifiedRuntime:
                 for oid in withdrawn:self.issued.pop(oid,None)
                 trace["withdrawn_ids"].extend(withdrawn)
                 return finish("abstain","footprint_unqualified")
+        if require_precision_entry:
+            precision=precision_entry_context(bars,m1_bars,as_of=now,higher_timeframes=higher_timeframes)
+            result["precision_entry_gate"]=precision
+            if precision["status"]!="shadow_aligned" or precision.get("direction")!=("bullish" if scope.side=="buy" else "bearish"):
+                withdrawn=self.engine.review_pending(now,block_reason="precision_entry_unqualified")
+                for oid in withdrawn:self.issued.pop(oid,None)
+                trace["withdrawn_ids"].extend(withdrawn)
+                return finish("abstain","precision_entry_unqualified")
+        if macro_calendar is not None or require_macro_evidence:
+            from .macro_calendar import calendar_context
+            news=calendar_context(macro_calendar,as_of=now,instrument=self.instrument)
+            result["macro_calendar"]=news
+            if require_macro_evidence and not news["paper_review_clear"]:
+                withdrawn=self.engine.review_pending(now,block_reason="macro_calendar_unqualified")
+                for oid in withdrawn:self.issued.pop(oid,None)
+                trace["withdrawn_ids"].extend(withdrawn)
+                return finish("abstain","macro_calendar_unqualified")
         if require_top_down:
             top=safe_top_down_context(bars,as_of=now,higher_timeframes=higher_timeframes)
             result["top_down_gate"]=top

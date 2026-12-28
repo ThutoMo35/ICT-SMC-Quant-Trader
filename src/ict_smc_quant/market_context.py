@@ -102,7 +102,7 @@ def balance_of_power(bars, window=20):
 DEFAULT_WATCHLIST=('BTCUSDT','ETHUSDT','XRPUSDT','EURUSD','XAUUSD')
 
 
-def daily_trading_plan(as_of, observations=(), *, macro_calendar_verified=False, macro_events=(), risk_limits=None):
+def daily_trading_plan(as_of, observations=(), *, macro_calendar_verified=False, macro_events=(), risk_limits=None, macro_calendar_snapshot=None):
     """Daily evidence-readiness plan, not orders or an account allocation.
 
     Only fresh prior-observed receipts can be reviewed. Even an aligned chart is
@@ -138,6 +138,7 @@ def daily_trading_plan(as_of, observations=(), *, macro_calendar_verified=False,
         except (ValueError,TypeError,KeyError):continue
     news_ok=macro_calendar_verified is True and not blackout
     assets=[]
+    from .macro_calendar import calendar_context
     for sym in DEFAULT_WATCHLIST:
         receipt=by.get(sym);reasons=[];bias=None;stamp=None
         if receipt:
@@ -152,13 +153,15 @@ def daily_trading_plan(as_of, observations=(), *, macro_calendar_verified=False,
             except (ValueError,TypeError,KeyError):reasons.append('invalid_market_receipt')
         else:reasons.append('no_current_market_receipt')
         if not news_ok:reasons.append('news_calendar_unverified_or_blackout')
-        assets.append(dict(symbol=sym,bias=bias,receipt_at=stamp.isoformat() if stamp else None,
+        macro=calendar_context(macro_calendar_snapshot,as_of=as_of,instrument=sym)
+        if macro_calendar_snapshot is not None and not macro['paper_review_clear']:reasons.append('macro_snapshot_unqualified')
+        assets.append(dict(symbol=sym,macro_context=macro,bias=bias,receipt_at=stamp.isoformat() if stamp else None,
                            state='abstain' if reasons else 'shadow_review',reasons=reasons,execution_authorized=False))
     return dict(date_local=local.date().isoformat(),generated_at=as_of.isoformat(),display_zone='Africa/Gaborone',
                 sessions=session_schedule(as_of),opening_windows=windows,watchlist=assets,news_calendar_verified=macro_calendar_verified is True,
                 news_blackout=blackout,paper_risk_limits=limits,account_limits_verified=False,
-                plan_steps=['Before each opening: refresh market bars and validated news, review D1/H4/H1 bias and risk ledger.',
-                            'During opening: require a closed M15 trigger, positive lower net expectancy, acceptable spread and independent risk approval; otherwise abstain.',
+                plan_steps=['Before each opening: refresh market bars and validated news, review D1/H4/H1/M30 bias, opening range and risk ledger.',
+                            'During opening: require a closed M15 trigger and subsequent M1 precision confirmation for the guarded precision profile, positive lower net expectancy, acceptable spread and independent risk approval; otherwise abstain.',
                             'Near closing: withdraw unfilled window-limited research intents; monitor existing protective exits; reconcile and journal outcomes.',
                             'After session: review realized expectancy, risk-adjusted returns, fill quality and rejected setups; do not change risk limits to recover losses.'],
                 status='shadow_review' if any(a['state']=='shadow_review' for a in assets) else 'no_trade_plan',execution_authorized=False)
@@ -170,7 +173,7 @@ def daily_plan_from_local_receipt():
     from pathlib import Path
     from datetime import timezone
     root=os.environ.get('ICT_SMC_DATA_DIR')
-    observations=[]
+    observations=[];macro_snapshot=None
     if root:
         receipt=Path(root)/'paper_observation.json'
         if receipt.is_file() and not receipt.is_symlink() and receipt.stat().st_size<=1024*1024:
@@ -180,5 +183,11 @@ def daily_plan_from_local_receipt():
                     observations=data.get('observations',[]) if isinstance(data.get('observations'),list) else []
                     observations=[x for x in observations if isinstance(x,dict)]
             except (ValueError,OSError,AttributeError):pass
-    # No authenticated macro calendar or actual account snapshot is wired at app runtime.
-    return daily_trading_plan(datetime.now(timezone.utc),observations)
+        macro_path=Path(root)/"macro_calendar_snapshot.json"
+        if macro_path.is_file() and not macro_path.is_symlink() and macro_path.stat().st_size<=1024*1024:
+            try:
+                data=json.loads(macro_path.read_text(encoding="utf-8"))
+                macro_snapshot=data if isinstance(data,dict) else None
+            except (ValueError,OSError,AttributeError):pass
+    # Provider observation is not an authenticated broker calendar or account snapshot.
+    return daily_trading_plan(datetime.now(timezone.utc),observations,macro_calendar_snapshot=macro_snapshot)
