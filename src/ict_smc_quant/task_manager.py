@@ -81,7 +81,10 @@ class TaskManager:
                 result["backpropagation"]=run_bundled_backprop_diagnostic()
                 result["strategy_session_matrix"]=run_bundled_session_matrix()
                 result["session_indicator_ablation"]=run_bundled_session_feature_ablation()
-                result["optimization_needs"]=optimization_needs_check(result["strategy_session_matrix"],result["session_indicator_ablation"])
+                result["optimization_needs"]=optimization_needs_check(result["strategy_session_matrix"],result["session_indicator_ablation"],
+                    selection_bias=result["strategy_session_matrix"].get("selection_bias_diagnostic"))
+                from .validation import bundled_selection_bias_audit
+                result["historical_selection_bias_audit"]=bundled_selection_bias_audit()
             elif kind=="top_down_analysis":
                 result=run_bundled_top_down_diagnostic()
             elif kind=="daily_plan":

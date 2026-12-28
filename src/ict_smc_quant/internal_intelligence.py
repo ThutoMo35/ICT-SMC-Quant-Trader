@@ -82,7 +82,7 @@ def shadow_assessment(*, events, closes, estimates, observations, as_of,
             "execution_authorized":False,"user_interface":False}
 
 
-def optimization_needs_check(matrix, ablation):
+def optimization_needs_check(matrix, ablation, selection_bias=None):
     """HCIDM research readiness report; deficits are explicit and evidence-based."""
     ranked=[]
     for row in matrix.get("cells",[]):
@@ -98,6 +98,7 @@ def optimization_needs_check(matrix, ablation):
               later_trades=v["test_selected"],later_net_12bps=v["metrics"]["12"]["mean_net_trade_return"],
               execution_authorized=False))
     needs=[]
+    if not isinstance(selection_bias,dict) or selection_bias.get("status")!="diagnostic_screen_pass":needs.append("selection_bias_diagnostic_unqualified_or_unavailable")
     if not accepted:needs.append("no_session_cell_passes_discovery_and_later_cost_stress")
     if any(r["test"]["6"]["mean_bps"] is not None and r["test"]["6"]["mean_bps"]>0 and r["test"]["12"]["mean_bps"]<=0 for r in candidates):
         needs.append("cost_sensitive_strategy_requires_execution_cost_research")

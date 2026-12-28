@@ -72,10 +72,23 @@ def grid_levels(low,high,intervals,roundtrip_cost=0.0006):
 def _read_catalogue():
     from importlib.resources import files
     import json
-    data=json.loads(files("ict_smc_quant").joinpath("resources/strategy_catalogue.json").read_text(encoding="utf-8"))
-    entries=data["entries"]
-    if (data["schema"]!="supplied-strategy-catalogue-v1"
+    from hashlib import sha256
+    root=files("ict_smc_quant").joinpath("resources")
+    data=json.loads(root.joinpath("strategy_catalogue.json").read_text(encoding="utf-8"))
+    entries=[]
+    for n,part in enumerate(data["parts"],1):
+        name=f"strategy_catalogue_part_{n:02}.json"
+        if part["file"]!=name:raise ValueError("invalid catalogue part name")
+        raw=root.joinpath(name).read_bytes()
+        if sha256(raw).hexdigest()!=part["sha256"]:raise ValueError("catalogue part checksum mismatch")
+        rows=json.loads(raw)
+        if len(rows)!=part["count"]:raise ValueError("catalogue part count mismatch")
+        entries.extend(rows)
+    data["entries"]=entries
+    if (data["schema"]!="supplied-strategy-catalogue-v2"
         or data["distinct_named_concepts"]!=len(entries)
+        or data["source_rows"]!=sum(len(x["source_refs"]) for x in entries)
+        or data["source_duplicate_rows"]!=data["source_rows"]-len(entries)
         or len({x["id"] for x in entries})!=len(entries)
         or any(x["execution_authorized"] is not False or x["promotion_allowed"] is not False for x in entries)):
         raise ValueError("invalid catalogue")
@@ -88,7 +101,7 @@ def catalogue_summary():
     data=_read_catalogue()
     entries=data["entries"]
     return dict(schema=data["schema"],source_rows=data["source_rows"],unique_concepts=len(entries),
-                source_duplicates=data["source_duplicate_rows"],maturity=dict(Counter(x["maturity"] for x in entries)),
+                source_duplicates=data["source_duplicate_rows"],definition_review=sum(bool(x.get("requires_definition_review")) for x in entries),maturity=dict(Counter(x["maturity"] for x in entries)),
                 families=dict(Counter(x["family"] for x in entries)),components=len({x["component"] for x in entries}),
                 promotion_allowed=False,execution_authorized=False)
 

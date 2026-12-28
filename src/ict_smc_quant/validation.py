@@ -113,27 +113,154 @@ def expected_calibration_error(probabilities: Iterable[float], labels: Iterable[
     return error
 
 
-def deflated_sharpe_ratio(observed_sharpe: float, n_observations: int,
-                          trials: int, skew: float = 0.0,
-                          kurtosis: float = 3.0) -> float:
-    """Approximate probabilistic Sharpe against a multiple-testing hurdle.
+def probabilistic_sharpe_ratio(observed_sharpe: float, n_observations: int,
+                              benchmark: float=0., skew: float=0., kurtosis: float=3.) -> float:
+    """Bailey/López de Prado nonannualized per-period Sharpe approximation.
 
-    This is a transparent approximation, not a substitute for a full
-    Deflated Sharpe Ratio implementation with effective independent trials.
-    kurtosis is non-excess kurtosis.
+    Kurtosis is non-excess. Independent-observation/asymptotic assumptions
+    matter; this is not a probability of future profit or permission.
     """
-    vals = (observed_sharpe, skew, kurtosis)
-    if not all(isfinite(x) for x in vals) or n_observations < 2 or trials < 1 or kurtosis < 1:
-        raise ValueError("invalid DSR inputs")
-    if trials == 1:
-        benchmark = 0.0
-    else:
-        # Expected maximum of N approximately standard-normal trials.
-        from statistics import NormalDist
-        nd = NormalDist()
-        benchmark = nd.inv_cdf(1 - 1 / trials) * sqrt(max(1e-12, 1 - 0.5772156649 / max(2.0, log(trials))))
-    variance = (1 - skew * observed_sharpe + ((kurtosis - 1) / 4) * observed_sharpe ** 2) / (n_observations - 1)
-    if variance <= 0:
-        raise ValueError("Sharpe sampling variance is non-positive")
-    z = (observed_sharpe - benchmark) / sqrt(variance)
-    return 0.5 * (1 + erf(z / sqrt(2)))
+    if (not all(isfinite(x) for x in (observed_sharpe,benchmark,skew,kurtosis))
+        or type(n_observations) is not int or n_observations<2 or kurtosis<1):
+        raise ValueError("invalid PSR inputs")
+    scale=1-skew*observed_sharpe+((kurtosis-1)/4)*observed_sharpe**2
+    if scale<=0:raise ValueError("nonpositive Sharpe sampling variance")
+    z=(observed_sharpe-benchmark)*sqrt(n_observations-1)/sqrt(scale)
+    return .5*(1+erf(z/sqrt(2)))
+
+
+def expected_max_sharpe(trials, trial_sharpe_std, *, null_mean=0.):
+    """Expected maximum approximation of comparable Gaussian null trials."""
+    from statistics import NormalDist
+    if type(trials) is not int or not 1<=trials<=10_000_000 or not isfinite(trial_sharpe_std) or trial_sharpe_std<0 or not isfinite(null_mean):
+        raise ValueError("invalid multiple-testing inputs")
+    if trials==1:return null_mean
+    g=.5772156649015329
+    nd=NormalDist()
+    return null_mean+trial_sharpe_std*((1-g)*nd.inv_cdf(1-1/trials)+g*nd.inv_cdf(1-1/(trials*exp(1.))))
+
+
+def deflated_sharpe_ratio(observed_sharpe: float, n_observations: int,
+                          trials: int, skew: float=0., kurtosis: float=3.,
+                          *, trial_sharpe_std: float|None=None) -> float:
+    """Published DSR approximation using the per-period null trial dispersion.
+
+    If trial dispersion is absent, use the zero-skill IID approximation
+    1/sqrt(T-1), not an unscaled standard-normal maximum. Production-quality
+    comparison should supply aligned trial dispersion explicitly and account
+    for dependence. No annualized Sharpe inputs or capital authority.
+    """
+    if type(n_observations) is not int or n_observations<2:
+        raise ValueError("invalid observations")
+    sd=1/sqrt(n_observations-1) if trial_sharpe_std is None else trial_sharpe_std
+    benchmark=expected_max_sharpe(trials,sd)
+    return probabilistic_sharpe_ratio(observed_sharpe,n_observations,benchmark,skew,kurtosis)
+
+
+def minimum_track_record_length(observed_sharpe,n_benchmark=0.,skew=0.,kurtosis=3.,confidence=.95):
+    """IID approximation to periods needed for PSR >= confidence, null if SR <= hurdle."""
+    from math import ceil
+    from statistics import NormalDist
+    if not all(isfinite(x) for x in (observed_sharpe,n_benchmark,skew,kurtosis,confidence)) or kurtosis<1 or not .5<confidence<1:
+        raise ValueError("invalid track record inputs")
+    if observed_sharpe<=n_benchmark:return None
+    v=1-skew*observed_sharpe+((kurtosis-1)/4)*observed_sharpe**2
+    if v<=0:raise ValueError("nonpositive Sharpe sampling variance")
+    return max(2,ceil(1+v*(NormalDist().inv_cdf(confidence)/(observed_sharpe-n_benchmark))**2))
+
+
+def _period_sharpe(values):
+    from statistics import mean,stdev
+    x=list(values)
+    if len(x)<2 or not all(isfinite(v) for v in x):raise ValueError("invalid periodic returns")
+    sd=stdev(x)
+    return mean(x)/sd if sd>0 else None
+
+
+def _aligned_trials(paths):
+    if not isinstance(paths,dict) or len(paths)<2 or any(not isinstance(k,str) or not k for k in paths):
+        raise ValueError("at least two named strategy paths required")
+    x={k:list(v) for k,v in paths.items()}
+    if len({len(v) for v in x.values()})!=1 or not x or len(next(iter(x.values())))<2:
+        raise ValueError("aligned equal-length paths required")
+    if any(not all(isfinite(r) and r>-1 for r in v) for v in x.values()):
+        raise ValueError("invalid simple account-proxy returns")
+    return x
+
+
+def cscv_overfitting(paths,*,blocks=8):
+    """CSCV on a fixed aligned return matrix (NOT purged model-training CPCV).
+
+    Split equal contiguous blocks; choose best training Sharpe on half,
+    compare its rank on complement. Average ties explicitly. Undefined
+    strategies invalidate a partition rather than silently selecting a subset.
+    """
+    from itertools import combinations
+    from statistics import mean
+    from math import isclose
+    x=_aligned_trials(paths); n=len(next(iter(x.values())))
+    if type(blocks) is not int or blocks<4 or blocks>12 or blocks%2 or n%blocks or n//blocks<2:
+        raise ValueError("even equal-sized CSCV blocks required")
+    width=n//blocks;ids=tuple(x);parts=[];invalid=0;ties=0
+    for train_blocks in combinations(range(blocks),blocks//2):
+        t=set(train_blocks);tr=[i for b in t for i in range(b*width,(b+1)*width)]
+        te=[i for b in range(blocks) if b not in t for i in range(b*width,(b+1)*width)]
+        a={k:_period_sharpe(x[k][i] for i in tr) for k in ids}
+        z={k:_period_sharpe(x[k][i] for i in te) for k in ids}
+        if any(v is None for v in [*a.values(),*z.values()]):
+            invalid+=1;continue
+        best=max(a.values());winners=[k for k in ids if isclose(a[k],best,rel_tol=1e-12,abs_tol=1e-12)]
+        ties+=int(len(winners)>1)
+        ranks=[]
+        for k in winners:
+            r=z[k]
+            tied=sum(isclose(v,r,rel_tol=1e-12,abs_tol=1e-12) for v in z.values())
+            less=sum(v<r and not isclose(v,r,rel_tol=1e-12,abs_tol=1e-12) for v in z.values())
+            ranks.append((less+(tied+1)/2)/(len(ids)+1))
+        parts.append(dict(train_blocks=list(train_blocks),winners=winners,rank_percentiles=ranks,
+            below_median=mean(r<.5 for r in ranks),median_or_worse=mean(r<=.5 for r in ranks),
+            loss_fraction=mean(z[k]<0 for k in winners)))
+    return dict(blocks=blocks,periods=n,trials=len(ids),valid_partitions=len(parts),invalid_partitions=invalid,
+        tied_train_partitions=ties,probability_of_backtest_overfitting=mean(p["below_median"] for p in parts) if parts and not invalid else None,
+        median_or_worse_fraction=mean(p["median_or_worse"] for p in parts) if parts and not invalid else None,
+        selected_negative_oos_sharpe_fraction=mean(p["loss_fraction"] for p in parts) if parts and not invalid else None,
+        status="diagnostic_only" if parts and not invalid else "undefined_partition",
+        partitions=parts,execution_authorized=False)
+
+
+def selection_bias_report(paths,*,blocks=8):
+    """Conservative raw-trial-count stress on comparable daily closed-return paths."""
+    from statistics import mean,stdev,pstdev
+    x=_aligned_trials(paths);n=len(next(iter(x.values())))
+    result=dict(status="unqualified",observations=n,raw_trial_count=len(x),
+                dependence_verified=False,promotion_allowed=False,execution_authorized=False)
+    if n<30:return dict(result,reason="insufficient_observations")
+    if len({tuple(v) for v in x.values()})!=len(x):return dict(result,reason="duplicate_trial_paths")
+    sr={k:_period_sharpe(v) for k,v in x.items()}
+    if any(v is None for v in sr.values()):return dict(result,reason="constant_trial")
+    winner=min(sr,key=lambda k:(-sr[k],k))
+    sd=stdev(sr.values());benchmark=expected_max_sharpe(len(x),sd)
+    v=x[winner];mu=mean(v);s=pstdev(v);skew=mean(((r-mu)/s)**3 for r in v);kurt=mean(((r-mu)/s)**4 for r in v)
+    psr=probabilistic_sharpe_ratio(sr[winner],n,0,skew,kurt)
+    dsr=deflated_sharpe_ratio(sr[winner],n,len(x),skew,kurt,trial_sharpe_std=sd)
+    try:pbo=cscv_overfitting(x,blocks=blocks)
+    except ValueError:pbo=dict(status="undefined_partition",probability_of_backtest_overfitting=None,execution_authorized=False)
+    p=pbo["probability_of_backtest_overfitting"]
+    passes=sr[winner]>0 and dsr>=.95 and p is not None and p<=.25 and pbo["median_or_worse_fraction"]<=.25
+    return dict(result,status="diagnostic_screen_pass" if passes else "unqualified",
+        reason="selection_stress_only_not_promotion",winner=winner,period_sharpes=sr,
+        trial_sharpe_std=sd,expected_max_null_sharpe=benchmark,winner_skew=skew,winner_nonexcess_kurtosis=kurt,
+        psr_vs_zero=psr,deflated_sharpe_probability=dsr,
+        minimum_periods_iid_approx=minimum_track_record_length(sr[winner],benchmark,skew,kurt),
+        cscv=pbo,trial_count_assumption="all raw named trials; independence unproven",
+        limitation="model-based diagnostic; serial/cross-trial dependence and untouched holdout still require separate validation")
+
+
+def bundled_selection_bias_audit():
+    """Versioned prior-viewed development audit, never today's decision evidence."""
+    from importlib.resources import files
+    import json
+    data=json.loads(files("ict_smc_quant").joinpath("resources/selection_bias_audit.json").read_text(encoding="utf-8"))
+    if data.get("prior_viewed_development") is not True or data.get("execution_authorized") is not False:
+        raise ValueError("invalid diagnostic receipt")
+    return data

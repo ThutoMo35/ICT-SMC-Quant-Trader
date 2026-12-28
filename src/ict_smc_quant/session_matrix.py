@@ -136,8 +136,25 @@ def evaluate_session_matrix(bars, *, start, split, end, crypto=False):
         rows.append(dict(strategy=kind,bucket=key,train=a,test=z,
             status="research_candidate_not_promoted" if train_ok and test_ok else "insufficient_sample" if min(train["n"],test["n"])<20 or min(train["days"],test["days"])<8 else "not_qualified",
             execution_authorized=False))
+    # All predeclared unrestricted training paths, including zero-trade days.
+    # Test/holdout outcomes are intentionally not used by this diagnostic.
+    from math import expm1
+    from .validation import selection_bias_report
+    paths={}
+    train_days=(split.date()-start.date()).days
+    if train_days>=2:
+        for kind in STRATEGIES:
+            daily=defaultdict(float)
+            for t,g,_ in groups[(kind,"ALL")]["train"]:
+                daily[t.date()]+=g-12/10000
+            paths[kind]=[expm1(daily[start.date()+timedelta(days=i)]) for i in range(train_days)]
+        selection=selection_bias_report(paths)
+    else:
+        selection={"status":"unqualified","reason":"insufficient_observations","execution_authorized":False}
+    selection.update(training_only=True,period=[start.isoformat(),split.isoformat()],cost_bps=12,funding_included=False,
+                     equity_basis="closed-trade unit-notional proxy, not actual NAV")
     return dict(instrument=b[0].instrument,venue=b[0].venue,rows=len(b),segments=len(segments),first=b[0].timestamp.isoformat(),last=b[-1].timestamp.isoformat(),
-                period=[start.isoformat(),split.isoformat(),end.isoformat()],cells=rows,conflicts=dict(conflicts),boundary_rejections=dict(boundary),
+                period=[start.isoformat(),split.isoformat(),end.isoformat()],cells=rows,conflicts=dict(conflicts),boundary_rejections=dict(boundary),selection_bias_diagnostic=selection,
                 promotion_allowed=False,execution_authorized=False)
 
 
