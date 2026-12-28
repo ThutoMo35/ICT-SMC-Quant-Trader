@@ -1,0 +1,330 @@
+{
+  "mode": "reviewed_knowledge_references_only",
+  "unique_repositories": 40,
+  "areas": [
+    {
+      "area": "OpenAI agent skills and MCP",
+      "sources": [
+        {
+          "repository": "openai/plugins",
+          "path": "README.md",
+          "blob": "e901b40b9d643a5f878157158759fa0a6d3e2909"
+        },
+        {
+          "repository": "openai/skills",
+          "path": "README.md",
+          "blob": "c205d307226b98189c28cbcce6ff792cbb7b2d05"
+        },
+        {
+          "repository": "openai/codex",
+          "path": "README.md",
+          "blob": "06b02fced7db972084bf0188cb03f60375b51c1c"
+        },
+        {
+          "repository": "openai/openai-cookbook",
+          "path": "README.md",
+          "blob": "8a210ed1cd88b01023a529ca7a29bc8d2f69bc4b"
+        },
+        {
+          "repository": "openai/openai-agents-python",
+          "path": "README.md",
+          "blob": "0037aed516fe231d6098a1ee1abf454e587431b9"
+        },
+        {
+          "repository": "modelcontextprotocol/python-sdk",
+          "path": "README.md",
+          "blob": "dfabb81b6f864fd9567582e5ce4a21bd6ca4c124"
+        }
+      ],
+      "acceptance": "Use current OpenAI plugin skills (openai/skills is deprecated); scoped tool permissions, typed outputs, agent traces, verified receipts, no duplicate orchestration."
+    },
+    {
+      "area": "Broker execution and lifecycle",
+      "sources": [
+        {
+          "repository": "QuantConnect/Lean",
+          "path": "readme.md",
+          "blob": "bc52a33c0fee2a0070a50fb1b4a2057f7a2fc70b"
+        },
+        {
+          "repository": "ccxt/ccxt",
+          "path": "README.md",
+          "blob": "2c357e0a621f236c52e333e18fefa0f902eaf9cd"
+        },
+        {
+          "repository": "EA31337/EA31337-classes",
+          "path": "README.md",
+          "blob": "b6373c6d116fb36f364849f78af0562c3494cb1a"
+        },
+        {
+          "repository": "freqtrade/freqtrade",
+          "path": "docs/lookahead-analysis.md",
+          "blob": "248fce7636865827e53f002579a02d166d1315b0"
+        }
+      ],
+      "acceptance": "Compare lifecycle and event-driven replay. MetaQuotes official docs override examples. Verify exact demo mode, stable idempotency, persistent risk reservations, orders/positions/deals reconciliation and protective exit recovery."
+    },
+    {
+      "area": "Quantitative strategy and risk validation",
+      "sources": [
+        {
+          "repository": "kernc/backtesting.py",
+          "path": "README.md",
+          "blob": "d9b511b02c93b00fb454d51e3a7e011653e41b6d"
+        },
+        {
+          "repository": "ranaroussi/quantstats",
+          "path": "README.md",
+          "blob": "fa7a47c223b0b8ee5069c4ba633b54e6b0d1db80"
+        },
+        {
+          "repository": "freqtrade/freqtrade",
+          "path": "docs/lookahead-analysis.md",
+          "blob": "248fce7636865827e53f002579a02d166d1315b0"
+        },
+        {
+          "repository": "scipy/scipy",
+          "path": "README.rst",
+          "blob": "dc9b6d920fd421aaaf89d6b2a4928fb79017cbb6"
+        }
+      ],
+      "acceptance": "Cost-aligned independent replay; causal features, out-of-sample results, expectancy, R, risk-adjusted metrics, conservative sizing and drawdown. No synthetic or in-sample profitability claims."
+    },
+    {
+      "area": "ML and learning integrity",
+      "sources": [
+        {
+          "repository": "microsoft/qlib",
+          "path": "docs/component/data.rst",
+          "blob": "eeddaec60d01f510160c6555e38af0c4fbbba772"
+        },
+        {
+          "repository": "scikit-learn/scikit-learn",
+          "path": "doc/modules/cross_validation.rst",
+          "blob": "a1e6c79781bf065506f9bb2cd298f81d8ca1cd0a"
+        },
+        {
+          "repository": "pytorch/pytorch",
+          "path": "README.md",
+          "blob": "ae6c0f4638064efc6d4b5e2223fa5ec06ad292a4"
+        }
+      ],
+      "acceptance": "Chronological splits, purging overlapping labels where needed, untouched holdout, calibration against baseline and conservative promotion. No automated live self-promotion."
+    },
+    {
+      "area": "Market data, macro, time and provenance",
+      "sources": [
+        {
+          "repository": "Leo4815162342/dukascopy-node",
+          "path": "README.md",
+          "blob": "476bf9235638570892fa29ac8c8aef888f33e115"
+        },
+        {
+          "repository": "mortada/fredapi",
+          "path": "README.md",
+          "blob": "993caa4a589813635659acd20040c70e5cc0999b"
+        },
+        {
+          "repository": "eggert/tz",
+          "path": "README",
+          "blob": "0b69d8ea4a4dce46e40af15cfe0fe082468e4a51"
+        },
+        {
+          "repository": "unionai-oss/pandera",
+          "path": "README.md",
+          "blob": "0d51ef9f121bc419cc263895aa4471197d9063e1"
+        },
+        {
+          "repository": "apache/arrow",
+          "path": "README.md",
+          "blob": "7ba3f56fce388c2ce16001f2cfa26f3d22d476ae"
+        },
+        {
+          "repository": "pandas-dev/pandas",
+          "path": "README.md",
+          "blob": "0f2c14edaa86bb19e34c79cb21878914277f0224"
+        },
+        {
+          "repository": "pola-rs/polars",
+          "path": "README.md",
+          "blob": "3bec3488d1b787692dfdf365696f94b944d4dbf9"
+        },
+        {
+          "repository": "duckdb/duckdb",
+          "path": "README.md",
+          "blob": "f9cd154ac7c41b49784cc66e659d60412d468fce"
+        }
+      ],
+      "acceptance": "Exact instruments and venues, UTC/DST, revisions and receipt timing, malformed bars, missingness, spreads and source independence. Use existing storage and feature engine; no replacement without measured evidence."
+    },
+    {
+      "area": "Persistence, backend and API",
+      "sources": [
+        {
+          "repository": "sqlite/sqlite",
+          "path": "README.md",
+          "blob": "966bad3f8601d40d983e1e0e818562a41acb29e2"
+        },
+        {
+          "repository": "fastapi/fastapi",
+          "path": "README.md",
+          "blob": "c069d738ac1d0ca39cc9b3db70ccdc1024008cc0"
+        },
+        {
+          "repository": "pydantic/pydantic",
+          "path": "README.md",
+          "blob": "2c2b16fccef379fbb5b186dc977bc11d2feac02d"
+        }
+      ],
+      "acceptance": "Durable SQLite transactions and restore/recovery tests, strict typed contract, fail-closed validation, secrets not exposed, no duplicate backend."
+    },
+    {
+      "area": "Security and supply chain",
+      "sources": [
+        {
+          "repository": "OWASP/ASVS",
+          "path": "README.md",
+          "blob": "6806d5b08bb01c3d9eb6faf1acd18ce658777054"
+        },
+        {
+          "repository": "OWASP/wstg",
+          "path": "README.md",
+          "blob": "5dde017fb7c28e4eacc0f7c664af31941a200667"
+        },
+        {
+          "repository": "semgrep/semgrep",
+          "path": "README.md",
+          "blob": "0502ca93ab369efcb0b337a7d7adba3277e3652c"
+        },
+        {
+          "repository": "pypa/pip-audit",
+          "path": "README.md",
+          "blob": "7747af3b9fd9ddcd2e7379ca8e008eacf8517137"
+        },
+        {
+          "repository": "ossf/scorecard",
+          "path": "README.md",
+          "blob": "5ea1831ceefe677d1d239419c00f5fb469190af2"
+        }
+      ],
+      "acceptance": "Authorized local testing only, verify origin/session and data validation, secrets, dependency audit and least privilege. Preserve optional-media quarantine."
+    },
+    {
+      "area": "UI and browser QA",
+      "sources": [
+        {
+          "repository": "microsoft/playwright",
+          "path": "README.md",
+          "blob": "aa50528c9fd359672ffa33df51e136c712468805"
+        },
+        {
+          "repository": "openai/plugins",
+          "path": "README.md",
+          "blob": "e901b40b9d643a5f878157158759fa0a6d3e2909"
+        }
+      ],
+      "acceptance": "Actual rendered browser controls and backend receipts, keyboard/mobile, missing/stale data, error cases, and React performance. Preserve design identity."
+    },
+    {
+      "area": "Automated tests and Windows install",
+      "sources": [
+        {
+          "repository": "pytest-dev/pytest",
+          "path": "README.rst",
+          "blob": "ae990f45ccb4d011407fdd5424719b6a70099fcc"
+        },
+        {
+          "repository": "HypothesisWorks/hypothesis",
+          "path": "README.md",
+          "blob": "d59d2791894a114f0510c1f02611443470b88ecf"
+        },
+        {
+          "repository": "astral-sh/uv",
+          "path": "README.md",
+          "blob": "66caaf9ccc62add8c63de8e71184c9b7677377ad"
+        },
+        {
+          "repository": "actions/setup-python",
+          "path": "README.md",
+          "blob": "2ddce12b18f9c95ac78a34200932565bfb407608"
+        },
+        {
+          "repository": "actions/setup-node",
+          "path": "README.md",
+          "blob": "9840ed4f94eda4e0bb55cb1151316e4802ab94dd"
+        },
+        {
+          "repository": "microsoft/winget-cli",
+          "path": "README.md",
+          "blob": "5d6aaac1b7f76984c2bc239a89266424309ab66a"
+        }
+      ],
+      "acceptance": "Boundary and fault-injection tests; clean venv and lock, pinned runner tools, actual desktop/browser regression, exact head CI, signed release."
+    },
+    {
+      "area": "Operational monitoring and incident audit",
+      "sources": [
+        {
+          "repository": "prometheus/prometheus",
+          "path": "README.md",
+          "blob": "a3aca0783c2aa0ee679234c86e74fc934da08f9d"
+        },
+        {
+          "repository": "sqlite/sqlite",
+          "path": "README.md",
+          "blob": "966bad3f8601d40d983e1e0e818562a41acb29e2"
+        }
+      ],
+      "acceptance": "Observe true heartbeat, lag, risk rejections, discrepancies, order state and failure reason; persistent audit receipts. No new monitoring service unless needed."
+    }
+  ],
+  "official_openai_skill_receipts": [
+    {
+      "path": "plugins/build-web-apps/skills/frontend-app-builder/SKILL.md",
+      "blob": "986beda228c1b4ee6a8882dc54eddd95ebcf2be6"
+    },
+    {
+      "path": "plugins/build-web-apps/skills/frontend-testing-debugging/SKILL.md",
+      "blob": "ef1203a0f13dfac578bca75139c6ffdfafa730d3"
+    },
+    {
+      "path": "plugins/build-web-apps/skills/react-best-practices/SKILL.md",
+      "blob": "f219f019ea678cf221ddf200a4bea722565ce86c"
+    }
+  ],
+  "additional_primary_docs": [
+    {
+      "title": "MetaQuotes MT5 Python integration",
+      "url": "https://www.mql5.com/en/docs/python_metatrader5"
+    },
+    {
+      "title": "Account modes",
+      "url": "https://www.mql5.com/en/docs/constants/environment_state/accountinformation"
+    },
+    {
+      "title": "Order check",
+      "url": "https://www.mql5.com/en/docs/python_metatrader5/mt5ordercheck_py"
+    },
+    {
+      "title": "Order send",
+      "url": "https://www.mql5.com/en/docs/python_metatrader5/mt5ordersend_py"
+    },
+    {
+      "title": "Positions",
+      "url": "https://www.mql5.com/en/docs/python_metatrader5/mt5positionsget_py"
+    },
+    {
+      "title": "Active orders",
+      "url": "https://www.mql5.com/en/docs/python_metatrader5/mt5ordersget_py"
+    },
+    {
+      "title": "Deal history",
+      "url": "https://www.mql5.com/en/docs/python_metatrader5/mt5historydealsget_py"
+    }
+  ],
+  "restrictions": [
+    "No automatic installations, paid inference or external agents given proprietary code or credentials.",
+    "Reference methods only; no replacement of protected scanner or existing hard risk governor.",
+    "No broker order authority. Repository availability is not runtime readiness."
+  ]
+}
