@@ -149,7 +149,7 @@ def check_interactive(adapter,config,state_dir):
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="ict-smc-broker")
-    parser.add_argument("command", choices=("connect","check","diagnose","diagnose-mcp","native-prepare","native-verify"), nargs="?", default="connect")
+    parser.add_argument("command", choices=("connect","check","diagnose","diagnose-mcp","native-prepare","native-verify","native-risk-prepare","native-risk-verify"), nargs="?", default="connect")
     parser.add_argument("--state-dir",type=Path,help="Local persistent check evidence directory (required for check)")
     parser.add_argument("--terminal-path", help="Exact MT5 executable path for credential-free IPC diagnosis")
     parser.add_argument("--timeout-ms", type=int, default=15000, help="IPC diagnostic timeout (1000–60000 ms)")
@@ -159,11 +159,19 @@ def main() -> None:
     parser.add_argument("--common-dir", type=Path, help="MT5 common Files directory (defaults to APPDATA)")
     parser.add_argument("--challenge", help="One-shot native probe challenge")
     args = parser.parse_args()
-    if args.command in {"native-prepare","native-verify"}:
+    if args.command in {"native-prepare","native-verify","native-risk-prepare","native-risk-verify"}:
         from .native_mt5_probe import common_directory, prepare, verify
         try:
             common = args.common_dir or common_directory()
-            if args.command == "native-prepare":
+            if args.command == "native-risk-prepare":
+                from .native_mt5_risk import prepare as risk_prepare
+                if args.mt5_data_dir is None:parser.error("native-risk-prepare requires --mt5-data-dir")
+                result=risk_prepare(common,args.mt5_data_dir,server=input("Exact demo server: ").strip(),
+                    login=input("Demo account login: ").strip())
+            elif args.command == "native-risk-verify":
+                from .native_mt5_risk import verify as risk_verify
+                result=risk_verify(common,args.challenge or input("Challenge: ").strip())
+            elif args.command == "native-prepare":
                 if args.mt5_data_dir is None:
                     parser.error("native-prepare requires --mt5-data-dir")
                 result=prepare(common,args.mt5_data_dir,server=input("Exact demo server: ").strip(),
