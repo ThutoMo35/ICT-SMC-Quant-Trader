@@ -3,7 +3,7 @@ from datetime import timedelta
 from math import isfinite
 from .scanner import scan_bars
 from .regime_shocks import classify
-from .structure_context import structure
+from .structure_context import structure, safe_top_down_context
 from .strategy_overlay import map_overlays
 from .entry_context import entry_context, momentum
 from .reversal_features import features
@@ -14,7 +14,7 @@ from .continuous_learning import learn
 from .cross_strategy_inference import Evidence
 from .temporal import session_schedule
 
-def assess(bars, *, as_of, estimates=(), observations=(), outcomes=(), cost_bps=6):
+def assess(bars, *, as_of, estimates=(), observations=(), outcomes=(), cost_bps=6, higher_timeframes=None):
     b=list(bars)
     step=timedelta(minutes=15)
     if not b or as_of.utcoffset() is None:
@@ -45,6 +45,6 @@ def assess(bars, *, as_of, estimates=(), observations=(), outcomes=(), cost_bps=
         estimates=estimates,observations=observations,as_of=as_of,
         instrument=key[0],venue=key[1],cost_bps=cost_bps)
     return dict(available_at=stamp.isoformat(),assessment=result,
-        technical=dict(session_context=session_schedule(as_of),regime_shocks=classify(b,as_of=as_of),overlays=overlay,zones=zones,reversal=reversal,momentum=mom,
+        technical=dict(top_down=safe_top_down_context(b,as_of=as_of,higher_timeframes=higher_timeframes),session_context=session_schedule(as_of),regime_shocks=classify(b,as_of=as_of),overlays=overlay,zones=zones,reversal=reversal,momentum=mom,
                        consolidation=geometry,cups=cups,structure=structure(b,as_of=as_of)),
         learning=learn(outcomes,as_of),execution_authorized=False)

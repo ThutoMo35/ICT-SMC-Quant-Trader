@@ -57,3 +57,17 @@ def test_guarded_expectancy_abstains_on_unproven_edge():
         assert study['aggregate']['trades']==0
         assert study['aggregate']['quarter_kelly_diagnostic']==0
         assert not study['promotion_allowed'] and not study['execution_authorized']
+
+
+def test_top_down_strategy_node_task():
+    manager=TaskManager();job=manager.start('top_down_analysis');manager.close()
+    result=manager.status()[0]
+    assert result['id']==job['id'] and result['state']=='completed',result
+    assert not result['result']['execution_authorized'] and result['result']['research_only']
+
+
+def test_daily_plan_task_has_session_windows_and_no_orders():
+    manager=TaskManager();job=manager.start('daily_plan');manager.close();r=manager.status()[0]
+    assert r['id']==job['id'] and r['state']=='completed'
+    assert len(r['result']['watchlist'])==5 and len(r['result']['opening_windows'])==2
+    assert r['result']['status']=='no_trade_plan' and not r['result']['execution_authorized']

@@ -31,12 +31,14 @@ class RuntimeFeed:
             self.last_event = now
             return result
 
-    def quote(self, quote: Quote):
+    def quote(self, quote: Quote, *, instrument: str, venue: str):
         with self.lock:
+            if (instrument, venue) != (self.runtime.instrument, self.runtime.venue):
+                raise ValueError("Quote series identity mismatch")
             self._clock(quote.at)
             if not all(isfinite(x) and x > 0 for x in (quote.bid,quote.ask)) or quote.ask < quote.bid:
                 raise ValueError("Invalid bid/ask")
-            result = self.runtime.on_quote(quote)
+            result = self.runtime.on_quote(quote, instrument=instrument, venue=venue)
             self.last_event = quote.at
             return result
 

@@ -1,0 +1,726 @@
+{
+  "decision_at": "2026-12-28T13:39:26.820198+00:00",
+  "mode": "prospective read-only paper decision observation, no broker order routing",
+  "observations": [
+    {
+      "symbol": "BTCUSDT",
+      "venue": "BINANCE_FUTURES_USDM",
+      "decision_at": "2026-12-28T13:39:26.820198+00:00",
+      "quote_timestamp": "2026-12-28T13:39:25.806000+00:00",
+      "quote_age_seconds": 1.014198,
+      "spread_bps": 0.020459039468258274,
+      "bar_count": 800,
+      "contiguous_suffix": 800,
+      "gap_count": 0,
+      "last_closed_open": "2026-12-28T13:15:00+00:00",
+      "last_close_age_seconds": 566.820198,
+      "data_hashes": {
+        "M15": "96674ad3deb1f804ffdf299f58060a3ab3b803e533bb8d34b29f51281f167a2b",
+        "D1": "4631c324f395e037e93f831b583024f978a8e054ff73d7077af3a21cc90d7f8c"
+      },
+      "quote_hash": "97838a7251a9afc92625a749ae0b81ea52f217e1799814af8f830e0680342c61",
+      "execution_authorized": false,
+      "top_down": {
+        "rule_version": "top-down-shadow-v1",
+        "as_of": "2026-12-28T13:39:26.820198+00:00",
+        "instrument": "BTCUSDT",
+        "venue": "BINANCE_FUTURES_USDM",
+        "status": "abstain",
+        "reason": "timeframe_conflict",
+        "direction": null,
+        "timeframes": {
+          "D1": {
+            "source": "native",
+            "closed_bars": 70,
+            "last_open": "2026-12-27T00:00:00+00:00",
+            "available_at": "2026-12-28T13:39:26.820198+00:00",
+            "status": "shadow",
+            "trend": 0,
+            "structure_shift": null,
+            "conflicting_shift": false,
+            "external_high": 65425.5,
+            "external_low": 40797.1,
+            "range_state": "inside",
+            "range_position": 0.3433069139692387
+          },
+          "H4": {
+            "source": "strict_utc_aggregate",
+            "closed_bars": 49,
+            "last_open": "2026-12-28T08:00:00+00:00",
+            "available_at": "2026-12-28T13:39:26.820198+00:00",
+            "status": "shadow",
+            "trend": 1,
+            "structure_shift": null,
+            "conflicting_shift": false,
+            "external_high": 50669.7,
+            "external_low": 44413.9,
+            "range_state": "inside",
+            "range_position": 0.5947440774960838
+          },
+          "H1": {
+            "source": "strict_utc_aggregate",
+            "closed_bars": 199,
+            "last_open": "2026-12-28T12:00:00+00:00",
+            "available_at": "2026-12-28T13:39:26.820198+00:00",
+            "status": "shadow",
+            "trend": -1,
+            "structure_shift": null,
+            "conflicting_shift": false,
+            "external_high": 50469.1,
+            "external_low": 47616.2,
+            "range_state": "inside",
+            "range_position": 0.24119317186021433
+          },
+          "M15": {
+            "source": "native_closed_m15",
+            "closed_bars": 800,
+            "last_open": "2026-12-28T13:15:00+00:00",
+            "available_at": "2026-12-28T13:39:26.820198+00:00",
+            "status": "shadow",
+            "trend": 0,
+            "structure_shift": null,
+            "conflicting_shift": false,
+            "external_high": 48621.0,
+            "external_low": 47616.2,
+            "range_state": "inside",
+            "range_position": 0.897591560509553
+          }
+        },
+        "execution_authorized": false,
+        "broker_calendar_verified": false,
+        "m15_trigger_ids": [
+          "5c18b2f11c27d3b59b36622e",
+          "6faa1a5eb827afd76fb2d55d"
+        ],
+        "m15_trigger_directions": [
+          "bullish"
+        ]
+      },
+      "candidate_count": 2,
+      "candidate_ids": [
+        "5c18b2f11c27d3b59b36622e",
+        "6faa1a5eb827afd76fb2d55d"
+      ],
+      "status": "abstain",
+      "reason": "top_down_not_aligned",
+      "trade_validation": {
+        "status": "abstain",
+        "reason": "top_down_not_aligned",
+        "setup_count": 0,
+        "model_count": 0,
+        "forecast_net_lower_bps": null,
+        "risk_rejection_reasons": [],
+        "top_down_status": "abstain",
+        "latest_bar_age_seconds": 0.0,
+        "planned_gross_reward_r": 2.0000000000000457,
+        "planned_reserve_adjusted_reward_r": 1.528430137536568,
+        "planned_risk_cash": 38.17037820434154,
+        "execution_authorized": false
+      },
+      "trace": {
+        "as_of": "2026-12-28T13:39:26.820198+00:00",
+        "bar_open": "2026-12-28T13:15:00+00:00",
+        "regime": "range_breakout",
+        "setup_ids": [],
+        "scan_ran": false,
+        "model_count": 0,
+        "execution_authorized": false,
+        "withdrawn_ids": [],
+        "side": "buy",
+        "horizon_bars": 4,
+        "status": "abstain",
+        "reason": "top_down_not_aligned"
+      },
+      "paper_review": {
+        "source": "local",
+        "focus": "decision",
+        "facts": {
+          "decision": "Higher timeframes and the M15 trigger did not align; entry review blocked.",
+          "market": "Regime range breakout. Entry scan skipped."
+        },
+        "references": {
+          "decision": [
+            "trace.reason"
+          ],
+          "market": [
+            "trace.regime",
+            "trace.scan_ran",
+            "trace.setup_ids"
+          ]
+        },
+        "execution_authorized": false
+      },
+      "orders": 0,
+      "forecast_qualified": false
+    },
+    {
+      "symbol": "ETHUSDT",
+      "venue": "BINANCE_FUTURES_USDM",
+      "decision_at": "2026-12-28T13:39:26.820198+00:00",
+      "quote_timestamp": "2026-12-28T13:39:25.788000+00:00",
+      "quote_age_seconds": 1.032198,
+      "spread_bps": 0.06452674472246019,
+      "bar_count": 800,
+      "contiguous_suffix": 800,
+      "gap_count": 0,
+      "last_closed_open": "2026-12-28T13:15:00+00:00",
+      "last_close_age_seconds": 566.820198,
+      "data_hashes": {
+        "M15": "7b615e74c0a21dbc2c7b8176bbb3cb0ad31ec7eb8a83a546c94257513ff41667",
+        "D1": "c7596fa888d6c99d00fd51676c49a3fb496d5176035e1bd7f666b3fd1e7e9920"
+      },
+      "quote_hash": "81c115c7a7b3c985989c60442c3604bab18a32bd98a5b477bf6cf301f46cb43f",
+      "execution_authorized": false,
+      "top_down": {
+        "rule_version": "top-down-shadow-v1",
+        "as_of": "2026-12-28T13:39:26.820198+00:00",
+        "instrument": "ETHUSDT",
+        "venue": "BINANCE_FUTURES_USDM",
+        "status": "abstain",
+        "reason": "missing_or_neutral_context",
+        "direction": null,
+        "timeframes": {
+          "D1": {
+            "source": "native",
+            "closed_bars": 70,
+            "last_open": "2026-12-27T00:00:00+00:00",
+            "available_at": "2026-12-28T13:39:26.820198+00:00",
+            "status": "shadow",
+            "trend": 1,
+            "structure_shift": null,
+            "conflicting_shift": false,
+            "external_high": 1845.0,
+            "external_low": 1242.66,
+            "range_state": "inside",
+            "range_position": 0.5563303117840421
+          },
+          "H4": {
+            "source": "strict_utc_aggregate",
+            "closed_bars": 49,
+            "last_open": "2026-12-28T08:00:00+00:00",
+            "available_at": "2026-12-28T13:39:26.820198+00:00",
+            "status": "shadow",
+            "trend": 0,
+            "structure_shift": null,
+            "conflicting_shift": false,
+            "external_high": 1625.99,
+            "external_low": 1445.1,
+            "range_state": "inside",
+            "range_position": 0.459782188070098
+          },
+          "H1": {
+            "source": "strict_utc_aggregate",
+            "closed_bars": 199,
+            "last_open": "2026-12-28T12:00:00+00:00",
+            "available_at": "2026-12-28T13:39:26.820198+00:00",
+            "status": "shadow",
+            "trend": 0,
+            "structure_shift": null,
+            "conflicting_shift": false,
+            "external_high": 1618.0,
+            "external_low": 1519.27,
+            "range_state": "inside",
+            "range_position": 0.15537324014990292
+          },
+          "M15": {
+            "source": "native_closed_m15",
+            "closed_bars": 800,
+            "last_open": "2026-12-28T13:15:00+00:00",
+            "available_at": "2026-12-28T13:39:26.820198+00:00",
+            "status": "shadow",
+            "trend": 0,
+            "structure_shift": null,
+            "conflicting_shift": false,
+            "external_high": 1565.86,
+            "external_low": 1519.27,
+            "range_state": "inside",
+            "range_position": 0.41897402876153716
+          }
+        },
+        "execution_authorized": false,
+        "broker_calendar_verified": false,
+        "m15_trigger_ids": [
+          "26455a37a47cfd1e7ca92be5"
+        ],
+        "m15_trigger_directions": [
+          "bearish"
+        ]
+      },
+      "candidate_count": 1,
+      "candidate_ids": [
+        "26455a37a47cfd1e7ca92be5"
+      ],
+      "status": "abstain",
+      "reason": "top_down_not_aligned",
+      "trade_validation": {
+        "status": "abstain",
+        "reason": "top_down_not_aligned",
+        "setup_count": 0,
+        "model_count": 0,
+        "forecast_net_lower_bps": null,
+        "risk_rejection_reasons": [],
+        "top_down_status": "abstain",
+        "latest_bar_age_seconds": 0.0,
+        "planned_gross_reward_r": 2.0,
+        "planned_reserve_adjusted_reward_r": 1.5265536656316174,
+        "planned_risk_cash": 38.019092541953086,
+        "execution_authorized": false
+      },
+      "trace": {
+        "as_of": "2026-12-28T13:39:26.820198+00:00",
+        "bar_open": "2026-12-28T13:15:00+00:00",
+        "regime": "range",
+        "setup_ids": [],
+        "scan_ran": false,
+        "model_count": 0,
+        "execution_authorized": false,
+        "withdrawn_ids": [],
+        "side": "sell",
+        "horizon_bars": 4,
+        "status": "abstain",
+        "reason": "top_down_not_aligned"
+      },
+      "paper_review": {
+        "source": "local",
+        "focus": "decision",
+        "facts": {
+          "decision": "Higher timeframes and the M15 trigger did not align; entry review blocked.",
+          "market": "Regime range. Entry scan skipped."
+        },
+        "references": {
+          "decision": [
+            "trace.reason"
+          ],
+          "market": [
+            "trace.regime",
+            "trace.scan_ran",
+            "trace.setup_ids"
+          ]
+        },
+        "execution_authorized": false
+      },
+      "orders": 0,
+      "forecast_qualified": false
+    },
+    {
+      "symbol": "XRPUSDT",
+      "venue": "BINANCE_FUTURES_USDM",
+      "decision_at": "2026-12-28T13:39:26.820198+00:00",
+      "quote_timestamp": "2026-12-28T13:39:25.630000+00:00",
+      "quote_age_seconds": 1.190198,
+      "spread_bps": 1.2999675008123366,
+      "bar_count": 800,
+      "contiguous_suffix": 800,
+      "gap_count": 0,
+      "last_closed_open": "2026-12-28T13:15:00+00:00",
+      "last_close_age_seconds": 566.820198,
+      "data_hashes": {
+        "M15": "cece29330cd91387148a2262ff634d03edf6f1506e3b62b974b5d68b20dd8427",
+        "D1": "97a022fec8e04386d65cee2215e547a09011535414abb925174270a462022bf1"
+      },
+      "quote_hash": "e37d4e72f914ea8e96d7cdbce4bc1a4c82e0b5d95e675c91cf33aeeb2d2ac8e6",
+      "execution_authorized": false,
+      "top_down": {
+        "rule_version": "top-down-shadow-v1",
+        "as_of": "2026-12-28T13:39:26.820198+00:00",
+        "instrument": "XRPUSDT",
+        "venue": "BINANCE_FUTURES_USDM",
+        "status": "abstain",
+        "reason": "timeframe_conflict",
+        "direction": null,
+        "timeframes": {
+          "D1": {
+            "source": "native",
+            "closed_bars": 70,
+            "last_open": "2026-12-27T00:00:00+00:00",
+            "available_at": "2026-12-28T13:39:26.820198+00:00",
+            "status": "shadow",
+            "trend": 1,
+            "structure_shift": null,
+            "conflicting_shift": false,
+            "external_high": 1.0259,
+            "external_low": 0.6431,
+            "range_state": "inside",
+            "range_position": 0.3814002089864159
+          },
+          "H4": {
+            "source": "strict_utc_aggregate",
+            "closed_bars": 49,
+            "last_open": "2026-12-28T08:00:00+00:00",
+            "available_at": "2026-12-28T13:39:26.820198+00:00",
+            "status": "shadow",
+            "trend": 0,
+            "structure_shift": null,
+            "conflicting_shift": false,
+            "external_high": 0.8328,
+            "external_low": 0.7349,
+            "range_state": "inside",
+            "range_position": 0.30745658835546497
+          },
+          "H1": {
+            "source": "strict_utc_aggregate",
+            "closed_bars": 199,
+            "last_open": "2026-12-28T12:00:00+00:00",
+            "available_at": "2026-12-28T13:39:26.820198+00:00",
+            "status": "shadow",
+            "trend": -1,
+            "structure_shift": null,
+            "conflicting_shift": false,
+            "external_high": 0.8102,
+            "external_low": 0.763,
+            "range_state": "inside",
+            "range_position": 0.05720338983050921
+          },
+          "M15": {
+            "source": "native_closed_m15",
+            "closed_bars": 800,
+            "last_open": "2026-12-28T13:15:00+00:00",
+            "available_at": "2026-12-28T13:39:26.820198+00:00",
+            "status": "shadow",
+            "trend": -1,
+            "structure_shift": null,
+            "conflicting_shift": false,
+            "external_high": 0.7834,
+            "external_low": 0.7617,
+            "range_state": "inside",
+            "range_position": 0.17050691244239335
+          }
+        },
+        "execution_authorized": false,
+        "broker_calendar_verified": false,
+        "m15_trigger_ids": [
+          "33dbee1371105731ce2e7d35"
+        ],
+        "m15_trigger_directions": [
+          "bearish"
+        ]
+      },
+      "candidate_count": 1,
+      "candidate_ids": [
+        "33dbee1371105731ce2e7d35"
+      ],
+      "status": "abstain",
+      "reason": "top_down_not_aligned",
+      "trade_validation": {
+        "status": "abstain",
+        "reason": "top_down_not_aligned",
+        "setup_count": 0,
+        "model_count": 0,
+        "forecast_net_lower_bps": null,
+        "risk_rejection_reasons": [],
+        "top_down_status": "abstain",
+        "latest_bar_age_seconds": 0.0,
+        "planned_gross_reward_r": 2.0,
+        "planned_reserve_adjusted_reward_r": 1.582772477115564,
+        "planned_risk_cash": 43.14192859464272,
+        "execution_authorized": false
+      },
+      "trace": {
+        "as_of": "2026-12-28T13:39:26.820198+00:00",
+        "bar_open": "2026-12-28T13:15:00+00:00",
+        "regime": "range",
+        "setup_ids": [],
+        "scan_ran": false,
+        "model_count": 0,
+        "execution_authorized": false,
+        "withdrawn_ids": [],
+        "side": "sell",
+        "horizon_bars": 4,
+        "status": "abstain",
+        "reason": "top_down_not_aligned"
+      },
+      "paper_review": {
+        "source": "local",
+        "focus": "decision",
+        "facts": {
+          "decision": "Higher timeframes and the M15 trigger did not align; entry review blocked.",
+          "market": "Regime range. Entry scan skipped."
+        },
+        "references": {
+          "decision": [
+            "trace.reason"
+          ],
+          "market": [
+            "trace.regime",
+            "trace.scan_ran",
+            "trace.setup_ids"
+          ]
+        },
+        "execution_authorized": false
+      },
+      "orders": 0,
+      "forecast_qualified": false
+    },
+    {
+      "symbol": "EURUSD",
+      "venue": "TICKERLAYER_FX",
+      "decision_at": "2026-12-28T13:39:26.820198+00:00",
+      "quote_timestamp": "2026-12-28T13:39:25+00:00",
+      "quote_age_seconds": 1.820198,
+      "spread_bps": 0.6556216276443089,
+      "bar_count": 62,
+      "contiguous_suffix": 62,
+      "gap_count": 0,
+      "last_closed_open": "2026-12-28T13:15:00+00:00",
+      "last_close_age_seconds": 566.820198,
+      "data_hashes": {
+        "M15": "e0e3e0dd09d02bc8dbd6cf970c1d731f4e41cdd1e63626e88c24739e88a82059",
+        "D1": "7b0912f95d12697c0bba7d791a8f49b44e3c238bb9613438f7e9c625d4ae700b",
+        "H4": "acf9f0d81cb475c48359466f495b66eecf91c3f7491deb655eeba7442c2c6aab",
+        "H1": "87b02436a9c5bc439c5775a4e32063b6259cf44a3db6df01208b3d1808475d1d"
+      },
+      "quote_hash": "d5953734166be8e3a539b31dd6fa1efd3ed5b5c4238991ca06305381e7802a39",
+      "execution_authorized": false,
+      "top_down": {
+        "rule_version": "top-down-shadow-v1",
+        "as_of": "2026-12-28T13:39:26.820198+00:00",
+        "instrument": "EURUSD",
+        "venue": "TICKERLAYER_FX",
+        "status": "abstain",
+        "reason": "missing_or_neutral_context",
+        "direction": null,
+        "timeframes": {
+          "D1": {
+            "source": "native",
+            "closed_bars": 84,
+            "last_open": "2026-12-25T00:00:00+00:00",
+            "available_at": "2026-12-28T13:39:26.820198+00:00",
+            "status": "stale"
+          },
+          "H4": {
+            "source": "native",
+            "closed_bars": 121,
+            "last_open": "2026-12-28T08:00:00+00:00",
+            "available_at": "2026-12-28T13:39:26.820198+00:00",
+            "status": "discontinuous"
+          },
+          "H1": {
+            "source": "native",
+            "closed_bars": 135,
+            "last_open": "2026-12-28T12:00:00+00:00",
+            "available_at": "2026-12-28T13:39:26.820198+00:00",
+            "status": "discontinuous"
+          },
+          "M15": {
+            "source": "native_closed_m15",
+            "closed_bars": 62,
+            "last_open": "2026-12-28T13:15:00+00:00",
+            "available_at": "2026-12-28T13:39:26.820198+00:00",
+            "status": "shadow",
+            "trend": -1,
+            "structure_shift": null,
+            "conflicting_shift": false,
+            "external_high": 1.07027,
+            "external_low": 1.06695,
+            "range_state": "inside",
+            "range_position": 0.21987951807225894
+          }
+        },
+        "execution_authorized": false,
+        "broker_calendar_verified": false,
+        "m15_trigger_ids": [
+          "f43a2bc5e74de45db3e90209"
+        ],
+        "m15_trigger_directions": [
+          "bearish"
+        ]
+      },
+      "candidate_count": 1,
+      "candidate_ids": [
+        "f43a2bc5e74de45db3e90209"
+      ],
+      "status": "abstain",
+      "reason": "top_down_not_aligned",
+      "trade_validation": {
+        "status": "abstain",
+        "reason": "top_down_not_aligned",
+        "setup_count": 0,
+        "model_count": 0,
+        "forecast_net_lower_bps": null,
+        "risk_rejection_reasons": [],
+        "top_down_status": "abstain",
+        "latest_bar_age_seconds": 0.0,
+        "planned_gross_reward_r": 2.0,
+        "planned_reserve_adjusted_reward_r": 0.5166561259709934,
+        "planned_risk_cash": 12.134745230119183,
+        "execution_authorized": false
+      },
+      "trace": {
+        "as_of": "2026-12-28T13:39:26.820198+00:00",
+        "bar_open": "2026-12-28T13:15:00+00:00",
+        "regime": "range",
+        "setup_ids": [],
+        "scan_ran": false,
+        "model_count": 0,
+        "execution_authorized": false,
+        "withdrawn_ids": [],
+        "side": "sell",
+        "horizon_bars": 4,
+        "status": "abstain",
+        "reason": "top_down_not_aligned"
+      },
+      "paper_review": {
+        "source": "local",
+        "focus": "decision",
+        "facts": {
+          "decision": "Higher timeframes and the M15 trigger did not align; entry review blocked.",
+          "market": "Regime range. Entry scan skipped."
+        },
+        "references": {
+          "decision": [
+            "trace.reason"
+          ],
+          "market": [
+            "trace.regime",
+            "trace.scan_ran",
+            "trace.setup_ids"
+          ]
+        },
+        "execution_authorized": false
+      },
+      "orders": 0,
+      "forecast_qualified": false
+    },
+    {
+      "symbol": "XAUUSD",
+      "venue": "TICKERLAYER_COMMODITIES",
+      "decision_at": "2026-12-28T13:39:26.820198+00:00",
+      "quote_timestamp": "2026-12-28T13:39:26.306000+00:00",
+      "quote_age_seconds": 0.514198,
+      "spread_bps": 2.0327396387710785,
+      "bar_count": 58,
+      "contiguous_suffix": 58,
+      "gap_count": 0,
+      "last_closed_open": "2026-12-28T13:15:00+00:00",
+      "last_close_age_seconds": 566.820198,
+      "data_hashes": {
+        "M15": "70fd8d369d2c34e50124e33ccd9f8d537768a69547bf4565ff53b9244de92123",
+        "D1": "59c00261c21fa3f8f7bb89842c0d90631b36a35f5813ab8a69cc7ede1a6c3f0b",
+        "H4": "a621ea2ddf7560fe9a3f00d3833d2ca4fa3f8469fa7014c2e379a40642fdee13",
+        "H1": "8c991a25ab505a98b9f4fa4330e98937c5774d5535c97f6bc078c4e4c7ee491f"
+      },
+      "quote_hash": "7e805fcc0c0db53c1c0432f1c50e9cc3346f7ef7131d7249328e72bf2b7da4b4",
+      "execution_authorized": false,
+      "top_down": {
+        "rule_version": "top-down-shadow-v1",
+        "as_of": "2026-12-28T13:39:26.820198+00:00",
+        "instrument": "XAUUSD",
+        "venue": "TICKERLAYER_COMMODITIES",
+        "status": "abstain",
+        "reason": "missing_or_neutral_context",
+        "direction": null,
+        "timeframes": {
+          "D1": {
+            "source": "native",
+            "closed_bars": 100,
+            "last_open": "2026-12-27T00:00:00+00:00",
+            "available_at": "2026-12-28T13:39:26.820198+00:00",
+            "status": "discontinuous"
+          },
+          "H4": {
+            "source": "native",
+            "closed_bars": 115,
+            "last_open": "2026-12-28T08:00:00+00:00",
+            "available_at": "2026-12-28T13:39:26.820198+00:00",
+            "status": "discontinuous"
+          },
+          "H1": {
+            "source": "native",
+            "closed_bars": 107,
+            "last_open": "2026-12-28T12:00:00+00:00",
+            "available_at": "2026-12-28T13:39:26.820198+00:00",
+            "status": "discontinuous"
+          },
+          "M15": {
+            "source": "native_closed_m15",
+            "closed_bars": 58,
+            "last_open": "2026-12-28T13:15:00+00:00",
+            "available_at": "2026-12-28T13:39:26.820198+00:00",
+            "status": "shadow",
+            "trend": 0,
+            "structure_shift": null,
+            "conflicting_shift": false,
+            "external_high": 3618.47,
+            "external_low": 3584.92,
+            "range_state": "breakout_down",
+            "range_position": -0.03994038748137575
+          }
+        },
+        "execution_authorized": false,
+        "broker_calendar_verified": false,
+        "m15_trigger_ids": [
+          "24933350c2a87e1ea211aff6"
+        ],
+        "m15_trigger_directions": [
+          "bearish"
+        ]
+      },
+      "candidate_count": 1,
+      "candidate_ids": [
+        "24933350c2a87e1ea211aff6"
+      ],
+      "status": "abstain",
+      "reason": "top_down_not_aligned",
+      "trade_validation": {
+        "status": "abstain",
+        "reason": "top_down_not_aligned",
+        "setup_count": 0,
+        "model_count": 0,
+        "forecast_net_lower_bps": null,
+        "risk_rejection_reasons": [],
+        "top_down_status": "abstain",
+        "latest_bar_age_seconds": 0.0,
+        "planned_gross_reward_r": 2.0,
+        "planned_reserve_adjusted_reward_r": 1.2070307528460842,
+        "planned_risk_cash": 22.699493157653553,
+        "execution_authorized": false
+      },
+      "trace": {
+        "as_of": "2026-12-28T13:39:26.820198+00:00",
+        "bar_open": "2026-12-28T13:15:00+00:00",
+        "regime": "range_breakout",
+        "setup_ids": [],
+        "scan_ran": false,
+        "model_count": 0,
+        "execution_authorized": false,
+        "withdrawn_ids": [],
+        "side": "sell",
+        "horizon_bars": 4,
+        "status": "abstain",
+        "reason": "top_down_not_aligned"
+      },
+      "paper_review": {
+        "source": "local",
+        "focus": "decision",
+        "facts": {
+          "decision": "Higher timeframes and the M15 trigger did not align; entry review blocked.",
+          "market": "Regime range breakout. Entry scan skipped."
+        },
+        "references": {
+          "decision": [
+            "trace.reason"
+          ],
+          "market": [
+            "trace.regime",
+            "trace.scan_ran",
+            "trace.setup_ids"
+          ]
+        },
+        "execution_authorized": false
+      },
+      "orders": 0,
+      "forecast_qualified": false
+    }
+  ],
+  "simulated_orders": 0,
+  "initial_balances": {
+    "USD": 10000.0,
+    "USDT": 10000.0
+  },
+  "balances_after": {
+    "USD": 10000.0,
+    "USDT": 10000.0
+  },
+  "model_status": "no validated/qualified forecast; no promotion",
+  "future_observations_not_backdated": true
+}

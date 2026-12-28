@@ -1,0 +1,41 @@
+name: Windows quarantined media audit
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - pyproject.toml
+      - src/ict_smc_quant/multimedia.py
+      - .github/workflows/windows-optional-media-audit.yml
+  push:
+    paths:
+      - pyproject.toml
+      - src/ict_smc_quant/multimedia.py
+      - .github/workflows/windows-optional-media-audit.yml
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      NODE_OPTIONS: '--trace-deprecation'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install --upgrade pip 'setuptools>=84.1.0'
+      - run: python -m pip install ".[test,media]"
+      # This deliberately fails while optional media has an unresolved advisory.
+      - run: python -m pip check
+      - run: python -m pip install pip-audit
+      - name: Audit optional dependencies
+        id: dependency_audit
+        run: python -m pip_audit --format json --output optional-dependency-audit.json
+        continue-on-error: true
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: windows-optional-dependency-audit
+          path: optional-dependency-audit.json
+      - run: python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning
+      - name: Enforce dependency security gate
+        if: always() && steps.dependency_audit.outcome != 'success'
+        run: exit 1

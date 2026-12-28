@@ -226,3 +226,46 @@ def forex_session_flags(timestamp: datetime, *, rollover_hour_utc: int | None = 
         "london_new_york_overlap": "london" in sessions and "new_york" in sessions,
         "rollover_block": distance <= rollover_minutes,
     }
+
+
+def aggregate_closed_utc(bars: Iterable[MarketBar], target_timeframe: str, *, as_of: datetime) -> list[MarketBar]:
+    """Strict UTC continuous-market aggregation; never manufacture missing bars.
+
+    Caller must establish that UTC buckets are the correct venue convention.
+    FX/CFD session-based daily bars should be supplied from a verified native feed.
+    """
+    from hashlib import sha256
+    if as_of.utcoffset() != timedelta(0):
+        raise ValueError("UTC decision time required")
+    data=list(bars)
+    if not data: return []
+    if any(not isinstance(b,MarketBar) for b in data):
+        raise ValueError("invalid bar")
+    if len({(b.instrument,b.venue,timeframe_seconds(b.timeframe),b.volume_type) for b in data})!=1:
+        raise ValueError("mixed series or volume convention")
+    seconds=timeframe_seconds(data[0].timeframe); target=timeframe_seconds(target_timeframe)
+    if target < seconds or target % seconds or any(a.timestamp>=b.timestamp for a,b in zip(data,data[1:])):
+        raise ValueError("invalid bucket width or chronology")
+    buckets={}
+    for b in data:
+        if b.timestamp.microsecond or int(b.timestamp.timestamp())%seconds:
+            raise ValueError("unaligned source bar")
+        if not b.is_closed or completed_at(b)>as_of or b.received_at>as_of:
+            continue
+        if b.received_at<completed_at(b):
+            raise ValueError("receipt predates source completion")
+        start=datetime.fromtimestamp((int(b.timestamp.timestamp())//target)*target,timezone.utc)
+        buckets.setdefault(start,[]).append(b)
+    out=[]
+    for start,group in sorted(buckets.items()):
+        count=target//seconds
+        if len(group)!=count or any(b.timestamp!=start+timedelta(seconds=i*seconds) for i,b in enumerate(group)):
+            continue
+        end=start+timedelta(seconds=target)
+        receipt=max(b.received_at for b in group)
+        if end>as_of or receipt>as_of:continue
+        digest=sha256('|'.join(f'{b.timestamp.isoformat()}:{b.source_id or "unknown"}' for b in group).encode()).hexdigest()
+        out.append(MarketBar(group[0].instrument,group[0].venue,target_timeframe,start,max(end,receipt),
+            group[0].open,max(b.high for b in group),min(b.low for b in group),group[-1].close,
+            sum(b.volume for b in group),group[0].volume_type,source_id='utc-aggregate:'+digest))
+    return out

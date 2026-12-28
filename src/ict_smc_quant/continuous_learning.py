@@ -1,7 +1,7 @@
-"""Shadow learning only; never authorizes execution."""
+"""Causal, context-scoped shadow learning; never authorizes execution."""
 from dataclasses import dataclass
-from datetime import datetime
-from math import isfinite, exp
+from datetime import datetime, timezone
+from math import isfinite, exp, sqrt, fsum
 from collections import defaultdict
 
 @dataclass(frozen=True)
@@ -16,6 +16,9 @@ class Outcome:
     venue: str = 'unspecified'
     timeframe: str = 'unspecified'
     model_version: str = 'unspecified'
+    setup_type: str = 'unspecified'
+    side: str = 'unspecified'
+    horizon_bars: int = 0
 
 def learn(outcomes, as_of, half_life_days=30, minimum=30, shrinkage=20):
     if as_of.utcoffset() is None or not isfinite(half_life_days) or half_life_days<=0 or minimum<2 or not isfinite(shrinkage) or shrinkage<=0:
@@ -28,14 +31,34 @@ def learn(outcomes, as_of, half_life_days=30, minimum=30, shrinkage=20):
         if o.resolved_at>as_of: continue
         if not o.observation_id or o.observation_id in seen: raise ValueError("duplicate or missing observation")
         seen.add(o.observation_id)
-        w=exp(-0.6931471805599453*(as_of-o.resolved_at).total_seconds()/86400/half_life_days)
-        groups[(o.strategy,o.instrument,o.regime,o.venue,o.timeframe,o.model_version)].append((w,o.net_return))
+        groups[(o.strategy,o.instrument,o.regime,o.venue,o.timeframe,o.model_version,o.setup_type,o.side,o.horizon_bars)].append(o)
     result=[]
-    for key, rows in sorted(groups.items()):
-        sw=sum(w for w,r in rows); sw2=sum(w*w for w,r in rows)
+    for key, observations in sorted(groups.items()):
+        days=defaultdict(list)
+        for o in observations:
+            days[o.resolved_at.astimezone(timezone.utc).date()].append(o)
+        rows=[]
+        curve=[]
+        for day, members in sorted(days.items()):
+            r=fsum(o.net_return for o in members)/len(members)
+            # One unit per UTC day, not one per correlated intra-day trade.
+            end=max(o.resolved_at for o in members)
+            w=exp(-0.6931471805599453*(as_of-end).total_seconds()/86400/half_life_days)
+            rows.append((w,r))
+            curve.append(dict(day=day.isoformat(),trades=len(members),mean_net_return=r))
+        sw=fsum(w for w,r in rows); sw2=fsum(w*w for w,r in rows)
         ess=sw*sw/sw2 if sw2 else 0
-        score=sum(w*r for w,r in rows)/(sw+shrinkage)
-        result.append(dict(strategy=key[0],instrument=key[1],regime=key[2],venue=key[3],timeframe=key[4],model_version=key[5],n=len(rows),effective_n=ess,
-            shrunk_net_return=score,status=("insufficient_data" if ess<minimum or sw<minimum else "nonpositive_edge" if score<=0 else "shadow_candidate"),
-            execution_authorized=False))
-    return dict(as_of=as_of.isoformat(),version="decay-shrinkage-v2",groups=result,execution_authorized=False)
+        mean=fsum(w*r for w,r in rows)/sw if sw else 0
+        score=fsum(w*r for w,r in rows)/(sw+shrinkage)
+        variance=fsum(w*(r-mean)**2 for w,r in rows)/sw if sw else 0
+        # Descriptive conservative dispersion penalty, not a calibrated CI:
+        # serial dependence between UTC days can remain.
+        lower=score-2*sqrt(variance/max(ess,1))
+        status=("insufficient_data" if ess<minimum or sw<minimum else
+                "nonpositive_edge" if score<=0 else
+                "uncertain_edge" if lower<=0 else "shadow_candidate")
+        result.append(dict(strategy=key[0],instrument=key[1],regime=key[2],venue=key[3],timeframe=key[4],model_version=key[5],
+            setup_type=key[6],side=key[7],horizon_bars=key[8],n=len(observations),day_blocks=len(rows),effective_n=ess,
+            shrunk_net_return=score,conservative_net_return=lower,status=status,
+            recent_learning_curve=curve[-30:],execution_authorized=False))
+    return dict(as_of=as_of.isoformat(),version="daily-block-decay-shrinkage-v3",groups=result,execution_authorized=False)

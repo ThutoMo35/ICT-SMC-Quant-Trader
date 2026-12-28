@@ -2,14 +2,15 @@
 from math import isfinite
 from datetime import timedelta
 from .scanner import scan_bars
+from .data_pipeline import timeframe_seconds, completed_at, aggregate_closed_utc
 
-def structure(bars, *, as_of, pivot=2, window=40):
+def structure(bars, *, as_of, pivot=2, window=40, timeframe="15m"):
     b=list(bars)
-    step=timedelta(minutes=15)
+    step=timedelta(seconds=timeframe_seconds(timeframe))
     if pivot<1 or window<2*pivot+5 or not b or as_of.utcoffset() is None:
         raise ValueError("invalid context")
     if any(not x.is_closed or x.timestamp.utcoffset() is None or x.timestamp+step>as_of
-           or str(x.timeframe).lower() not in ("15m","m15")
+           or timeframe_seconds(x.timeframe)!=timeframe_seconds(timeframe)
            or not all(isfinite(v) for v in (x.open,x.high,x.low,x.close))
            or not 0<x.low<=min(x.open,x.close)<=max(x.open,x.close)<=x.high for x in b):
         raise ValueError("invalid bars")
@@ -59,3 +60,88 @@ def structure(bars, *, as_of, pivot=2, window=40):
         range_position=(last.close-lo)/(hi-lo) if hi>lo else None,atr=atr,order_blocks=blocks,
         scanner_evidence=[dict(id=c.setup_id,kind=c.setup_type,direction=c.direction) for c in candidates],
         execution_authorized=False)
+
+
+CONTINUOUS_UTC_VENUES={"BINANCE_FUTURES_USDM"}
+
+def top_down_context(m15, *, as_of, higher_timeframes=None, utc_continuous=None):
+    """D1 → H4 → H1 structure with M15 trigger, causal and advisory.
+
+    Higher-timeframe native bars must match venue and instrument. Continuous
+    Binance USD-M can derive UTC-aligned complete buckets from M15. Other
+    venues must provide verified native timeframe bars; session gaps are not
+    silently ignored. Trend is a confirmed swing proxy, not a probability.
+    """
+    bars=list(m15)
+    if as_of.utcoffset()!=timedelta(0) or not bars:
+        raise ValueError("UTC decision and M15 context required")
+    key=(bars[0].instrument,bars[0].venue)
+    if any((b.instrument,b.venue)!=key or timeframe_seconds(b.timeframe)!=900 for b in bars) or any(a.timestamp>=b.timestamp for a,b in zip(bars,bars[1:])):
+        raise ValueError("mixed or nonmonotonic M15 series")
+    if utc_continuous is None:utc_continuous=key[1] in CONTINUOUS_UTC_VENUES
+    supplied=higher_timeframes or {}
+    result=dict(rule_version="top-down-shadow-v1",as_of=as_of.isoformat(),instrument=key[0],venue=key[1],
+                status="abstain",reason="missing_or_neutral_context",direction=None,timeframes={},
+                execution_authorized=False,broker_calendar_verified=False)
+    def observation(data,tf,source):
+        seconds=timeframe_seconds(tf);step=timedelta(seconds=seconds);data=list(data)
+        if any((b.instrument,b.venue)!=key or timeframe_seconds(b.timeframe)!=seconds for b in data):
+            raise ValueError("mixed or wrong timeframe")
+        if any(a.timestamp>=b.timestamp for a,b in zip(data,data[1:])):raise ValueError("nonmonotonic timeframe")
+        eligible=[b for b in data if b.is_closed and completed_at(b)<=as_of and b.received_at<=as_of]
+        if any(b.received_at<completed_at(b) for b in eligible):raise ValueError("premature receipt")
+        if not eligible:return dict(status="unavailable",source=source)
+        latest=eligible[-1]
+        base=dict(source=source,closed_bars=len(eligible),last_open=latest.timestamp.isoformat(),
+                  available_at=latest.received_at.isoformat())
+        if completed_at(latest)+step<=as_of:return dict(base,status="stale")
+        # Require a contiguous trailing structure window, never bridge a gap.
+        tail=eligible[-41:]
+        if len(tail)<41:return dict(base,status="warmup")
+        if any(b.timestamp-a.timestamp!=step for a,b in zip(tail,tail[1:])):return dict(base,status="discontinuous")
+        x=structure(tail,as_of=as_of,timeframe=tf)
+        trend=x.get("trend",0)
+        shift=x.get("structure_shift")
+        conflicting_shift=bool(trend and shift and ((trend>0 and shift.startswith("bearish")) or (trend<0 and shift.startswith("bullish"))))
+        return dict(base,status="shadow",trend=trend,structure_shift=shift,conflicting_shift=conflicting_shift,
+                    external_high=x.get("external_high"), external_low=x.get("external_low"),
+                    range_state=x.get("range_state"),range_position=x.get("range_position"))
+    for tf in ("D1","H4","H1"):
+        if tf in supplied:
+            values=supplied[tf];source="native"
+        elif utc_continuous:
+            values=aggregate_closed_utc(bars,tf,as_of=as_of);source="strict_utc_aggregate"
+        else:
+            values=[];source="native_timeframe_required"
+        result["timeframes"][tf]=observation(values,tf,source)
+    result["timeframes"]["M15"]=observation(bars,"M15","native_closed_m15")
+    eligible=[b for b in bars if b.is_closed and completed_at(b)<=as_of and b.received_at<=as_of]
+    if not eligible:return result
+    tail=eligible[-41:]
+    if len(tail)>=21 and all(b.timestamp-a.timestamp==timedelta(minutes=15) for a,b in zip(tail,tail[1:])):
+        candidates=[c for c in scan_bars(tail) if c.detected_at==tail[-1].timestamp]
+    else:candidates=[]
+    directions={c.direction for c in candidates}
+    result["m15_trigger_ids"]=[c.setup_id for c in candidates]
+    result["m15_trigger_directions"]=sorted(directions)
+    frames=[result["timeframes"][tf] for tf in ("D1","H4","H1")]
+    if any(f.get("status")!="shadow" for f in frames) or result["timeframes"]["M15"].get("status")!="shadow":return result
+    trends={f.get("trend",0) for f in frames}
+    if any(f.get("conflicting_shift") for f in frames) or len(trends- {0})>1 or len(directions)>1:
+        return dict(result,reason="timeframe_conflict")
+    if len(trends)!=1 or 0 in trends:return result
+    d=next(iter(trends)); direction="bullish" if d==1 else "bearish"
+    result["direction"]=direction
+    m=result["timeframes"]["M15"]
+    if m.get("conflicting_shift") or m.get("trend")==-d or (directions and directions!={direction}):
+        return dict(result,reason="m15_conflict")
+    if directions!={direction}:return dict(result,reason="no_matching_m15_trigger")
+    return dict(result,status="shadow_aligned",reason="d1_h4_h1_m15_aligned")
+
+
+def safe_top_down_context(bars, *, as_of, higher_timeframes=None):
+    try:
+        return top_down_context(bars,as_of=as_of,higher_timeframes=higher_timeframes)
+    except (ValueError,TypeError,AttributeError,OverflowError):
+        return {"status":"abstain","reason":"invalid_top_down_inputs","direction":None,
+                "timeframes":{},"execution_authorized":False}

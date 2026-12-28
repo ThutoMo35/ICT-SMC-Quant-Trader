@@ -31,6 +31,11 @@ class Event:
 
     net_pnl: float | None = None
     reasons: tuple[str, ...] = ()
+    requested_entry: float | None = None
+    side: str | None = None
+    entry_risk_cash: float | None = None
+    favorable_excursion_r: float | None = None
+    adverse_excursion_r: float | None = None
 
 
 class ExecutionEngine:
@@ -53,6 +58,7 @@ class ExecutionEngine:
         self._lock = RLock()
         self._pending = {}
         self._positions = {}
+        self._excursions = {}
         self._events = []
         self._last = None
 
@@ -79,7 +85,7 @@ class ExecutionEngine:
             reasons = self._book.reserve(intent.order_id, p, now, series=self._key)
             if not reasons:
                 self._pending[intent.order_id] = intent
-                self._events.append(Event(intent.order_id, "pending", now))
+                self._events.append(Event(intent.order_id, "pending", now, requested_entry=p.entry, side=p.side))
             return reasons
 
     def _cancel(self, oid, at, reason, state="cancelled"):
@@ -137,20 +143,30 @@ class ExecutionEngine:
             return
         self._book.mark(oid, q.at, mark, self._cost)
         self._positions[oid] = (i, price, p.stop)
-        self._events.append(Event(oid, "hypothetical_fill", q.at, price))
+        units=p.quantity*p.multiplier*p.fx_to_account
+        risk_cash=abs(price-p.stop)*units+p.cost_and_gap_reserve
+        initial=(1 if buy else -1)*(mark-price)*units/risk_cash
+        self._excursions[oid]=(max(0.,initial),max(0.,-initial),risk_cash)
+        self._events.append(Event(oid, "hypothetical_fill", q.at, price, entry_risk_cash=risk_cash))
 
     def _protect(self, i, entry, stop, q):
         oid = i.order_id
         buy = i.proposal.side == "buy"
         mark = q.bid if buy else q.ask
+        favorable, adverse, risk_cash=self._excursions[oid]
+        p=i.proposal
+        observed_r=(1 if buy else -1)*(mark-entry)*p.quantity*p.multiplier*p.fx_to_account/risk_cash
+        favorable=max(favorable,observed_r);adverse=max(adverse,-observed_r)
+        self._excursions[oid]=(favorable,adverse,risk_cash)
         stopped = mark <= stop if buy else mark >= stop
         targeted = mark >= i.target if buy else mark <= i.target
         if stopped or targeted:
             price = mark if stopped else i.target
             net = self._book.settle(oid, q.at, price, self._cost)
             del self._positions[oid]
+            del self._excursions[oid]
             self._events.append(Event(oid, "stop_exit" if stopped else "target_exit",
-                                      q.at, price, net))
+                                      q.at, price, net, favorable_excursion_r=favorable, adverse_excursion_r=adverse))
             return
         self._book.mark(oid, q.at, mark, self._cost)
         direction = 1 if buy else -1

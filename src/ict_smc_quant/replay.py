@@ -286,3 +286,11 @@ def run_bundled_guarded_expectancy_diagnostic():
     bars=parse_binance_usdm_klines(_bundled_rows(),symbol="BTCUSDT",interval="15m",
         retrieved_at=datetime(2026,12,26,0,0,2,tzinfo=timezone.utc),require_contiguous=True).bars
     return {str(cost):guarded_expectancy_research(bars,cost_bps=cost) for cost in (6,12)}
+
+
+def run_bundled_top_down_diagnostic():
+    from .structure_context import safe_top_down_context
+    bars=parse_binance_usdm_klines(_bundled_rows(),symbol="BTCUSDT",interval="15m",
+        retrieved_at=datetime(2026,12,26,0,0,2,tzinfo=timezone.utc),require_contiguous=True).bars
+    result=safe_top_down_context(bars,as_of=bars[-1].received_at)
+    return dict(result,research_only=True,source="Bundled historical BTCUSDT M15; close-plus-delay receipt assumption",data_rows=len(bars))

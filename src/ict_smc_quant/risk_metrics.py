@@ -5,9 +5,9 @@ whose quality depends on the supplied history and instrument contract data.
 """
 from __future__ import annotations
 from dataclasses import dataclass
-from math import sqrt
+from math import sqrt, isfinite
 from random import Random
-from statistics import mean, pstdev
+from statistics import mean, pstdev, median
 from typing import Iterable
 
 
@@ -144,3 +144,66 @@ def build_trade_plan(*, direction: str, entry: float, structural_invalidation: f
     return TradePlan(direction, entry, raw_stop, tp, risk_unit, reward,
                      reward / risk_unit, be, activation, trail_distance,
                      risk_cash, units)
+
+
+def pretrade_validation_metrics(result, proposal, target, latest_bar, now):
+    """Visible pretrade evidence; metrics are never risk authorization."""
+    trace=result.get("trace",{})
+    output=dict(status=result.get("status"),reason=trace.get("reason"),
+                setup_count=len(trace.get("setup_ids",[])),model_count=trace.get("model_count",0),
+                forecast_net_lower_bps=result.get("assessment",{}).get("conservative_net_bps"),
+                risk_rejection_reasons=list(result.get("reasons",[])),
+                top_down_status=result.get("top_down_gate",result.get("technical",{}).get("top_down",{})).get("status"),
+                latest_bar_age_seconds=(now-latest_bar.received_at).total_seconds(),
+                planned_gross_reward_r=None,planned_reserve_adjusted_reward_r=None,
+                planned_risk_cash=None,execution_authorized=False)
+    try:
+        values=(proposal.entry,proposal.stop,target,proposal.quantity,proposal.multiplier,proposal.fx_to_account,proposal.cost_and_gap_reserve)
+        if not all(isfinite(v) for v in values) or min(values[:-1])<=0 or values[-1]<0:return output
+        if proposal.side not in ("buy","sell"):return output
+        d=1 if proposal.side=="buy" else -1
+        units=proposal.quantity*proposal.multiplier*proposal.fx_to_account
+        risk=d*(proposal.entry-proposal.stop)*units;reward=d*(target-proposal.entry)*units
+        reserve=proposal.cost_and_gap_reserve
+        if risk<=0 or reward<=0 or not all(isfinite(v) for v in (risk,reward,reserve,risk+reserve)):return output
+        output.update(planned_gross_reward_r=reward/risk,planned_risk_cash=risk+reserve,
+                      planned_reserve_adjusted_reward_r=(reward-reserve)/(risk+reserve))
+    except (TypeError,AttributeError,ValueError,OverflowError):pass
+    return output
+
+
+def simulated_trade_validation_metrics(events):
+    """Validate observed paper execution outcomes; no invented broker fill data."""
+    pending={};fills={};exits={};cancelled=set();latencies=[];deviations=[];r_values=[];pnl=[];favorable=[];adverse=[]
+    for e in events:
+        if e.state=="pending":pending[e.order_id]=e
+        elif e.state=="hypothetical_fill":
+            fills[e.order_id]=e;p=pending.get(e.order_id)
+            if p is not None:
+                latencies.append((e.at-p.at).total_seconds())
+                reference=getattr(p,"requested_entry",None);side=getattr(p,"side",None)
+                if reference and e.price and side in ("buy","sell"):
+                    deviations.append((1 if side=="buy" else -1)*(e.price-reference)/reference*10000)
+        elif e.state in ("cancelled","expired"):cancelled.add(e.order_id)
+        elif e.net_pnl is not None:
+            exits[e.order_id]=e;pnl.append(e.net_pnl)
+            risk=getattr(fills.get(e.order_id),"entry_risk_cash",None)
+            if risk and risk>0:r_values.append(e.net_pnl/risk)
+            f=getattr(e,"favorable_excursion_r",None);a=getattr(e,"adverse_excursion_r",None)
+            if f is not None and isfinite(f):favorable.append(f)
+            if a is not None and isfinite(a):adverse.append(a)
+    wins=[x for x in pnl if x>0];losses=[-x for x in pnl if x<0]
+    return dict(mode="hypothetical_quote_simulation",accepted_intents=len(pending),hypothetical_fills=len(fills),
+                cancelled_or_expired=len(cancelled),closed_positions=len(exits),
+                unresolved_intents=len(set(pending)-set(fills)-cancelled),open_positions=len(set(fills)-set(exits)),
+                fill_ratio=len(fills)/len(pending) if pending else None,
+                win_rate=len(wins)/len(pnl) if pnl else None,profit_factor=sum(wins)/sum(losses) if losses else None,
+                mean_net_pnl=mean(pnl) if pnl else None,mean_realized_r=mean(r_values) if r_values else None,
+                median_simulated_fill_delay_seconds=median(latencies) if latencies else None,
+                mean_simulated_entry_deviation_bps=mean(deviations) if deviations else None,
+                actual_broker_latency_ms=None,actual_broker_slippage_bps=None,actual_fill_ratio=None,
+                maximum_favorable_excursion=None,maximum_adverse_excursion=None,
+                maximum_observed_simulated_favorable_excursion_r=max(favorable) if favorable else None,
+                maximum_observed_simulated_adverse_excursion_r=max(adverse) if adverse else None,
+                brier_score=None,expected_calibration_error=None,
+                execution_authorized=False)

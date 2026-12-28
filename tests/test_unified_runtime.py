@@ -286,3 +286,40 @@ def test_repeated_runs_are_reproducible_and_advisory():
         traces.append((result["trace"], explain_decision(result)))
         assert len(rt.engine.events) == 1
     assert all(trace == traces[0] for trace in traces)
+
+
+def test_top_down_required_blocks_on_missing_higher_timeframes_before_forecast():
+    rt=runtime()
+    r=cycle(rt,forecast=forbidden,require_top_down=True)
+    assert r['status']=='abstain' and r['trace']['reason']=='top_down_not_aligned'
+    assert r['trade_validation']['top_down_status']=='abstain'
+    assert r['trade_validation']['planned_risk_cash']==22 and not r['execution_authorized']
+    assert not rt.engine.events
+
+
+def test_trade_validation_counts_hypothetical_fill_and_risk():
+    rt=runtime()
+    r=cycle(rt)
+    assert r['trade_validation']['planned_gross_reward_r']==2
+    assert r['trade_validation']['forecast_net_lower_bps']==13
+    assert r['trade_validation']['model_count']==1
+    rt.on_quote(Quote(T+SEC,98.9,99))
+    observed=rt.on_quote(Quote(T+2*SEC,104,104.1))['trade_validation']
+    assert observed['hypothetical_fills']==1 and observed['closed_positions']==1
+    assert observed['fill_ratio']==1 and observed['mean_realized_r']==pytest.approx(39/22)
+    assert observed['median_simulated_fill_delay_seconds']==1
+    assert observed['actual_broker_slippage_bps'] is None
+    assert observed['brier_score'] is None and not observed['execution_authorized']
+
+
+def test_transport_quote_requires_exact_market_series_before_mutation():
+    from ict_smc_quant.runtime_feed import RuntimeFeed
+    rt=runtime();feed=RuntimeFeed(rt);q=Quote(T,99,99.1)
+    with pytest.raises(ValueError,match='identity'):
+        feed.quote(q,instrument='Y',venue='SIM')
+    with pytest.raises(ValueError,match='identity'):
+        feed.quote(q,instrument='X',venue='Other')
+    assert feed.last_event is None and not rt.engine.events
+    with pytest.raises(TypeError):feed.quote(q)
+    out=feed.quote(q,instrument='X',venue='SIM')
+    assert not out['trade_validation']['execution_authorized']

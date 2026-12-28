@@ -4,6 +4,7 @@ from math import isfinite
 from .llm_orchestration import Budget, Orchestrator
 
 _REASONS = {
+    "top_down_not_aligned": "Higher timeframes and the M15 trigger did not align; entry review blocked.",
     "no_setup": "No current ICT/SMC setup.",
     "direction_conflict": "The scanner did not agree on the proposed side.",
     "duplicate_setup": "This setup was already reserved.",

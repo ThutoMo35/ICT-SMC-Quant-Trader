@@ -97,3 +97,88 @@ def balance_of_power(bars, window=20):
     if len(x)<window:
         return None
     return mean((b.close-b.open)/(b.high-b.low) if b.high>b.low else 0.0 for b in x[-window:])
+
+
+DEFAULT_WATCHLIST=('BTCUSDT','ETHUSDT','XRPUSDT','EURUSD','XAUUSD')
+
+
+def daily_trading_plan(as_of, observations=(), *, macro_calendar_verified=False, macro_events=(), risk_limits=None):
+    """Daily evidence-readiness plan, not orders or an account allocation.
+
+    Only fresh prior-observed receipts can be reviewed. Even an aligned chart is
+    insufficient without independent forecast qualification and news evidence.
+    All limits are paper defaults until account/venue policy is verified.
+    """
+    from datetime import timezone,timedelta
+    from zoneinfo import ZoneInfo
+    from .temporal import session_schedule, OPENING_WINDOWS
+    if as_of.utcoffset()!=timedelta(0):raise ValueError("UTC planning time required")
+    zone=ZoneInfo('Africa/Gaborone');local=as_of.astimezone(zone)
+    windows=[]
+    for name,tz_name,opening,closing in OPENING_WINDOWS:
+        tz=ZoneInfo(tz_name);day=as_of.astimezone(tz).date()
+        a=datetime.combine(day,opening,tzinfo=tz);b=datetime.combine(day,closing,tzinfo=tz)
+        windows.append(dict(name=name,opens_local=a.astimezone(zone).isoformat(),closes_local=b.astimezone(zone).isoformat(),
+                            state="weekend" if day.weekday()>=5 else "upcoming" if as_of<a else "open" if as_of<b else "closed"))
+    limits=risk_limits or dict(max_trade_risk_fraction=.005,max_daily_loss_fraction=.015,max_drawdown_fraction=.05,max_gross_leverage=1.)
+    if set(limits)!={"max_trade_risk_fraction","max_daily_loss_fraction","max_drawdown_fraction","max_gross_leverage"} or any(not isfinite(x) or x<=0 for x in limits.values()) or limits["max_trade_risk_fraction"]>.005 or limits["max_daily_loss_fraction"]>.015 or limits["max_drawdown_fraction"]>.05 or limits["max_gross_leverage"]>1:
+        raise ValueError("daily plan cannot exceed paper policy limits")
+    by={}
+    for item in observations:
+        sym=item.get('symbol')
+        if sym not in DEFAULT_WATCHLIST or sym in by:continue
+        by[sym]=item
+    blackout=[]
+    for event in macro_events:
+        try:
+            t=datetime.fromisoformat(event['time_utc'])
+            if t.utcoffset()!=timedelta(0):continue
+            if event.get('impact')=='high' and abs((as_of-t).total_seconds())<=1800:
+                blackout.append(dict(name=str(event.get('name','scheduled high-impact event'))[:120],time_utc=t.isoformat()))
+        except (ValueError,TypeError,KeyError):continue
+    news_ok=macro_calendar_verified is True and not blackout
+    assets=[]
+    for sym in DEFAULT_WATCHLIST:
+        receipt=by.get(sym);reasons=[];bias=None;stamp=None
+        if receipt:
+            try:
+                stamp=datetime.fromisoformat(receipt['decision_at'])
+                if stamp.utcoffset()!=timedelta(0) or not 0<=(as_of-stamp).total_seconds()<=900:reasons.append('stale_or_future_market_evidence')
+                else:
+                    top=receipt.get('top_down',{});bias=top.get('direction')
+                    if top.get('status')!='shadow_aligned':reasons.append('top_down_not_aligned')
+                    if receipt.get('forecast_qualified') is not True:reasons.append('no_qualified_net_edge')
+                    if receipt.get('status') not in ('review','paper_pending'):reasons.append('latest_decision_not_eligible')
+            except (ValueError,TypeError,KeyError):reasons.append('invalid_market_receipt')
+        else:reasons.append('no_current_market_receipt')
+        if not news_ok:reasons.append('news_calendar_unverified_or_blackout')
+        assets.append(dict(symbol=sym,bias=bias,receipt_at=stamp.isoformat() if stamp else None,
+                           state='abstain' if reasons else 'shadow_review',reasons=reasons,execution_authorized=False))
+    return dict(date_local=local.date().isoformat(),generated_at=as_of.isoformat(),display_zone='Africa/Gaborone',
+                sessions=session_schedule(as_of),opening_windows=windows,watchlist=assets,news_calendar_verified=macro_calendar_verified is True,
+                news_blackout=blackout,paper_risk_limits=limits,account_limits_verified=False,
+                plan_steps=['Before each opening: refresh market bars and validated news, review D1/H4/H1 bias and risk ledger.',
+                            'During opening: require a closed M15 trigger, positive lower net expectancy, acceptable spread and independent risk approval; otherwise abstain.',
+                            'Near closing: withdraw unfilled window-limited research intents; monitor existing protective exits; reconcile and journal outcomes.',
+                            'After session: review realized expectancy, risk-adjusted returns, fill quality and rejected setups; do not change risk limits to recover losses.'],
+                status='shadow_review' if any(a['state']=='shadow_review' for a in assets) else 'no_trade_plan',execution_authorized=False)
+
+
+def daily_plan_from_local_receipt():
+    """Read only the explicitly named receipt in the configured data folder."""
+    import os,json
+    from pathlib import Path
+    from datetime import timezone
+    root=os.environ.get('ICT_SMC_DATA_DIR')
+    observations=[]
+    if root:
+        receipt=Path(root)/'paper_observation.json'
+        if receipt.is_file() and not receipt.is_symlink() and receipt.stat().st_size<=1024*1024:
+            try:
+                data=json.loads(receipt.read_text(encoding='utf-8'))
+                if data.get('mode')=='prospective read-only paper decision observation, no broker order routing' and data.get('future_observations_not_backdated') is True:
+                    observations=data.get('observations',[]) if isinstance(data.get('observations'),list) else []
+                    observations=[x for x in observations if isinstance(x,dict)]
+            except (ValueError,OSError,AttributeError):pass
+    # No authenticated macro calendar or actual account snapshot is wired at app runtime.
+    return daily_trading_plan(datetime.now(timezone.utc),observations)

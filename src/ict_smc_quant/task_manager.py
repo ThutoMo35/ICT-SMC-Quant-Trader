@@ -5,7 +5,8 @@ from uuid import uuid4
 from datetime import datetime, timezone
 from .execution_diagnostic import run
 from .mt5_history_feed import audit_history
-from .replay import run_bundled_scanner_diagnostic, run_bundled_sniper_diagnostic, run_bundled_guarded_expectancy_diagnostic
+from .market_context import daily_plan_from_local_receipt
+from .replay import run_bundled_scanner_diagnostic, run_bundled_sniper_diagnostic, run_bundled_guarded_expectancy_diagnostic, run_bundled_top_down_diagnostic
 
 class TaskStopped(Exception):
     pass
@@ -19,7 +20,7 @@ class TaskManager:
         self.closed = False
 
     def start(self, kind):
-        if kind not in ("synthetic_execution","historical_audit","scanner_replay","sniper_replay"):
+        if kind not in ("synthetic_execution","historical_audit","scanner_replay","sniper_replay","top_down_analysis","daily_plan"):
             raise ValueError("Unsupported task")
         with self.lock:
             if self.closed or any(j["state"] in ("queued","running","paused","stopping") for j in self.jobs.values()):
@@ -43,6 +44,10 @@ class TaskManager:
             elif kind == "sniper_replay":
                 result=run_bundled_sniper_diagnostic()
                 result["guarded_expectancy"]=run_bundled_guarded_expectancy_diagnostic()
+            elif kind=="top_down_analysis":
+                result=run_bundled_top_down_diagnostic()
+            elif kind=="daily_plan":
+                result=daily_plan_from_local_receipt()
             else:
                 result=audit_history(lambda **kw: self.checkpoint(key, **kw))
             update = {"state":"completed","result":result}

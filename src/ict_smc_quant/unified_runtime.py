@@ -18,6 +18,8 @@ from .interoperability import ingest
 from .mirror_descent import replay
 from .regime_shocks import classify
 from .scanner import scan_bars
+from .structure_context import safe_top_down_context
+from .risk_metrics import pretrade_validation_metrics, simulated_trade_validation_metrics
 
 STEP = timedelta(minutes=15)
 MAX_MODELS = 8
@@ -80,7 +82,7 @@ class UnifiedRuntime:
 
     def cycle(self, adapter, bars, *, now, forecast, rates, proposal, target,
               loss_history=(), cost_bps=6, version="paper-v1", directional_context=None,
-              trailing_distance=None, breakeven_after=None, horizon_bars=1, h4_reference=None):
+              trailing_distance=None, breakeven_after=None, horizon_bars=1, h4_reference=None, higher_timeframes=None, require_top_down=False):
         if (now.utcoffset() != timedelta(0) or (self.last is not None and now <= self.last)
                 or (self._last_quote is not None and now < self._last_quote)):
             raise ValueError("nonmonotonic decision clock")
@@ -105,9 +107,10 @@ class UnifiedRuntime:
             # Preserve the ordinary technical snapshot on abstentions, without
             # calling a forecast for a missing setup or scoring a rejected estimate.
             if "assessment" not in result and status == "abstain":
-                result.update(assess(bars, as_of=now, outcomes=self.outcomes, cost_bps=cost_bps))
+                result.update(assess(bars, as_of=now, outcomes=self.outcomes, cost_bps=cost_bps, higher_timeframes=higher_timeframes))
             self.last = now
             result.update(status=status, trace=dict(trace, status=status, reason=reason))
+            result["trade_validation"]=pretrade_validation_metrics(result,proposal,target,last,now)
             return result
 
         # Evaluate safety before invoking even a read-only adapter or a model.
@@ -127,6 +130,14 @@ class UnifiedRuntime:
             raise ValueError("invalid runtime configuration")
         scope = ForecastScope(proposal.side, proposal.entry, proposal.stop, target, horizon_bars)
         trace.update(side=scope.side, horizon_bars=horizon_bars)
+        if require_top_down:
+            top=safe_top_down_context(bars,as_of=now,higher_timeframes=higher_timeframes)
+            result["top_down_gate"]=top
+            if top["status"]!="shadow_aligned" or top["direction"]!=("bullish" if scope.side=="buy" else "bearish"):
+                withdrawn=self.engine.review_pending(now,block_reason="top_down_not_aligned")
+                for oid in withdrawn:self.issued.pop(oid,None)
+                trace["withdrawn_ids"].extend(withdrawn)
+                return finish("abstain", "top_down_not_aligned")
         events = ingest(adapter, as_of=now)
         result["event_ids"] = [e.event_id for e in events
                                if (e.instrument, e.venue) == (self.instrument, self.venue)
@@ -172,7 +183,7 @@ class UnifiedRuntime:
         trace["model_count"] = len(estimates)
         result["weights"] = _weights(loss_history, estimates, now)
         result.update(assess(bars, as_of=now, estimates=estimates, outcomes=self.outcomes,
-                             cost_bps=cost_bps))
+                             cost_bps=cost_bps, higher_timeframes=higher_timeframes))
         assessment = result["assessment"]
         if assessment["status"] != "review":
             return finish("abstain", "insufficient_evidence")
@@ -194,7 +205,11 @@ class UnifiedRuntime:
         self.issued[oid] = (now, equity, key, vector)
         return finish("paper_pending", "reserved_in_simulation")
 
-    def on_quote(self, quote):
+    def on_quote(self, quote, *, instrument=None, venue=None):
+        # The transport adapter must carry the actual series identity.
+        # Omission is reserved for direct fixed-series simulation fixtures.
+        if (instrument is not None or venue is not None) and (instrument, venue)!=(self.instrument,self.venue):
+            raise ValueError("quote series identity mismatch")
         if self.last is not None and quote.at < self.last:
             raise ValueError("quote predates decision")
         start = len(self.engine.events)
@@ -204,9 +219,11 @@ class UnifiedRuntime:
             if e.net_pnl is not None:
                 issued, equity, key, vector = self.issued.pop(e.order_id)
                 outcome = Outcome(e.order_id, "ict_smc", self.instrument, key.regime, issued,
-                                  e.at, e.net_pnl / equity, self.venue, "15m", key.version)
+                                  e.at, e.net_pnl / equity, self.venue, "15m", key.version, key.setup_type, key.side, key.horizon_bars)
                 self._memory.remember(key, vector, outcome)
                 self.outcomes.append(outcome)
             elif e.state in ("cancelled", "expired"):
                 self.issued.pop(e.order_id, None)
-        return learn(self.outcomes, quote.at)
+        result=learn(self.outcomes, quote.at)
+        result["trade_validation"]=simulated_trade_validation_metrics(self.engine.events)
+        return result
