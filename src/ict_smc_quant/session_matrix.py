@@ -78,7 +78,11 @@ def _metric(rows,start,end,cost):
     daily=[mean(v) for v in days.values()]
     return dict(n=m["trades"],days=len(daily),mean_bps=m["mean_net_trade_return"]*10000 if outcomes else None,
         win_rate=m["win_rate"],profit_factor=m["profit_factor"],drawdown=m["max_closed_trade_drawdown"],
-        daily_positive=sum(r>0 for r in daily)/len(daily) if daily else None,execution_authorized=False)
+        daily_positive=sum(r>0 for r in daily)/len(daily) if daily else None,
+        compounded_return=m["compounded_return"],sharpe_ratio=m["sharpe_ratio"],
+        sortino_ratio=m["sortino_ratio"],calmar_ratio=m["calmar_ratio"],
+        raw_kelly_fraction=m["raw_kelly_fraction"],quarter_kelly_diagnostic=m["quarter_kelly_diagnostic"],
+        ratio_status=m["ratio_status"],execution_authorized=False)
 
 def evaluate_session_matrix(bars, *, start, split, end, crypto=False):
     """Frozen Oct/Nov research split supplied by caller, two-bar latency, four-bar hold.
