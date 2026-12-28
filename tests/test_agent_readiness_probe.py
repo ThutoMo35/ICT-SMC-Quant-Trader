@@ -17,7 +17,9 @@ class AgentReadinessTests(unittest.TestCase):
         assert not any(result["cli_installed"].values())
         assert result["broker_order_authority"] is False
         assert result["runtime_dispatch_verified"] is False
-        assert len(result["catalog"]) == 13
+        assert len(result["catalog"]) == 14
+        official = next(s for s in result["catalog"] if s["repository"] == "anthropics/skills")
+        assert len(official["reviewed_skills"]) == 8
 
 
     def test_route_identity_and_cli_presence_are_not_dispatch(self):

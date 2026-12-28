@@ -56,3 +56,20 @@ credential transfer, or trading command is performed by the probe. Once a
 local service is available, validate its identity, specific read-only tooling,
 permissions and model-cost configuration before a non-sensitive test task.
 No live trading, order routing or risk-policy changes are delegated.
+
+## Anthropic's official Claude Skills
+
+The [official skills repository](https://github.com/anthropics/skills) is the
+14th verified source. Eight reviewed skill files and their observed blob hashes
+are recorded in the catalogue. Use their scoped methods where relevant:
+
+- MCP builder: concise typed tools, bounded results, actionable errors, and permission boundaries.
+- Web application testing: test the real rendered UI against the actual backend and collect receipts.
+- Skill creator: evaluate prompts against measurable outcomes and compare baselines before adoption.
+- Frontend design: preserve APEX identity while making controls functional and accessible.
+- XLSX, PDF, DOCX, PPTX: reproducible reporting, formulas, source attribution and artifact validation.
+
+These are static reference materials, not an installed Claude plugin or proof of
+Claude runtime access. Inspect source and license before installing or executing
+any scripts; use the existing trusted tooling where possible. No paid API or
+broker-order permissions are granted by a skill.
