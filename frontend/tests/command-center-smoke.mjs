@@ -17,7 +17,7 @@ try {
     await page.locator(`svg [aria-label="${node}"]`).first().click();
     await page.getByRole('button',{name:button,exact:true}).click();
     await page.getByText(expected,{exact:false}).first().waitFor({timeout:45000});
-    if(node==='Trading strategy') await page.getByRole('heading',{name:'Validated FVGs and order blocks'}).waitFor();
+    if(node==='Trading strategy'){await page.getByRole('heading',{name:'Validated FVGs and order blocks'}).waitFor();await page.getByRole('heading',{name:'ICT/SMC market structure labels'}).waitFor();}
     await page.getByText(/ · completed/).last().waitFor({timeout:45000});
     await page.getByRole('button',{name:'Close menu'}).click();
     console.log(`${node}: click -> actual backend task -> result passed`);

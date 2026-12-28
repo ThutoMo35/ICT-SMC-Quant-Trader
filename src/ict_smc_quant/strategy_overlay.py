@@ -12,8 +12,12 @@ def map_overlays(bars, minutes=15, window=15, zone="UTC", hour=14, minute=0):
     step=timedelta(minutes=minutes)
     tz=ZoneInfo(zone)
     out=[]; ranges={}; seen=set()
+    receipt={};latest=None
+    for b in bars:
+        latest=max(b.received_at,latest) if latest is not None else b.received_at
+        receipt[b.timestamp]=latest
     def emit(b,kind,lo,hi,aliases=(),source=None):
-        available=b.timestamp+step
+        available=max(b.timestamp+step,receipt[b.timestamp])
         raw=f"{b.instrument}|{b.venue}|{b.timeframe}|{available.isoformat()}|{kind}|{lo}|{hi}"
         key=sha256(raw.encode()).hexdigest()[:24]
         if key in seen: return

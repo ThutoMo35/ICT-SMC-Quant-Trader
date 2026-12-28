@@ -21,6 +21,16 @@ def detect():
         ram=int(psutil.virtual_memory().available)
     except ImportError:
         pass
+    if ram is None and os.name=="nt":
+        try:
+            import ctypes
+            class MemoryStatus(ctypes.Structure):
+                _fields_=[("length",ctypes.c_ulong),("memory_load",ctypes.c_ulong)]+[(name,ctypes.c_ulonglong) for name in
+                         ("total_physical","available_physical","total_page","available_page","total_virtual","available_virtual","extended_virtual")]
+            status=MemoryStatus();status.length=ctypes.sizeof(status)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+                ram=int(status.available_physical)
+        except (AttributeError,OSError,ValueError):pass
     # Respect Linux container limits when exposed.
     try:
         with open("/sys/fs/cgroup/cpu.max") as f:

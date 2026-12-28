@@ -71,3 +71,25 @@ def test_daily_plan_task_has_session_windows_and_no_orders():
     assert r['id']==job['id'] and r['state']=='completed'
     assert len(r['result']['watchlist'])==5 and len(r['result']['opening_windows'])==2
     assert r['result']['status']=='no_trade_plan' and not r['result']['execution_authorized']
+
+
+def test_diagnostic_history_survives_restart(tmp_path):
+    path=tmp_path/"diagnostics.sqlite3"
+    a=TaskManager(path);job=a.start("synthetic_execution");a.close()
+    b=TaskManager(path)
+    try:
+        restored=b.status()[0]
+        assert restored["id"]==job["id"] and restored["state"]=="completed"
+        assert restored["result"]["synthetic"]
+    finally:b.close()
+    assert b.history_path==path
+
+def test_interrupted_receipt_cannot_restart_task(tmp_path):
+    import sqlite3,json
+    path=tmp_path/"diagnostics.sqlite3"
+    a=TaskManager(path);a.close()
+    with sqlite3.connect(path) as db:
+        row={"id":"interrupted","kind":"synthetic_execution","state":"queued","created_at":"2026-01-01T00:00:00+00:00"}
+        db.execute("INSERT INTO diagnostic_jobs VALUES(?,?,?)",(row["id"],row["created_at"],json.dumps(row)))
+    b=TaskManager(path);b.close()
+    assert b.status()[0]["state"]=="failed" and "restart" in b.status()[0]["error"]

@@ -70,3 +70,31 @@ def test_failed_security_audit_preserves_previous_release(tmp_path, monkeypatch)
     assert list(base.iterdir()) == [active]
     assert any('pip_audit' in args for args in invocations)
     assert not any('[media]' in a or ',media,' in a for args in invocations for a in args)
+
+
+def test_persistent_storage_is_release_independent_and_legacy_copy_preserved(tmp_path,monkeypatch):
+    import sqlite3
+    m=load()
+    home=tmp_path/"home";home.mkdir();data=tmp_path/"data";data.mkdir();models=tmp_path/"models";models.mkdir()
+    legacy=home/".ict_smc_quant"/"telemetry.sqlite3";legacy.parent.mkdir()
+    with sqlite3.connect(legacy) as db:
+        db.execute("CREATE TABLE sample(value TEXT)")
+        db.execute("INSERT INTO sample VALUES('preserve')")
+    monkeypatch.setattr(m.Path,"home",lambda:home)
+    state={"data":str(data),"models":str(models)}
+    paths=[]
+    for name in ("release-one","release-two"):
+        env=m.launch_environment(state,tmp_path/name)
+        paths.append(env["ICTSMC_TELEMETRY_DB"])
+        with sqlite3.connect(paths[-1]) as db:assert db.execute("SELECT value FROM sample").fetchone()==("preserve",)
+        assert env["ICTSMC_TASK_HISTORY_DB"].endswith("diagnostics.sqlite3")
+        assert str(data) in env["ICTSMC_TELEMETRY_DB"]
+    assert paths[0]==paths[1] and legacy.is_file()
+
+def test_preflight_rejects_persistent_path_inside_versioned_release(tmp_path,monkeypatch):
+    m=load()
+    path=tmp_path/"ICT-SMC-Brain"/"release-old"
+    path.mkdir(parents=True)
+    monkeypatch.setattr(m.shutil,"disk_usage",lambda p:type("Usage",(),{"free":20*m.GIB})())
+    with pytest.raises(ValueError,match="outside versioned releases"):
+        m.preflight(tmp_path,path,tmp_path)

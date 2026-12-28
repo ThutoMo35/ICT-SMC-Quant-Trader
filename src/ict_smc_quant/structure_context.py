@@ -11,6 +11,7 @@ def structure(bars, *, as_of, pivot=2, window=40, timeframe="15m"):
     if pivot<1 or window<2*pivot+5 or not b or as_of.utcoffset() is None:
         raise ValueError("invalid context")
     if any(not x.is_closed or x.timestamp.utcoffset() is None or x.timestamp+step>as_of
+           or x.received_at<x.timestamp+step or x.received_at>as_of
            or timeframe_seconds(x.timeframe)!=timeframe_seconds(timeframe)
            or not all(isfinite(v) for v in (x.open,x.high,x.low,x.close))
            or not 0<x.low<=min(x.open,x.close)<=max(x.open,x.close)<=x.high for x in b):
@@ -46,14 +47,65 @@ def structure(bars, *, as_of, pivot=2, window=40, timeframe="15m"):
         if l1[0]<h1[0]<l2[0]<h2[0] and l2[1]<l1[1] and h2[1]>h1[1] and abs(last.low-l1[1])<=.25*atr and last.close>l1[1]:
             qm="bullish_quasimodo_proxy"
     candidates=[c for c in scan_bars(b) if c.detected_at==last.timestamp]
-    blocks=[z for z in entry_context(b,minutes=int(step.total_seconds()/60),as_of=as_of)
-            if z["kind"]=="order_block" and z["status"] in ("fresh","touched")]
-    return dict(status="shadow",available_at=(last.timestamp+step).isoformat(),trend=trend,structure_shift=shift,
+    zones=entry_context(b,minutes=int(step.total_seconds()/60),as_of=as_of)
+    active=[z for z in zones if z["status"] in ("fresh","touched")]
+    blocks=[z for z in active if z["kind"]=="order_block"]
+    labels=[]
+    stamp=max(x.received_at for x in b).isoformat()
+    def label(code,description,**fields):
+        labels.append(dict(code=code,description=description,available_at=stamp,
+                           timeframe=timeframe,kind="mechanical_proxy",execution_authorized=False,**fields))
+    for points,positive,negative,equal in ((highs,"HH","LH","EQH"),(lows,"HL","LL","EQL")):
+        for (j,p),(k,q) in zip(points,points[1:]):
+            code=equal if abs(p-q)<=.1*atr else positive if q>p else negative
+            meaning={"HH":"Higher high","LH":"Lower high","HL":"Higher low","LL":"Lower low",
+                     "EQH":"Approximately equal highs","EQL":"Approximately equal lows"}[code]
+            label(code,meaning,level=q,prior_level=p,pivot_at=a[k].timestamp.isoformat())
+    if shift:
+        code="CHoCH" if "choch" in shift else "BOS"
+        label(code,"Close beyond confirmed swing against prior trend" if code=="CHoCH" else "Close beyond confirmed swing with prior trend",direction=shift.split("_")[0])
+        if code=="CHoCH" and abs(last.close-last.open)>=.8*atr and ((last.close>last.open)==up):
+            label("MSS","Displacement-confirmed structural shift proxy",direction=shift.split("_")[0])
+    if qm:label("QM","Quasimodo retest geometry proxy",direction=qm.split("_")[0])
+    label("ERL","External range liquidity proxy",low=lo,high=hi)
+    inner=a[-5:]
+    label("IRL","Nested internal range liquidity proxy",low=min(x.low for x in inner),high=max(x.high for x in inner))
+    for pool in pools:
+        label("BSL" if pool["side"]=="buy_side" else "SSL","Equal-swing liquidity pool proxy; stops not observed",level=pool["level"])
+    if highs:label("BSL","Latest confirmed swing high; possible buy-side liquidity",level=highs[-1][1])
+    if lows:label("SSL","Latest confirmed swing low; possible sell-side liquidity",level=lows[-1][1])
+    if last.high>hi>last.close:label("BSL_SWEEP","External high taken and close reclaimed below",level=hi)
+    if last.low<lo<last.close:label("SSL_SWEEP","External low taken and close reclaimed above",level=lo)
+    if hi>lo:
+        mid=(hi+lo)/2
+        label("EQ","Dealing-range midpoint",level=mid)
+        label("PREMIUM" if last.close>mid else "DISCOUNT" if last.close<mid else "EQ_PRICE",
+              "Price location relative to dealing-range midpoint",low=lo,high=hi)
+        if trend:
+            from .entry_context import ote
+            label("OTE","Fibonacci retracement zone proxy; not a trade signal",levels=ote(lo,hi,"bullish" if trend>0 else "bearish"))
+    for z in active:
+        label("OB" if z["kind"]=="order_block" else "FVG",
+              "Displacement and structure confirmed order-block proxy" if z["kind"]=="order_block" else "Displacement-confirmed unfilled three-candle imbalance",
+              low=z["remaining_low"],high=z["remaining_high"],direction=z["direction"],status=z["status"],source=z["source"])
+    for c in candidates:
+        if c.setup_type in ("erl_sweep_reversal","irl_sweep_reversal"):
+            label("ERL_SWEEP" if c.setup_type.startswith("erl") else "IRL_SWEEP",
+                  "Rolling range sweep and close reclaim proxy",level=c.reference_level,direction=c.direction,source=c.setup_id)
+        elif c.setup_type=="bos_continuation":
+            label("BOS_RANGE_PROXY","Close beyond the prior rolling range; separate from swing-confirmed BOS",level=c.reference_level,direction=c.direction,source=c.setup_id)
+        elif c.setup_type=="fvg_continuation":
+            label("FVG_CANDIDATE","Baseline gap recognition; must pass separate validated-zone rules",direction=c.direction,source=c.setup_id)
+        if c.setup_type=="cisd_displacement_proxy":
+            label("CISD","Change in state of delivery displacement proxy",direction=c.direction,source=c.setup_id)
+
+    return dict(status="shadow",available_at=stamp,trend=trend,structure_shift=shift,
         quasimodo=qm,liquidity_pools=pools,external_high=hi,external_low=lo,
         resistance=[p for _,p in highs],support=[p for _,p in lows],
         suspected_stop_hunt_up=last.high>hi>last.close,suspected_stop_hunt_down=last.low<lo<last.close,
         range_state="breakout_up" if last.close>hi else "breakout_down" if last.close<lo else "inside",
         range_position=(last.close-lo)/(hi-lo) if hi>lo else None,atr=atr,order_blocks=blocks,
+        market_structure_labels=labels,label_schema="ict-smc-descriptors-v1",
         scanner_evidence=[dict(id=c.setup_id,kind=c.setup_type,direction=c.direction) for c in candidates],
         execution_authorized=False)
 
@@ -101,7 +153,8 @@ def top_down_context(m15, *, as_of, higher_timeframes=None, utc_continuous=None)
         conflicting_shift=bool(trend and shift and ((trend>0 and shift.startswith("bearish")) or (trend<0 and shift.startswith("bullish"))))
         return dict(base,status="shadow",trend=trend,structure_shift=shift,conflicting_shift=conflicting_shift,
                     external_high=x.get("external_high"), external_low=x.get("external_low"),
-                    range_state=x.get("range_state"),range_position=x.get("range_position"))
+                    range_state=x.get("range_state"),range_position=x.get("range_position"),
+                    market_structure_labels=x.get("market_structure_labels",[]))
     for tf in ("D1","H4","H1"):
         if tf in supplied:
             values=supplied[tf];source="native"
@@ -117,6 +170,15 @@ def top_down_context(m15, *, as_of, higher_timeframes=None, utc_continuous=None)
     if len(tail)>=21 and all(b.timestamp-a.timestamp==timedelta(minutes=15) for a,b in zip(tail,tail[1:])):
         candidates=[c for c in scan_bars(tail) if c.detected_at==tail[-1].timestamp]
     else:candidates=[]
+    if len(tail)>=21 and result["timeframes"]["M15"].get("status")=="shadow":
+        from .strategy_overlay import map_overlays
+        overlays=map_overlays(tail)
+        for e in overlays:
+            if e["kind"] in {"opening_range","orb_break_up","orb_break_down","range_sweep_high","range_sweep_low","ambiguous_double_sweep","crt_double_sweep","crt_sweep_high","crt_sweep_low"}:
+                result["timeframes"]["M15"]["market_structure_labels"].append(dict(code=e["kind"].upper(),
+                    description="Closed-bar session/range overlay proxy; not a complete AMD or Turtle Soup strategy",
+                    low=e["low"],high=e["high"],available_at=e["available_at"],timeframe="M15",
+                    aliases=e["aliases"],kind="mechanical_proxy",execution_authorized=False))
     directions={c.direction for c in candidates}
     result["m15_trigger_ids"]=[c.setup_id for c in candidates]
     result["m15_trigger_directions"]=sorted(directions)

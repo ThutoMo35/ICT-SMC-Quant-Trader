@@ -305,3 +305,15 @@ def run_bundled_top_down_diagnostic():
     }
 
     return dict(result,research_only=True,source="Bundled historical BTCUSDT M15; close-plus-delay receipt assumption",data_rows=len(bars))
+
+
+def run_bundled_backprop_diagnostic():
+    from .ml_catalogue import backprop_walk_forward
+    from .hardware_profile import detect,budget
+    bars=parse_binance_usdm_klines(_bundled_rows(),symbol="BTCUSDT",interval="15m",
+        retrieved_at=datetime(2026,12,26,0,0,2,tzinfo=timezone.utc),require_contiguous=True).bars
+    try:
+        import sklearn
+    except ImportError:
+        return {"status":"ml_extra_not_installed","execution_authorized":False,"promotion_allowed":False}
+    return backprop_walk_forward(bars,resources=budget(detect()))

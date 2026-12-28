@@ -6,6 +6,9 @@ from pathlib import Path
 import platform
 import shutil
 import signal
+import tempfile
+import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 import time
@@ -19,8 +22,14 @@ GIB = 1024**3
 def atomic_json(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_name(path.name + "." + uuid.uuid4().hex + ".tmp")
-    temp.write_text(json.dumps(value, indent=2), encoding="utf-8")
-    os.replace(temp, path)
+    try:
+        with temp.open("x",encoding="utf-8") as f:
+            json.dump(value,f,indent=2,allow_nan=False)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
 
 def preferences():
     try:
@@ -54,7 +63,53 @@ def preflight(parent, data, models):
             raise ValueError(f"Less than 1 GiB free: {p}")
     if sys.version_info < (3, 11, 5) or sys.maxsize <= 2**32:
         raise ValueError("64-bit Python 3.11.5 or newer required by security-patched dependencies; use a current patched interpreter")
+    base=(parent/"ICT-SMC-Brain").resolve()
+    for p in (data,models):
+        if p.resolve().is_relative_to(base) and any(part.startswith("release-") for part in p.resolve().relative_to(base).parts):
+            raise ValueError("Persistent folders must be outside versioned releases")
+    for p in {parent,data,models}:
+        try:
+            with tempfile.NamedTemporaryFile(dir=p):pass
+        except OSError as exc:
+            raise ValueError(f"Folder is not writable: {p}") from exc
+    if os.name=="nt":
+        node=shutil.which("node");npm=shutil.which("npm.cmd")
+        if not node or not npm:
+            raise ValueError("Install Node.js and npm before starting APEX setup")
+        version=subprocess.check_output([node,"--version"],text=True,timeout=10).strip().lstrip("v")
+        if tuple(int(x) for x in version.split(".")[:2])<(18,18):
+            raise ValueError("Node.js >=18.18 required by bundled Next.js; use a supported patched LTS")
     return hardware()
+
+def persistent_paths(data):
+    root=Path(data).resolve(strict=True)/"ICT-SMC-Brain-state"
+    if root.is_symlink() or root.resolve()!=root:
+        raise ValueError("Redirected persistent state directory")
+    root.mkdir(exist_ok=True)
+    return root,root/"telemetry.sqlite3",root/"diagnostics.sqlite3"
+
+def launch_environment(state, release):
+    """Version-independent local state; never restore active orders on restart."""
+    root,telemetry,diagnostics=persistent_paths(state["data"])
+    if any(p.is_symlink() for p in (telemetry,diagnostics)):
+        raise ValueError("Redirected persistent database")
+    # Keep the old default local DB untouched. A SQLite backup preserves WAL
+    # records on first launch of the new layout, not filesystem copying.
+    legacy=Path.home()/".ict_smc_quant"/"telemetry.sqlite3"
+    if not telemetry.exists() and legacy.is_file() and not legacy.is_symlink():
+        temporary=root/("telemetry-migration-"+uuid.uuid4().hex+".sqlite3")
+        try:
+            with closing(sqlite3.connect(legacy.as_uri()+"?mode=ro",uri=True)) as old, closing(sqlite3.connect(temporary)) as new:
+                old.backup(new)
+            os.replace(temporary,telemetry)
+        finally:
+            temporary.unlink(missing_ok=True)
+    env=os.environ.copy()
+    env.pop("ICT_SMC_SOURCE_DIR",None)
+    env.update(ICT_SMC_DATA_DIR=state["data"],ICT_SMC_MODEL_DIR=state["models"],
+               ICTSMC_TELEMETRY_DB=str(telemetry),
+               ICTSMC_TASK_HISTORY_DB=str(diagnostics))
+    return env
 
 def progress(percent, message):
     print(f"PROGRESS {percent} {message}", flush=True)
@@ -167,7 +222,10 @@ def install(parent, data, models, token=None, historical_data=False):
         atomic_json(release / "validated.json", state)
         atomic_json(base / "active.json", state)
         activated = True
-        atomic_json(PREFS, {"parent": str(parent), "data": str(data), "models": str(models)})
+        try:
+            atomic_json(PREFS, {"parent": str(parent), "data": str(data), "models": str(models)})
+        except OSError:
+            print("WARNING Setup preference save failed; validated active release is intact",flush=True)
         progress(100, "Validated installation activated")
     finally:
         if not activated and release.exists():
@@ -181,11 +239,13 @@ def launch(parent):
     if not name.startswith("release-") or Path(name).name != name:
         raise ValueError("Invalid release")
     release = base / name
-    if not (release / "validated.json").is_file():
+    if release.is_symlink() or release.resolve()!=release or not (release / "validated.json").is_file():
         raise ValueError("Release not validated")
+    if json.loads((release/"validated.json").read_text())!=state:
+        raise ValueError("Active release manifest differs from validated manifest")
     py = release / "env" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    env = os.environ.copy()
-    env.update(ICT_SMC_DATA_DIR=state["data"], ICT_SMC_MODEL_DIR=state["models"], ICT_SMC_SOURCE_DIR=str(release / "source"))
+    if not py.is_file():raise ValueError("Installed Python environment missing; repair before launch")
+    env = launch_environment(state, release)
     if os.name == "nt" and (release / "source" / "frontend" / ".next" / "BUILD_ID").is_file():
         progress(90, "Starting supervised APEX desktop application")
         subprocess.run([str(py), str(release / "source" / "scripts" / "desktop_host.py")], env=env, check=True)

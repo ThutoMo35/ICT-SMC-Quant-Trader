@@ -363,3 +363,23 @@ def test_premature_bar_receipt_cannot_begin_reasoning():
     with pytest.raises(ValueError,match="before its close"):
         cycle(rt,bars=rows,forecast=forbidden,require_valid_zone=True)
     assert not rt.engine.events and rt.last is None
+
+
+def test_allowlisted_external_intelligence_informs_but_never_authorizes():
+    class Adapter:
+        def events(self, *, as_of):
+            yield EventEnvelope("market_evidence","External","X","SIM","15m",as_of,
+              {"family":"macro","root_id":"release","direction":-1,"observed_at":as_of.isoformat()})
+    scope=terms("buy")
+    p=Proposal("simulation","buy",scope.entry,scope.stop,10,1,1,2,50)
+    rt=runtime()
+    r=rt.cycle(Adapter(),candles(),now=T,forecast=lambda b,t:[estimate(scope,t)],rates=[],proposal=p,
+              target=scope.target,horizon_bars=scope.horizon_bars,trusted_intelligence_sources=["External"])
+    assert r["external_intelligence"]["accepted_ids"]
+    assert r["assessment"]["conflict"] and r["status"]=="abstain"
+    assert not rt.engine.events and not r["execution_authorized"]
+    rt=runtime()
+    r=rt.cycle(Adapter(),candles(),now=T,forecast=lambda b,t:[estimate(scope,t)],rates=[],proposal=p,
+              target=scope.target,horizon_bars=scope.horizon_bars)
+    assert r["external_intelligence"]["rejected"][0]["reason"]=="source_not_allowlisted"
+    assert r["status"]=="paper_pending" and not r["execution_authorized"]

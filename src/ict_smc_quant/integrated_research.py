@@ -14,7 +14,7 @@ from .continuous_learning import learn
 from .cross_strategy_inference import Evidence
 from .temporal import session_schedule
 
-def assess(bars, *, as_of, estimates=(), observations=(), outcomes=(), cost_bps=6, higher_timeframes=None):
+def assess(bars, *, as_of, estimates=(), observations=(), outcomes=(), cost_bps=6, higher_timeframes=None, advisory=()):
     b=list(bars)
     step=timedelta(minutes=15)
     if not b or as_of.utcoffset() is None:
@@ -31,9 +31,9 @@ def assess(bars, *, as_of, estimates=(), observations=(), outcomes=(), cost_bps=
         raise ValueError("noncontiguous history")
     if str(key[2]).lower() not in ("15m","m15"):
         raise ValueError("15 minute series required")
-    stamp=b[-1].timestamp+step
+    stamp=max(max(x.received_at,x.timestamp+step) for x in b)
     candidates=scan_bars(b)
-    evidence=[Evidence(c.setup_id,"ict_smc",c.setup_id,key[0],key[1],1 if c.direction=='bullish' else -1,c.detected_at+step)
+    evidence=[Evidence(c.setup_id,"ict_smc",c.setup_id,key[0],key[1],1 if c.direction=='bullish' else -1,stamp)
               for c in candidates if c.detected_at==b[-1].timestamp]
     overlay=map_overlays(b)
     zones=entry_context(b,as_of=as_of)
@@ -41,7 +41,7 @@ def assess(bars, *, as_of, estimates=(), observations=(), outcomes=(), cost_bps=
     mom=momentum(b)
     geometry=detect(b)
     cups=detect_cups(b)
-    result=shadow_assessment(events=evidence,closes=[x.close for x in b],
+    result=shadow_assessment(events=[*evidence,*advisory],closes=[x.close for x in b],
         estimates=estimates,observations=observations,as_of=as_of,
         instrument=key[0],venue=key[1],cost_bps=cost_bps)
     return dict(available_at=stamp.isoformat(),assessment=result,

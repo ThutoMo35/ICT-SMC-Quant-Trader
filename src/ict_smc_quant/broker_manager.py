@@ -49,7 +49,7 @@ def latency_status(snapshot: dict | None, now: float | None = None) -> dict:
 class BrokerManagerState:
     def __init__(self, telemetry_store: TelemetryStore | None = None):
         self.lock = threading.RLock()
-        self.tasks = TaskManager()
+        self.tasks = TaskManager(os.environ.get("ICTSMC_TASK_HISTORY_DB"))
         self.mt5_lock = threading.RLock()
         self.mt4_snapshot: dict | None = None
         self.mt4_last_gap_ms: float | None = None

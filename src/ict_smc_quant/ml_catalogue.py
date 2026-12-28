@@ -52,3 +52,79 @@ def build(name, resources, seed=42):
         return XGBRegressor(n_estimators=100,max_depth=3,n_jobs=workers,random_state=seed)
     if name not in factories: raise NotImplementedError(name)
     return factories[name]()
+
+
+def backprop_walk_forward(bars, *, resources, epochs=20, seed=42):
+    """Bounded MLP shadow challenger, fitting only matured, nonoverlapping labels.
+
+    Standardization is fit on training only. Each fold has a separate validation
+    window and one-day embargo on either side; untouched test outcomes are
+    report-only. No model artifact is promoted or used in execution.
+    """
+    if resources.get("training_allowed") is not True:
+        return {"status":"deferred_resource_limits","execution_authorized":False}
+    if type(epochs) is not int or not 1<=epochs<=50:raise ValueError("bounded epochs required")
+    import numpy as np
+    from collections import defaultdict
+    from datetime import timedelta
+    from math import log,isfinite
+    from sklearn.metrics import brier_score_loss,log_loss
+    from threadpoolctl import threadpool_limits
+    from .scanner import scan_bars
+    from .risk_advanced import closed_replay_metrics
+    b=list(bars);step=timedelta(minutes=15)
+    if len(b)>50000 or not b:raise ValueError("bounded history required")
+    if len({(x.instrument,x.venue,x.timeframe) for x in b})!=1 or any(not x.is_closed or x.timeframe.lower() not in ("15m","m15") or x.received_at<x.timestamp+step or not all(isfinite(v) and v>0 for v in (x.open,x.high,x.low,x.close)) for x in b):
+        raise ValueError("invalid training series")
+    if any(y.timestamp-x.timestamp!=step for x,y in zip(b,b[1:])):raise ValueError("discontinuous training series")
+    by=defaultdict(list)
+    for c in scan_bars(b):by[c.detected_at].append(c)
+    ids=[];features=[];gross=[];next_i=20
+    for i in range(20,len(b)-5):
+        cs=by[b[i].timestamp]
+        if i<next_i or not cs or len({c.direction for c in cs})!=1:continue
+        c=min(cs,key=lambda c:(-c.evidence_score,c.setup_type,c.setup_id))
+        d=1 if c.direction=="bullish" else -1
+        # Assume simulated historical close receipt; reject late features relative
+        # to the second-next-open entry, never learn from a not-yet-observable label.
+        if max(x.received_at for x in b[i-20:i+1])>=b[i+2].timestamp:continue
+        vol=sum(abs(log(b[j].close/b[j-1].close)) for j in range(i-13,i+1))/14
+        features.append([c.evidence_score,vol,d*log(b[i].close/b[i-20].close),d])
+        ids.append(i);gross.append(d*log(b[i+5].close/b[i+2].open));next_i=i+6
+    ids=np.asarray(ids);x=np.asarray(features);g=np.asarray(gross)
+    if len(ids)<100:return {"status":"insufficient_data","samples":len(ids),"execution_authorized":False}
+    y=(g>.0012).astype(int);folds=[];aggregated={6:[],12:[]}
+    for start in range(2880,len(b)-1343,1344):
+        val_start=start-672
+        tr=np.array([i+5<val_start-96 and b[i+5].received_at<b[val_start-96].timestamp for i in ids])
+        va=np.array([val_start<=i and i+5<start-96 and b[i+5].received_at<b[start-96].timestamp for i in ids])
+        te=(ids>=start)&(ids+5<start+1344)
+        if min(tr.sum(),va.sum(),te.sum())<20:continue
+        pipeline=build("neural_network",resources,seed=seed)
+        scaler,model=pipeline.steps[0][1],pipeline.steps[1][1]
+        train_x=scaler.fit_transform(x[tr]);valid_x=scaler.transform(x[va]);test_x=scaler.transform(x[te])
+        model.set_params(batch_size=min(128,int(tr.sum())),shuffle=False)
+        curve=[]
+        with threadpool_limits(limits=1):
+            for epoch in range(epochs):
+                model.partial_fit(train_x,y[tr],classes=np.array([0,1]))
+                vp=model.predict_proba(valid_x)[:,1]
+                curve.append({"epoch":epoch+1,"train_loss":float(model.loss_),"validation_log_loss":float(log_loss(y[va],vp,labels=[0,1]))})
+            pp=model.predict_proba(test_x)[:,1]
+        validation_selected=g[va][vp>=.60]
+        gate=len(validation_selected)>=10 and float(np.mean(validation_selected-.0012))>0
+        selected=pp>=.60 if gate else np.zeros(len(pp),dtype=bool)
+        metrics={}
+        for cost in (6,12):
+            outcomes=[(b[i+5].timestamp+step,float(r-cost/10000)) for i,r in zip(ids[te][selected],g[te][selected])]
+            aggregated[cost].extend(outcomes)
+            metrics[str(cost)]=closed_replay_metrics(outcomes,b[start].timestamp.date(),b[start+1343].timestamp.date())
+        folds.append(dict(start=b[start].timestamp.isoformat(),train=int(tr.sum()),validation=int(va.sum()),test=int(te.sum()),
+            curve=curve,validation_selected=int(len(validation_selected)),validation_net_mean_12bps=float(np.mean(validation_selected-.0012)) if len(validation_selected) else None,
+            validation_gate=bool(gate),test_brier=float(brier_score_loss(y[te],pp)),
+            base_rate_brier=float(brier_score_loss(y[te],np.full(len(pp),np.mean(y[tr])))),test_selected=int(selected.sum()),metrics=metrics))
+    aggregate={str(c):closed_replay_metrics(v,b[2880].timestamp.date(),b[min(2880+1344*len(folds)-1,len(b)-1)].timestamp.date()) for c,v in aggregated.items()} if folds else {}
+    return dict(status="research_only" if folds else "insufficient_data",version="mlp-backprop-shadow-v1",epochs=epochs,
+                seed=seed,nonoverlapping_samples=len(ids),folds=folds,aggregate=aggregate,
+                promotion_allowed=False,execution_authorized=False,
+                limitations="Previously inspected historical bars; fixed second-next-open proxy; no broker fills or funding; validation screening not proof of positive edge.")

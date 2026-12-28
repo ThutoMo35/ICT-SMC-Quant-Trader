@@ -15,7 +15,7 @@ from .execution_engine import ExecutionEngine, Intent
 from .entry_context import entry_context, validate_zone_entry
 from .integrated_research import assess
 from .internal_intelligence import ForecastScope, ModelEstimate
-from .interoperability import ingest
+from .interoperability import ingest, advisory_evidence
 from .mirror_descent import replay
 from .regime_shocks import classify
 from .scanner import scan_bars
@@ -83,7 +83,7 @@ class UnifiedRuntime:
 
     def cycle(self, adapter, bars, *, now, forecast, rates, proposal, target,
               loss_history=(), cost_bps=6, version="paper-v1", directional_context=None,
-              trailing_distance=None, breakeven_after=None, horizon_bars=1, h4_reference=None, higher_timeframes=None, require_top_down=False, require_valid_zone=False):
+              trailing_distance=None, breakeven_after=None, horizon_bars=1, h4_reference=None, higher_timeframes=None, require_top_down=False, require_valid_zone=False, trusted_intelligence_sources=()):
         if (now.utcoffset() != timedelta(0) or (self.last is not None and now <= self.last)
                 or (self._last_quote is not None and now < self._last_quote)):
             raise ValueError("nonmonotonic decision clock")
@@ -153,6 +153,8 @@ class UnifiedRuntime:
                 trace["withdrawn_ids"].extend(withdrawn)
                 return finish("abstain", "invalid_entry_zone")
         events = ingest(adapter, as_of=now)
+        advisory,result["external_intelligence"]=advisory_evidence(events,instrument=self.instrument,venue=self.venue,
+                   timeframe=last.timeframe,as_of=now,trusted_sources=trusted_intelligence_sources)
         result["event_ids"] = [e.event_id for e in events
                                if (e.instrument, e.venue) == (self.instrument, self.venue)
                                and e.timeframe.lower() in ("15m", "m15")]
@@ -197,7 +199,7 @@ class UnifiedRuntime:
         trace["model_count"] = len(estimates)
         result["weights"] = _weights(loss_history, estimates, now)
         result.update(assess(bars, as_of=now, estimates=estimates, outcomes=self.outcomes,
-                             cost_bps=cost_bps, higher_timeframes=higher_timeframes))
+                             cost_bps=cost_bps, higher_timeframes=higher_timeframes,advisory=advisory))
         assessment = result["assessment"]
         if assessment["status"] != "review":
             return finish("abstain", "insufficient_evidence")
