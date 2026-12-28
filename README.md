@@ -1,7 +1,15 @@
 # ICT-SMC Quant Trader
 
-Research-first ICT/SMC market scanning and forecasting primitives, with
-read-only MetaTrader broker handshake foundations.
+ICT-SMC Brain v3.0 is an adaptive AI-powered quantitative trading and financial
+intelligence system. Its integrated research and learning subsystem evaluates
+market evidence, learns from outcomes, and improves trading decisions under a
+protected ICT/SMC baseline and independent hard risk governor.
+
+**Target operation:** autonomous demo trading first, then separately authorized live
+operation only after independent safety and forward-validation gates are satisfied.
+**Current release:** historical and simulated decision/execution tests, plus read-only
+demo broker pairing. Actual demo order routing is not yet commissioned. This is a
+capability limitation, not the product's identity.
 
 ## Current modules
 - [Paper decision review](docs/PAPER_DECISION_REVIEW.md) covers scoped numeric forecasts,
@@ -58,7 +66,7 @@ See `docs/PRODUCTION_READINESS_ROADMAP.md` for the tracked completion checklist,
 Run python -m pip install -e ., then python -m compileall -q src tests,
 python -m pytest -q and python -m pip check.
 
-The research pipeline is advisory and research-only; it does not authorize or place orders. All scanner outputs are research candidates. Evidence scores are not calibrated
+The research subsystem is advisory; it does not authorize or place orders. Scanner outputs must pass the decision and independent hard risk gates. Evidence scores are not calibrated
 win probabilities. No demo or live trading is enabled by these modules.
 
 ## Graphical local broker manager (demo/read-only)

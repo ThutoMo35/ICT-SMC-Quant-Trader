@@ -1,1 +1,22 @@
 .broker-panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}.broker-panels section{background:#122033;border:1px solid #30445c;border-radius:12px;padding:20px}.broker-panels label{display:block;margin:10px 0;color:#b8cce0}.broker-panels input{display:block;width:100%;padding:10px;background:#08121f;color:#eef6ff;border:1px solid #415974;border-radius:6px}.broker-panels button{padding:10px;margin:8px 8px 0 0;background:#203d57;color:#e5f4ff;border:1px solid #48657e;border-radius:6px}.broker-panels button:disabled{opacity:.5}.broker-panels button:focus-visible,.broker-panels input:focus-visible{outline:2px solid #67d8ef}dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}dl div{padding:14px;background:#122033;border-radius:8px}dt{color:#b8cce0}dd{margin:8px 0;font-size:18px}
+.workstation{background:#04080f;color:#e5edf5;min-height:100vh;padding:clamp(12px,2vw,24px);max-width:1500px;margin:auto}
+.network{position:relative;height:clamp(250px,52vw,480px);overflow:hidden}
+.workstation button,.workstation input,.workstation select{font:inherit;border:1px solid #48657e;border-radius:8px;background:#12263b;color:#e5f4ff;padding:10px;min-height:40px}
+.workstation button{cursor:pointer;margin:4px}
+.workstation button:disabled{opacity:.5;cursor:not-allowed}
+.workstation :is(button,input,select,summary):focus-visible{outline:3px solid #67d8ef;outline-offset:2px}
+.node-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:8px}
+.node-grid button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;margin:0;min-height:62px}
+.node-grid small{color:#b8cce0}
+.inline-field{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px}
+.cockpit{background:#0b1420;color:#e5edf5;border:1px solid #28556b;border-radius:16px;width:min(920px,94vw);max-height:88vh;padding:clamp(12px,2vw,24px);overflow:auto}
+.cockpit::backdrop{background:#000a}
+.cockpit header{position:sticky;top:-12px;background:#0b1420;display:flex;justify-content:space-between;align-items:center;gap:12px;z-index:3}
+.cockpit pre,.cockpit code{white-space:pre-wrap;overflow-wrap:anywhere}
+.cockpit table{font-size:.9rem}
+.cockpit article{border-top:1px solid #29445a;margin-top:16px}
+.cockpit p[role=alert]{color:#ffb7bd}
+.broker-panels{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+@media (prefers-reduced-motion:reduce){.network *{animation:none!important}}
+
+.workstation .core-control{pointer-events:auto;min-height:0;margin:0;padding:5px 8px;font-size:clamp(9px,3.8cqi,12px);background:#04080fbb;color:#effcff;border:1px solid #28556b;border-radius:6px}

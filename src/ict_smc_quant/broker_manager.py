@@ -21,6 +21,8 @@ from .broker_connection import (
 from .telemetry import TelemetryStore
 from .broker_detection import account_detection
 from .task_manager import TaskManager
+from .workstation import historical_chart
+from .demo_readiness import readiness
 from .temporal import session_schedule
 
 UI_PATH = Path(__file__).with_name("broker_manager.html")
@@ -223,14 +225,21 @@ class BrokerManagerState:
         with self.lock:
             mt4 = dict(self.mt4_snapshot) if self.mt4_snapshot else None
             mt5 = dict(self.mt5_snapshot) if self.mt5_snapshot else None
+            credential_selected = self.mt5_config is not None
+        mt5_latency = latency_status(mt5)
         return {
             "mt4": mt4, "mt4_latency": latency_status(mt4),
-            "mt5": mt5, "mt5_latency": latency_status(mt5),
+            "mt5": mt5, "mt5_latency": mt5_latency,
             "broker_matches": [m.profile.display_name for m in locate_broker(
                 (mt4 or {}).get("broker_company", (mt5 or {}).get("broker_company", "")))],
             "execution_mode": "READ_ONLY_DEMO_VALIDATION",
             "session_context": session_schedule(datetime.now(timezone.utc)),
             "telemetry": self.telemetry.summary(),
+            "storage": {"diagnostic_history_persistent": self.tasks.history_path is not None,
+                        "telemetry_persistent": True},
+            "mt5_credential_selected": credential_selected,
+            "demo_readiness": readiness(snapshot=mt5,latency=mt5_latency,credential_selected=credential_selected,
+                                       persistent_diagnostics=self.tasks.history_path is not None),
         }
 
 
@@ -263,8 +272,18 @@ def make_handler(state: BrokerManagerState):
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
+            elif path == "/api/chart":
+                try:
+                    self._json(200, historical_chart())
+                except (ValueError, OSError):
+                    self._json(503, {"error":"Bundled historical chart unavailable"})
             elif path == "/api/tasks":
-                self._json(200, {"tasks": state.tasks.status()})
+                query = parse_qs(urlparse(self.path).query)
+                try:
+                    self._json(200, {"tasks": state.tasks.status(summary=query.get("summary")==["1"],
+                        kind=query.get("kind",[None])[0])})
+                except ValueError as exc:
+                    self._json(400, {"error":str(exc)})
             elif path == "/api/status":
                 self._json(200, state.status())
             elif path == "/api/telemetry/summary":

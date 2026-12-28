@@ -68,6 +68,13 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
     const AX = anchor ? anchor[0] : AX_DEFAULT
     const AY = anchor ? anchor[1] : AY_DEFAULT
     const NODES = roster || ROSTER
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const timers = new Set()
+    const schedule = (fn, delay) => {
+      const id = setTimeout(() => { timers.delete(id); fn() }, delay)
+      timers.add(id)
+      return id
+    }
     // Day-mode palette (P5) — every structural color routes through P so the web is legible on the
     // light paper bg (labels were white-on-light = invisible). Remounted via key={theme} upstream.
     const P = light ? {
@@ -201,14 +208,14 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
       fire = (ids) => {
         ids.forEach((id, k) => {
           const n = map[id]; if (!n) return
-          setTimeout(() => {
+          schedule(() => {
             n.spoke.setAttribute('stroke', P.spokeHot); n.spoke.setAttribute('stroke-width', 1.6)
             n.spoke.setAttribute('opacity', 0.7)
             n._until = performance.now() + 1150
-            const stream = () => { if (performance.now() < n._until) { spawn(n.spoke, false); setTimeout(stream, 105) } }
+            const stream = () => { if (!reduced && performance.now() < n._until) { spawn(n.spoke, false); schedule(stream, 105) } }
             stream()
-            setTimeout(() => { n.circ.setAttribute('filter', 'url(#rw-glow)'); n.circ.setAttribute('r', (n.live ? n.r : 5.5) + 3); n.circ.setAttribute('stroke-width', n.live ? 3 : 2); n.circ.setAttribute('opacity', 1) }, 560)
-            setTimeout(() => {
+            schedule(() => { n.circ.setAttribute('filter', 'url(#rw-glow)'); n.circ.setAttribute('r', (n.live ? n.r : 5.5) + 3); n.circ.setAttribute('stroke-width', n.live ? 3 : 2); n.circ.setAttribute('opacity', 1) }, 560)
+            schedule(() => {
               n.spoke.setAttribute('stroke', P.spoke); n.spoke.setAttribute('stroke-width', 1)
               n.spoke.setAttribute('opacity', n.live ? 0.78 : 0.4)
               n.circ.removeAttribute('filter'); n.circ.setAttribute('r', n.live ? n.r : 5.5); n.circ.setAttribute('stroke-width', n.live ? 2 : 1.3); n.circ.setAttribute('opacity', n.live ? 1 : 0.6)
@@ -226,8 +233,8 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
             stroke: P.link, 'stroke-width': 1.3, opacity: 0,   // solid agent↔agent link (no dashes)
           })
           pulsesG.append(ln)
-          setTimeout(() => ln.setAttribute('opacity', 0.6), 560)
-          setTimeout(() => ln.remove(), 2400)
+          schedule(() => ln.setAttribute('opacity', 0.6), 560)
+          schedule(() => ln.remove(), 2400)
         }
       }
       allNodes = pts
@@ -244,9 +251,9 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
         const sp = mk('path', { d: `M${AX} ${AY} Q${cpx} ${cpy} ${nx} ${ny}`, fill: 'none', stroke: info.col, 'stroke-width': 1.6, opacity: 0 })
         spokesG.append(sp); store.push(sp); sp.style.transition = 'opacity .3s'; requestAnimationFrame(() => sp.setAttribute('opacity', 0.5))
         const until = performance.now() + 1100
-        const stream = () => { if (performance.now() < until) { spawn(sp, false); setTimeout(stream, 105) } }
+        const stream = () => { if (!reduced && performance.now() < until) { spawn(sp, false); schedule(stream, 105) } }
         stream()
-        setTimeout(() => {
+        schedule(() => {
           const g = mk('circle', { cx: nx, cy: ny, r: 0, fill: info.col, filter: 'url(#rw-glow)' }); nodesG.append(g); store.push(g)
           g.style.transition = 'r .3s'; requestAnimationFrame(() => g.setAttribute('r', 6.5))
           const ux = (nx - AX) / R, uy = (ny - AY) / R
@@ -259,10 +266,10 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
         bloomEls.forEach((e) => e.remove()); bloomEls.length = 0
         const c = ids.length, layouts = { 1: [-48], 2: [-74, -20], 3: [-118, -62, -8] }
         const angs = layouts[c] || ids.map((_, j) => -90 + (j - (c - 1) / 2) * 46)
-        ids.forEach((id, k) => setTimeout(() => bloomOne(id, angs[k], bloomEls), k * 200))
-        fadeT = setTimeout(() => {
+        ids.forEach((id, k) => schedule(() => bloomOne(id, angs[k], bloomEls), k * 200))
+        fadeT = schedule(() => {
           bloomEls.forEach((e) => { e.style.transition = 'opacity .6s'; e.setAttribute('opacity', 0) })
-          setTimeout(() => { bloomEls.forEach((e) => e.remove()); bloomEls.length = 0 }, 650)
+          schedule(() => { bloomEls.forEach((e) => e.remove()); bloomEls.length = 0 }, 650)
         }, c * 200 + 2600)
       }
       apiRef.current = { fire, liveNodes: [] }
@@ -292,7 +299,7 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
       }
       // Ambient "thinking" — a constant gentle drift of faint motes from the core out to ALL parts.
       // Denser + faster when Apex is awake (two at a time), so the whole web feels alive.
-      if (mode === 'full' && t > nextAmbient && live.length < (awake ? 18 : 8)) {
+      if (!reduced && mode === 'full' && t > nextAmbient && live.length < (awake ? 18 : 8)) {
         const sp = apiRef.current.allSpokes
         if (sp.length) { spawn(sp[(Math.random() * sp.length) | 0], true); if (awake && Math.random() < 0.6) spawn(sp[(Math.random() * sp.length) | 0], true) }
         const base = 470 - 330 * lvl
@@ -307,8 +314,8 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
       }
       raf = requestAnimationFrame(loop)
     }
-    raf = requestAnimationFrame(loop)
-    return () => { cancelAnimationFrame(raf); apiRef.current = null; svg.replaceChildren() }
+    if (!reduced) raf = requestAnimationFrame(loop)
+    return () => { cancelAnimationFrame(raf); timers.forEach(clearTimeout); timers.clear(); apiRef.current = null; svg.replaceChildren() }
   }, [mode, coreless, roster, anchor, viewBox, traces])
 
   useEffect(() => {

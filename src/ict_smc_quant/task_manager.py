@@ -7,6 +7,7 @@ import sqlite3,json
 from contextlib import closing
 from datetime import datetime, timezone
 from .execution_diagnostic import run
+from .workstation import synthetic_monte_carlo
 from .mt5_history_feed import audit_history
 from .market_context import daily_plan_from_local_receipt
 from .internal_intelligence import optimization_needs_check
@@ -15,7 +16,7 @@ from .replay import run_bundled_scanner_diagnostic, run_bundled_sniper_diagnosti
 class TaskStopped(Exception):
     pass
 
-KINDS={"synthetic_execution","historical_audit","scanner_replay","sniper_replay","top_down_analysis","daily_plan"}
+KINDS={"synthetic_execution","historical_audit","scanner_replay","sniper_replay","top_down_analysis","daily_plan","monte_carlo"}
 ACTIVE={"queued","running","paused","stopping"}
 
 class TaskManager:
@@ -70,6 +71,8 @@ class TaskManager:
             kind=self.jobs[key]["kind"]
             if kind == "synthetic_execution":
                 result=run()
+            elif kind == "monte_carlo":
+                result=synthetic_monte_carlo()
             elif kind == "scanner_replay":
                 result=run_bundled_scanner_diagnostic()
             elif kind == "sniper_replay":
@@ -89,7 +92,13 @@ class TaskManager:
         except TaskStopped:
             update = {"state":"stopped"}
         except Exception as exc:
-            update = {"state":"failed","error":type(exc).__name__}
+            message=type(exc).__name__
+            if kind=="historical_audit" and str(exc) in {
+                "MT5 history data directory is not configured",
+                "No MT5 snapshot manifests in configured data directory",
+                "Snapshot symlink refused"}:
+                message=str(exc)
+            update = {"state":"failed","error":message}
         with self.lock:
             self.jobs[key].update(update,finished_at=datetime.now(timezone.utc).isoformat())
             try:self._save(self.jobs[key])
@@ -118,9 +127,15 @@ class TaskManager:
             self._save(job)
             return dict(job)
 
-    def status(self):
+    def status(self, *, summary=False, kind=None):
         with self.lock:
-            return [dict(j) for j in self.jobs.values()]
+            if kind is not None and kind not in KINDS:
+                raise ValueError("Unsupported task filter")
+            details = {j["id"] for j in list(self.jobs.values()) if j["kind"]==kind}
+            latest = set(list(j["id"] for j in self.jobs.values() if j["id"] in details)[-5:])
+            return [dict(j) if not summary and (kind is None or j["id"] in latest)
+                    else {k:v for k,v in j.items() if k not in ("result","progress")}
+                    for j in self.jobs.values()]
 
     def close(self):
         with self.lock:

@@ -93,3 +93,41 @@ def test_interrupted_receipt_cannot_restart_task(tmp_path):
         db.execute("INSERT INTO diagnostic_jobs VALUES(?,?,?)",(row["id"],row["created_at"],json.dumps(row)))
     b=TaskManager(path);b.close()
     assert b.status()[0]["state"]=="failed" and "restart" in b.status()[0]["error"]
+
+def test_monte_carlo_task_is_repeatable_and_synthetic():
+    from ict_smc_quant.workstation import synthetic_monte_carlo
+    manager=TaskManager()
+    job=manager.start("monte_carlo")
+    manager.close()
+    result=manager.status()[0]
+    assert result["id"]==job["id"] and result["state"]=="completed"
+    assert result["result"]==synthetic_monte_carlo()
+    assert result["result"]["synthetic"] and not result["result"]["execution_authorized"]
+    assert 0<=result["result"]["barrier_crossing_probability"]<=1
+
+def test_historical_chart_valid_bounded_and_non_live():
+    from ict_smc_quant.workstation import historical_chart
+    chart=historical_chart()
+    assert chart["live"] is False and chart["execution_authorized"] is False
+    assert len(chart["bars"])==192 and chart["total_rows"]>len(chart["bars"])
+    assert all(b["low"]<=b["open"]<=b["high"] and b["low"]<=b["close"]<=b["high"] for b in chart["bars"])
+    assert len(chart["digest"])==64
+    assert chart["bars"]==sorted(chart["bars"],key=lambda b:b["timestamp"])
+
+def test_task_filters_keep_active_state_and_exclude_large_unrelated_results():
+    m=TaskManager()
+    j=m.start("synthetic_execution")
+    m.close()
+    assert m.status(summary=True)[0]["id"]==j["id"]
+    assert "result" not in m.status(summary=True)[0]
+    assert "result" not in m.status(kind="daily_plan")[0]
+    assert m.status(kind="synthetic_execution")[0]["result"]["synthetic"]
+    with pytest.raises(ValueError):
+        m.status(kind="live")
+
+def test_missing_mt5_data_provides_actionable_receipt(monkeypatch):
+    monkeypatch.delenv("ICT_SMC_DATA_DIR", raising=False)
+    m=TaskManager()
+    m.start("historical_audit")
+    m.close()
+    assert m.status()[0]["error"]=="MT5 history data directory is not configured"

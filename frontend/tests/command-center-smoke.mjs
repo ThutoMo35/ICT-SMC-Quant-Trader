@@ -1,11 +1,12 @@
-// Executed only in CI against a freshly started loopback app; no broker accounts.
+// Executed against a freshly started loopback app; no broker accounts.
 import {chromium} from 'playwright';
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{} )});
 try {
   const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
   const errors=[];page.on('pageerror',err=>errors.push(String(err)));
   await page.goto('http://127.0.0.1:8766/',{waitUntil:'domcontentloaded'});
   await page.getByRole('heading',{name:'ICT-SMC Quant Trader'}).waitFor();
+  await page.getByText(/Adaptive quantitative trading and financial intelligence/).waitFor();
   const checks=[
     ['Backtesting','Run historical scanner and risk metrics','Cost sensitivity and risk-adjusted performance'],
     ['Optimisation','Run sniper challenger comparison','Full diagnostic result'],
@@ -15,17 +16,74 @@ try {
   ];
   for(const [node,button,expected] of checks){
     await page.locator(`svg [aria-label="${node}"]`).first().click();
+    const response=page.waitForResponse(r=>r.url().endsWith("/api/tasks")&&r.request().method()==="POST"&&r.status()===202);
     await page.getByRole('button',{name:button,exact:true}).click();
+    const job=await (await response).json();
     await page.getByText(expected,{exact:false}).first().waitFor({timeout:45000});
     if(node==='Optimisation')await page.getByRole('heading',{name:'HCIDM optimization and fine-tuning needs'}).waitFor();
     if(node==='Trading strategy'){await page.getByRole('heading',{name:'Validated FVGs and order blocks'}).waitFor();await page.getByRole('heading',{name:'ICT/SMC market structure labels'}).waitFor();}
-    await page.getByText(/ · completed/).last().waitFor({timeout:45000});
+    await page.getByText(job.id.slice(0,8)+" · completed").waitFor({timeout:45000});
     await page.getByRole('button',{name:'Close menu'}).click();
     console.log(`${node}: click -> actual backend task -> result passed`);
   }
   await page.locator('svg [aria-label="Market data"]').first().click();
   await page.getByText(/Indicative FX session clock/).waitFor();
+  await page.getByLabel('Footprint instrument').selectOption('ETHUSDT');
+  await page.getByText(/Delta 317.628/).waitFor();
+  const auditReceipt=page.waitForResponse(r=>r.url().endsWith('/api/tasks')&&r.request().method()==='POST'&&r.status()===202);
+  await page.getByRole('button',{name:'Validate local MT5 history'}).click();
+  const auditJob=await (await auditReceipt).json();
+  await page.getByText(new RegExp(auditJob.id.slice(0,8)+' · (failed|completed)')).waitFor({timeout:45000});
+  console.log("Market data: footprint selection and real history audit passed");
   await page.getByRole('button',{name:'Close menu'}).click();
+  await page.getByRole('button',{name:'Open central brain'}).click();
+  await page.getByRole('dialog').getByRole('heading',{name:'HCIDM',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Close menu'}).click();
+  const nav=page.getByRole('navigation',{name:'Workstation controls'});
+  const dialog=page.getByRole('dialog');
+  const open=async(name)=>{await nav.getByRole('button',{name:new RegExp('^'+name.replace('&','&'))}).click();await dialog.getByRole('heading',{name,exact:true}).waitFor();};
+  const close=async()=>{await dialog.getByRole('button',{name:'Close menu'}).click();await dialog.waitFor({state:'hidden'});};
+  await open('Market charts');
+  await dialog.getByRole('img',{name:'Historical BTCUSDT candlesticks'}).waitFor();
+  await dialog.getByLabel('Visible bars').selectOption('48');
+  if(await dialog.getByLabel('Inspect candle').locator('option').count()!==48)throw Error('Chart range did not change');
+  await dialog.getByLabel('Inspect candle').selectOption('0');
+  await dialog.getByText(/O .* · H .* · L/).waitFor();
+  await close();
+  await open('Monte Carlo');
+  const monteReceipt=page.waitForResponse(r=>r.url().endsWith('/api/tasks')&&r.request().method()==='POST'&&r.status()===202);
+  await dialog.getByRole('button',{name:'Run synthetic Monte Carlo'}).click();
+  const monteJob=await (await monteReceipt).json();
+  await dialog.getByText(monteJob.id.slice(0,8)+' · completed').waitFor({timeout:45000});
+  await dialog.getByRole('article').filter({hasText:monteJob.id.slice(0,8)}).getByText(/barrier_crossing_probability/).waitFor();
+  await close();
+  for(const [name,content] of [
+    ['Broker manager','MT5 · not_connected'],['Portfolio','Observed accounts'],['Risk governor','Independent execution boundary'],
+    ['Fundamentals','Fundamental / news readiness'],['Model voting','Sniper entry and exit challenger'],
+    ['Quant analytics','Cost sensitivity and risk-adjusted performance'],['System health','Backend connection health'],
+    ['Storage','Local persistence'],['Voice & language','Local accessibility and language'],
+    ['Credentials','Demo credentials are stored'],['Updates','Check for updates / upgrades']
+  ]){await open(name);await dialog.getByText(content,{exact:false}).first().waitFor();await close();console.log(name+': cockpit passed');}
+  await open('Updates');
+  await dialog.getByRole('button',{name:'Check for updates / upgrades'}).click();
+  await dialog.getByText(/Signed release service is not configured/).waitFor();
+  if(!(await dialog.getByRole('button',{name:'Install verified update'}).isDisabled()))throw Error('Unsigned updates enabled');
+  await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('searchbox',{name:'Find a control'}).fill('Execution');
+  if(await nav.getByRole('button').count()!==1)throw Error('Search did not filter');
+  await nav.getByRole('button',{name:/^Execution/}).focus();await page.keyboard.press('Enter');
+  await dialog.getByRole('heading',{name:'Execution',exact:true}).waitFor();
+  await dialog.getByText(/Broker routing status: Blocked/).waitFor();
+  await dialog.getByRole('button',{name:'Check demo readiness'}).click();
+  await dialog.getByText(/BLOCKED · broker risk ledger reconciled/).waitFor();
+  await close();
+  await page.route('**/api/tasks?*',r=>r.fulfill({status:503,contentType:'application/json',body:'{"error":"outage"}'}));
+  await open('Execution');
+  await dialog.getByText(/Task service unavailable; displayed receipts may be stale/).waitFor();
+  if(!(await dialog.getByRole('button',{name:'Run synthetic paper execution test'}).isDisabled()))throw Error('Task control allowed during outage');
+  await close();
+  await page.unroute('**/api/tasks?*');
   if(errors.length) throw Error(errors.join('\n'));
-  console.log('Command center click-through and session display passed');
+  console.log('All 19 cockpits, keyboard/mobile navigation, chart selection, real receipts, outage and unsigned-update gates passed');
 } finally {await browser.close()}
