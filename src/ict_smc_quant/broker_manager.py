@@ -21,6 +21,7 @@ from .broker_connection import (
 from .telemetry import TelemetryStore, stable_account_id
 from .demo_ledger import DemoLedger, capture_demo_exposure
 from .broker_risk_preview import preview as broker_risk_preview
+from .broker_account_risk import capture_account_risk
 from .broker_detection import account_detection
 from .task_manager import TaskManager
 from .workstation import historical_chart
@@ -243,6 +244,26 @@ class BrokerManagerState:
                 self.demo_ledger.record_failure(account_id)
                 raise ValueError("Demo inventory unavailable or inconsistent; no authority granted") from None
 
+    def reconcile_account_risk(self):
+        """Read-only account-wide protective-risk evidence, never execution."""
+        with self.mt5_lock:
+            config=self.mt5_config
+            if config is None or not getattr(self.mt5_adapter,"_connected",False):
+                raise ValueError("Read-only demo account not connected")
+            account_id=stable_account_id("mt5",config.server_name,str(config.login))
+            try:
+                inventory,risk=capture_account_risk(self.mt5_adapter._library(),config)
+                self.demo_ledger.record(inventory)
+                self.demo_ledger.record_account_risk(risk)
+                return self.demo_ledger.account_risk_status(account_id)
+            except Exception as exc:
+                if isinstance(exc,PermissionError):
+                    try:self.mt5_adapter.disconnect()
+                    finally:
+                        with self.lock:self.mt5_snapshot=None
+                self.demo_ledger.record_failure(account_id)
+                raise ValueError("Broker account risk unavailable or inconsistent; no authority granted") from None
+
     def status(self) -> dict:
         self.refresh_mt5()
         with self.lock:
@@ -252,6 +273,7 @@ class BrokerManagerState:
         mt5_latency = latency_status(mt5)
         account_id = stable_account_id("mt5",mt5["server"],mt5["login"]) if mt5 else None
         reconciliation=self.demo_ledger.status(account_id)
+        account_risk=self.demo_ledger.account_risk_status(account_id)
         return {
             "mt4": mt4, "mt4_latency": latency_status(mt4),
             "mt5": mt5, "mt5_latency": mt5_latency,
@@ -264,7 +286,7 @@ class BrokerManagerState:
                         "telemetry_persistent": True},
             "mt5_credential_selected": credential_selected,
             "demo_readiness": readiness(snapshot=mt5,latency=mt5_latency,credential_selected=credential_selected,
-                                       persistent_diagnostics=self.tasks.history_path is not None, reconciliation=reconciliation),
+                                       persistent_diagnostics=self.tasks.history_path is not None, reconciliation=reconciliation, account_risk=account_risk),
         }
 
 
@@ -360,6 +382,10 @@ def make_handler(state: BrokerManagerState):
                     if payload != {}:
                         return self._json(400, {"error":"Read-only reconciliation accepts no account or order input"})
                     return self._json(200, {"reconciliation":state.reconcile_demo()})
+                if path == "/api/mt5/account-risk":
+                    if payload != {}:
+                        return self._json(400,{"error":"Read-only account risk accepts no order or account input"})
+                    return self._json(200,{"account_risk":state.reconcile_account_risk()})
                 if path == "/api/mt5/risk-preview":
                     if not isinstance(payload,dict) or set(payload)!={"symbol","side","volume","stop","target"}:
                         return self._json(400,{"error":"Exact symbol, side, volume, stop and target required"})

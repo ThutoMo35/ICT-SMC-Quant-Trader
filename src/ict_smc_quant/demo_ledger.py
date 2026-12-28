@@ -204,6 +204,17 @@ class DemoLedger:
                     inventory_receipt_id TEXT,
                     body TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS demo_account_risk_receipts (
+                    receipt_id TEXT PRIMARY KEY,
+                    account_id TEXT NOT NULL,
+                    observed_at TEXT NOT NULL,
+                    policy_day TEXT NOT NULL,
+                    inventory_receipt_id TEXT NOT NULL,
+                    body TEXT NOT NULL,
+                    UNIQUE(account_id, observed_at)
+                );
+                CREATE INDEX IF NOT EXISTS demo_risk_account_day
+                    ON demo_account_risk_receipts(account_id,policy_day,observed_at);
                 CREATE TABLE IF NOT EXISTS demo_lifecycle_events (
                     event_id TEXT PRIMARY KEY,
                     account_id TEXT NOT NULL,
@@ -309,6 +320,92 @@ class DemoLedger:
             digest=_digest(result)
             db.execute("INSERT OR IGNORE INTO demo_valuation_receipts VALUES(?,?,?,?,?)",(digest,account_id,stamp,linked,_json(result)))
         return dict(result,valuation_receipt_id=digest)
+
+    def record_account_risk(self, risk: dict) -> dict:
+        """Bind scoped account-level evidence to the exact immutable inventory.
+
+        Daily opening/peak are observed lower-confidence diagnostics, never
+        authoritative baseline or broker risk authorization.
+        """
+        if (risk.get("mode")!="READ_ONLY_DEMO_ACCOUNT_RISK" or risk.get("schema")!=1
+                or risk.get("execution_authorized") is not False
+                or risk.get("broker_risk_ledger_reconciled") is not False
+                or risk.get("gross_values_include_costs") is not False):
+            raise ValueError("not read-only account risk evidence")
+        account=_text(risk["account_id"]);stamp=_utc(datetime.fromisoformat(risk["observed_at"]))
+        if not account.startswith("acct-") or stamp!=risk["observed_at"]:
+            raise ValueError("invalid broker risk account or clock")
+        # Recompute policy day rather than accepting untrusted metadata.
+        from .broker_account_risk import policy_day
+        day,day_start=policy_day(datetime.fromisoformat(stamp))
+        if day!=risk["policy_day"] or _utc(day_start)!=risk["policy_day_start_utc"]:
+            raise ValueError("policy-day metadata inconsistent")
+        eq=_number(risk["equity"]);currency=_text(risk["currency"])
+        with self._transaction() as db:
+            row=db.execute("SELECT * FROM demo_exposure_receipts WHERE receipt_id=?", (risk["inventory_receipt_id"],)).fetchone()
+            latest=db.execute("SELECT receipt_id FROM demo_exposure_receipts WHERE account_id=? ORDER BY observed_at DESC LIMIT 1",(account,)).fetchone()
+            failure=db.execute("SELECT observed_at FROM demo_exposure_failures WHERE account_id=? ORDER BY observed_at DESC LIMIT 1",(account,)).fetchone()
+            if (not row or row["account_id"]!=account or latest is None
+                or latest["receipt_id"]!=row["receipt_id"] or (failure and failure["observed_at"]>=row["observed_at"])
+                or not 0<=(datetime.fromisoformat(stamp)-datetime.fromisoformat(row["observed_at"])).total_seconds()<=10):
+                raise ValueError("fresh exact inventory receipt missing or invalidated")
+            inventory=json.loads(row["body"])
+            if _digest(inventory)!=row["receipt_id"]:
+                raise ValueError("linked inventory receipt digest mismatch")
+            if (inventory["currency"] != currency or inventory["balance"]!=risk["balance"]
+                or len(inventory["positions"])!=risk["position_count"] or len(inventory["orders"])!=risk["order_count"]):
+                raise ValueError("risk values contradict linked inventory")
+            # Idempotence uses the unaugmented immutable observation digest.
+            source_id=_digest(risk)
+            old=db.execute("SELECT body FROM demo_account_risk_receipts WHERE receipt_id=?",(source_id,)).fetchone()
+            if old:return dict(json.loads(old["body"]),risk_receipt_id=source_id)
+            recent=db.execute("SELECT observed_at,body FROM demo_account_risk_receipts WHERE account_id=? ORDER BY observed_at DESC LIMIT 1",(account,)).fetchone()
+            if recent and stamp<=recent["observed_at"]:
+                raise ValueError("out-of-order broker risk observation")
+            rows=db.execute("SELECT body FROM demo_account_risk_receipts WHERE account_id=? AND policy_day=? ORDER BY observed_at LIMIT 5001",(account,day)).fetchall()
+            history=[json.loads(r["body"]) for r in rows]
+            tracked=history+[risk]
+            compatible=len(rows)<=5000 and all(r["currency"]==currency for r in tracked)
+            cashflow=any(r["day_deal_classification"]["nontrade_deals"] or r["day_deal_classification"]["unknown_deals"] for r in tracked)
+            valid_history=compatible and not cashflow and all(_number(r["equity"])>0 for r in tracked)
+            openings=[r for r in tracked if r.get("opening_observation_candidate") is True]
+            anchor=openings[0] if openings and valid_history else None
+            # Ensure first eligible opening is really a flat boundary observation,
+            # not a caller's claim about a later non-flat account.
+            if anchor and (not 0<=(datetime.fromisoformat(anchor["observed_at"])-day_start).total_seconds()<=5
+                or anchor["position_count"] or anchor["order_count"] or anchor["equity"]!=anchor["balance"]
+                or anchor["margin_used"]!=0 or anchor["free_margin"]!=anchor["equity"]
+                or any(anchor["day_deal_classification"][k] for k in ("trade_deals","nontrade_deals","unknown_deals"))):
+                anchor=None
+            opening=anchor["equity"] if anchor else None
+            peak=max(r["equity"] for r in tracked) if valid_history else None
+            loss=max(0.,1-eq/opening) if opening and opening>0 else None
+            drawdown=max(0.,1-eq/peak) if peak and peak>0 else None
+            blockers=list(risk["blockers"])
+            if opening is None:blockers.append("policy_day_opening_observation_missing_or_invalidated")
+            if cashflow:blockers.append("cashflow_invalidates_observed_baseline")
+            if loss is not None and loss>=.015:blockers.append("observed_daily_loss_exceeds_paper_ceiling")
+            if drawdown is not None and drawdown>=.05:blockers.append("observed_drawdown_exceeds_paper_ceiling")
+            result=dict(risk,opening_equity_observed=opening,opening_observed_at=anchor["observed_at"] if anchor else None,
+                        observed_policy_day_peak_equity=peak,observed_daily_loss_fraction=loss,
+                        observed_drawdown_lower_bound_fraction=drawdown,
+                        official_baseline_verified=False,blockers=list(dict.fromkeys(blockers)))
+            db.execute("INSERT INTO demo_account_risk_receipts VALUES(?,?,?,?,?,?)",(source_id,account,stamp,day,row["receipt_id"],_json(result)))
+        return dict(result,risk_receipt_id=source_id)
+
+    def account_risk_status(self, account_id: str | None, *, now=None) -> dict:
+        current=now or datetime.now(timezone.utc);_utc(current)
+        from .broker_account_risk import MAX_RISK_AGE
+        with self._transaction() as db:
+            row=db.execute("SELECT * FROM demo_account_risk_receipts WHERE account_id=? ORDER BY observed_at DESC LIMIT 1",(account_id,)).fetchone()
+            latest=db.execute("SELECT receipt_id,observed_at FROM demo_exposure_receipts WHERE account_id=? ORDER BY observed_at DESC LIMIT 1",(account_id,)).fetchone()
+            failure=db.execute("SELECT observed_at FROM demo_exposure_failures WHERE account_id=? ORDER BY observed_at DESC LIMIT 1",(account_id,)).fetchone()
+        if row is None:return {"status":"not_observed","fresh":False,"execution_authorized":False}
+        value=json.loads(row["body"])
+        age=(current-datetime.fromisoformat(row["observed_at"])).total_seconds()
+        fresh=(0<=age<=MAX_RISK_AGE and latest is not None and latest["receipt_id"]==row["inventory_receipt_id"]
+               and (failure is None or failure["observed_at"]<latest["observed_at"]))
+        return dict(value,risk_receipt_id=row["receipt_id"],fresh=fresh,status="observed" if fresh else "stale")
 
     def fixture_event(self, account_id: str, intent_id: str, event_id: str, state: str,
                       *, expected_seq: int, observed_at: datetime, evidence: dict) -> dict:

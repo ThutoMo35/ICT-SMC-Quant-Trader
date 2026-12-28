@@ -7,11 +7,11 @@ export async function POST(request: Request) {
     const raw = await request.text();
     if (raw.length > 16384) return Response.json({error:"Request too large"},{status:413});
     const {action, ...payload} = JSON.parse(raw);
-    const paths: Record<string,string> = {"connect-mt5":"/api/mt5/connect","disconnect-mt5":"/api/mt5/disconnect","forget-mt5":"/api/mt5/forget","pair-mt4":"/api/mt4/pair","inspect-symbol":"/api/mt5/contract","reconcile-demo":"/api/mt5/reconcile","preview-risk":"/api/mt5/risk-preview"};
+    const paths: Record<string,string> = {"connect-mt5":"/api/mt5/connect","disconnect-mt5":"/api/mt5/disconnect","forget-mt5":"/api/mt5/forget","pair-mt4":"/api/mt4/pair","inspect-symbol":"/api/mt5/contract","reconcile-demo":"/api/mt5/reconcile","preview-risk":"/api/mt5/risk-preview","reconcile-account-risk":"/api/mt5/account-risk"};
     if (!Object.hasOwn(paths,action)) return Response.json({error:"Unsupported action"},{status:400});
     const response = await backendRequest(paths[action], {method:"POST",headers:{"Content-Type":"application/json",Origin:backendOrigin},body:JSON.stringify(action==="connect-mt5"?{...payload,environment:"demo"}:action==="inspect-symbol"?{symbol:payload.symbol}:action==="preview-risk"?{symbol:payload.symbol,side:payload.side,volume:payload.volume,stop:payload.stop,target:payload.target}:{})});
     if (!response.ok) return Response.json({error:"Broker request rejected; verify terminal and account settings"},{status:response.status});
     const data = await response.json();
-    return Response.json(action==="pair-mt4"?{pairing_token:data.pairing_token}:action==="inspect-symbol"?{contract:data.contract}:action==="reconcile-demo"?{reconciliation:data.reconciliation}:action==="preview-risk"?{valuation:data.valuation}:{success:true},{headers:{"Cache-Control":"no-store"}});
+    return Response.json(action==="pair-mt4"?{pairing_token:data.pairing_token}:action==="inspect-symbol"?{contract:data.contract}:action==="reconcile-demo"?{reconciliation:data.reconciliation}:action==="preview-risk"?{valuation:data.valuation}:action==="reconcile-account-risk"?{account_risk:data.account_risk}:{success:true},{headers:{"Cache-Control":"no-store"}});
   } catch {return Response.json({error:"Broker service unavailable or request invalid"},{status:503});}
 }

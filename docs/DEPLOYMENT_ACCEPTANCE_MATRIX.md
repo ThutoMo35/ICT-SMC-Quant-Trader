@@ -107,3 +107,16 @@ read-only valuation uses the exact paired demo MT5 account and broker
 estimators. Neither grants real broker authorization. Gate 4 remains only
 partially complete: a live terminal, authoritative risk baseline, cost/gap
 valuation and actual broker-bound durable reservations are still required.
+
+## Milestone three — account-wide broker risk evidence
+
+Exact previous candidate 78914a15 passed all three required CI workflows;
+optional media remains isolated after audit failure. The new
+[broker-account risk reconciliation milestone](BROKER_ACCOUNT_RISK_RECONCILIATION_MILESTONE.md)
+adds aggregate read-only position/pending risk and margin, broker-deal
+classification, observed policy-day baseline and drawdown diagnostics,
+account-scoped immutable receipts and a working risk cockpit control. Stage
+4 is still **partially complete**: a real demo terminal, independently
+verified historical risk baselines, complete fee/cash-flow and cost/gap
+coverage, and actual broker-bound atomic reservations are mandatory.
+Stage 5 real demo lifecycle and Stage 8 forward profitability remain blocked.

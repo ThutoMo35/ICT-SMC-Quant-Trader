@@ -22,7 +22,10 @@ def main():
         api=FakeAPI()
         api.account.trade_allowed=True;api.account.trade_expert=True
         api.account.leverage=100;api.account.company="Fixture broker"
-        api.positions_get=lambda:()
+        api.POSITION_TYPE_BUY=0;api.POSITION_TYPE_SELL=1
+        api.DEAL_TYPE_BUY=0;api.DEAL_TYPE_SELL=1;api.DEAL_TYPE_BALANCE=2
+        api.account.margin=20.
+        api.positions_get=lambda:(NS(ticket=11,symbol="EURUSD.a",type=0,volume=.01,price_open=1.1999,sl=1.199,tp=1.203),)
         api.orders_get=lambda:()
         api.history_deals_get=lambda *_:()
         def tick(_):

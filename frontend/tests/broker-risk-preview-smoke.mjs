@@ -26,5 +26,10 @@ try{
  if(!valuation.valuation_receipt_id||valuation.inventory_receipt_id!==inventory.reconciliation.receipt_id||valuation.execution_authorized!==false||Math.abs(valuation.gross_stop_loss-1.1)>1e-8)throw Error('incorrect linked fixture risk valuation');
  await dialog.getByText(/Archived valuation/).waitFor();
  await dialog.getByText(/No order authority/).waitFor();
- console.log('Fixture MT5 browser inventory and exact broker valuation receipt passed; no order authorization');
+ const accountRisk=page.waitForResponse(r=>r.url().endsWith('/api/brokers')&&r.request().method()==='POST'&&r.status()===200);
+ await dialog.getByRole('button',{name:'Reconcile broker-account risk'}).click();
+ const accountReceipt=(await (await accountRisk).json()).account_risk;
+ if(!accountReceipt.risk_receipt_id||accountReceipt.execution_authorized!==false||accountReceipt.position_count!==1||Math.abs(accountReceipt.gross_stop_loss-1)>1e-8||accountReceipt.official_baseline_verified!==false)throw Error('Incorrect account-risk receipt or unsafe authorization');
+ await dialog.getByRole('heading',{name:'Account risk receipt'}).waitFor();
+ console.log('Fixture MT5 browser inventory, exact broker valuation and account-risk receipt passed; no order authorization');
 } finally {await browser.close()}

@@ -67,6 +67,7 @@ try {
   await open('Risk governor');
   await dialog.getByRole('heading',{name:'Broker risk preview (read-only)'}).waitFor();
   if(!(await dialog.getByRole('button',{name:'Calculate hypothetical broker risk'}).isDisabled()))throw Error('Broker valuation enabled without healthy exact demo identity');
+  if(!(await dialog.getByRole('button',{name:'Reconcile broker-account risk'}).isDisabled()))throw Error('Account risk enabled without verified demo terminal');
   await close();
   await open('Updates');
   await dialog.getByRole('button',{name:'Check for updates / upgrades'}).click();
