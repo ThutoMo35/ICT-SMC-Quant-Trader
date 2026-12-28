@@ -1,12 +1,12 @@
 # ICT-SMC Brain v3.0 — Production Readiness Roadmap
 
-**Tracking branch:** `feat/institutional-risk-validation`  
-**Current status:** research prototype; not approved for demo or live execution.  
+**Historical foundation tracking branch:** `feat/institutional-risk-validation`; current draft integration branch `research/cross-provider-risk-metrics`.
+**Current status:** adaptive trading and financial intelligence system under staged commissioning; not approved for broker demo order routing or live execution. See [deployment acceptance matrix](DEPLOYMENT_ACCEPTANCE_MATRIX.md) for current gates and advancement evidence.
 **Operating rule:** keep this checklist current. A task is complete only when code, tests, documentation, CI evidence and integration status agree. A design note or placeholder does not count as implementation.
 
 ## Neural-network ecosystem: verified baseline
 
-The current package has no dedicated neural-network model implementation, training pipeline, model registry or inference service. The implemented forecast layer is statistical: naive random-walk and historical-mean forecasts, EWMA volatility and empirical quantiles.
+The original foundation had no dedicated neural-network model implementation. Since then, historical MLP/backpropagation and logistic challenger evaluation have been integrated in the research subsystem; model promotion and broker execution remain unverified. The statistical baselines remain operational.
 
 BERT, LSTM, KNN, DQN and QNN have appeared in earlier project architecture discussions, but none is verified as an operational model in the current repository. Do not label them implemented until code, tests and model artefacts exist.
 

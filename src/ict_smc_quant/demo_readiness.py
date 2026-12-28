@@ -3,7 +3,7 @@
 This is not a broker order authorization. Do not turn a simulator reservation
 into a broker order without a broker-backed hard risk governor and reconciliation.
 """
-def readiness(*, snapshot, latency, credential_selected, persistent_diagnostics):
+def readiness(*, snapshot, latency, credential_selected, persistent_diagnostics, reconciliation=None):
     detection=(snapshot or {}).get("broker_detection") or {}
     checks={
         "demo_account_selected": credential_selected is True,
@@ -13,6 +13,7 @@ def readiness(*, snapshot, latency, credential_selected, persistent_diagnostics)
         "terminal_reports_expert_permission": detection.get("terminal_reported_ea_allowed") is True,
         "terminal_connected": detection.get("terminal_reported_connected") is True,
         "persistent_diagnostic_history": persistent_diagnostics is True,
+        "fresh_read_only_broker_inventory": (reconciliation or {}).get("fresh") is True and latency.get("state")=="healthy",
         # The following are not implemented by existing simulation-only classes.
         "broker_risk_ledger_reconciled": False,
         "broker_order_lifecycle_verified": False,
@@ -22,4 +23,4 @@ def readiness(*, snapshot, latency, credential_selected, persistent_diagnostics)
     return {"target_mode":"DEMO_TRADING","status":"blocked",
             "checks":checks,"blockers":[k for k,v in checks.items() if not v],
             "demo_order_routing_enabled":False,"live_execution_authorized":False,
-            "paper_simulator_available":True}
+            "paper_simulator_available":True, "reconciliation": reconciliation or {"status":"not_observed","fresh":False}}

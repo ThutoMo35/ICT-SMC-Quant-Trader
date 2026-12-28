@@ -77,6 +77,9 @@ try {
   await dialog.getByText(/Broker routing status: Blocked/).waitFor();
   await dialog.getByRole('button',{name:'Check demo readiness'}).click();
   await dialog.getByText(/BLOCKED · broker risk ledger reconciled/).waitFor();
+  await dialog.getByRole('heading',{name:'Broker inventory receipt'}).waitFor();
+  const reconcileButton=dialog.getByRole('button',{name:'Reconcile demo inventory (read-only)'});
+  if(!(await reconcileButton.isDisabled())) throw Error('Reconciliation should be unavailable without a verified healthy paired terminal');
   await close();
   await page.route('**/api/tasks?*',r=>r.fulfill({status:503,contentType:'application/json',body:'{"error":"outage"}'}));
   await open('Execution');

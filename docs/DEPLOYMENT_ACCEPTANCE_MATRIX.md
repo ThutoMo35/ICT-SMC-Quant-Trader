@@ -1,0 +1,98 @@
+# Deployment acceptance and milestone progression
+
+ICT-SMC Brain is an adaptive trading and financial intelligence system. Its
+research subsystem supports decision-making and validation. This matrix is the
+deployment acceptance contract, not an authorization to place orders. **No
+live execution is permitted.** Installation for read-only diagnostics, broker
+demo commissioning, and any separately authorized live launch are distinct.
+
+## Evidence standard
+
+Every gate must retain the exact candidate Git SHA, environment and dependency
+versions, test or run identifier, timestamp, acceptance threshold, and actual
+result. A missing, stale, simulated-only, or unrelated receipt does not pass a
+gate that requires real integration. No gate can be overridden by the strategy,
+HCIDM, LLMs, model scores or UI. Do not promote an unproven strategy.
+
+| Stage | Required evidence and exit condition | Current evidence/gap | Next work |
+|---|---|---|---|
+| 1. Reproducible build/install | Full regression, compile, dependency consistency, signed/versioned build, Windows installer/upgrade/offline/rollback and owned process cleanup. Exact candidate CI green. | Prior Windows installer and APEX CI passed; exact new candidate recheck needed. Local PC not connected. | Run full suite and CI; exercise actual Windows clean install and upgrade. |
+| 2. UI/backend coherence | All 19 existing control panels reach real backend tasks with correct state, errors and persistence; keyboard/mobile, disconnect and restart exercised. | Prior full browser click-through passed. New read-only reconciliation control needs exact-head browser CI. | Run build and Chromium test; test real local connection view. |
+| 3. Market data & provenance | Exact venue/symbol, bid/ask and session calendar, UTC/DST, independent source corroboration, time alignment, no forward leakage, documented missingness. | Historical cross-provider and footprint receipts available; no authenticated current dual-feed/calendar execution route. | Cross-check real broker tick/quote receipts and news calendar; verify cost and contract metadata. |
+| 4. Hard governor & durable broker reconciliation | Immutable account/order/deal receipts, exact demo identity, freshness/atomicity limits, daily baseline and peak from verified history, currency/margin/exposure, fixed risk, anti-martingale, reservations, idempotency and kill-switch; prove fail closed on missing and contradictory data. | Simulator governor passed. New read-only broker inventory ledger and fixture lifecycle prove persistence/order of transitions. Actual broker risk reservations, authoritative account baselines and real terminal checks remain blocked. | Implement broker-backed risk calculations, durable reservations and safe restore. Never route using the simulator gate. |
+| 5. Demo lifecycle commissioning | Demo mode verified before any check and before every broker operation; exact symbol/contract, protective SL/TP, broker check, fill/reject/partial/timeout, restarts and reconciliation; no blind retry. Real demo exact-account evidence required. | Fixture transition journal and read-only reconciliation implemented; no order submission endpoint. Not demo commissioned. | Connect user Windows MT5, complete independent broker governor, broker order-check and lifecycle integration tests, then authorize only safe demo-intent tests. |
+| 6. Security and operational resilience | Authorized local threat review, same-origin and credential isolation, secret/dependency scan, tamper and failure tests, storage backup and recovery, monitoring; no unresolved critical/high dependency issues in activation bundle. | Origin and fail-closed tests passed previously. Optional media audit unresolved and quarantined; full security review and rollback drills pending. | Re-run exact dependency scan; conduct authorized local negative and recovery tests. |
+| 7. Strategy/model efficacy | Locked evaluation protocol, causal features, out-of-sample net expectancy after realistic costs, trade count sufficient for uncertainty, calibration versus simple baselines, multiple-testing and regime checks, risk metrics within predefined bounds. | Existing scanner's six-bps profit factor 0.703 and negative Kelly failed; session-matrix candidates did not pass threshold. | Diagnose failure; test cost-aware changes on development folds, then independent untouched holdout. Never promote based on win rate alone. |
+| 8. Prospective paper/demo evidence | Time-stamped real observations, abstentions and orders distinguished; all broker fills independently reconciled, no unapproved risk, slippage/spread and drawdown within predeclared limits over sufficient representative samples. | Ten-weekday read-only prospective paper observation scheduled; actual demo fills absent. | Run forward observation, then real demo after stages 1–6 and appropriate strategy approval. |
+| 9. Release approval | Review exact gate receipts, backup, signed installation/rollback, operator controls and monitoring. All required demo gates passed for demo release; live requires a separate independently reviewed scope and explicit authorization. | BLOCKED. No certificate, no live routing. | Report documented blockers until independently verified, then request applicable release approval. |
+
+## Test order and advancement
+
+1. **Focused red/green:** write failing state-boundary and fault-injection tests,
+   fix the smallest cause, run targeted tests.
+2. **Full regression:** run `python -m compileall -q src tests`,
+   `python -m pytest -q`, `python -m pip check`. Run dependency audit of the
+   actual activation package, and preserve optional-media quarantine.
+3. **Frontend:** install pinned dependencies, build production Next.js, test
+   against the real loopback backend with the existing Playwright suite. An
+   API success alone does not prove a control works.
+4. **CI:** require current commit's Windows installer, APEX Windows browser
+   integration and research-engine CI. Record optional-media check separately.
+5. **Broker and risk:** only a verified local demo terminal may enter real
+   commissioning. A fixture or order-check reply is not a broker fill. All
+   missing-account, unknown-mode, ambiguous or stale receipts abstain.
+6. **Strategy and forward validation:** no test rerun or optimization on an
+   untouched holdout until design is frozen; record each strategy's time/pair,
+   session, fees, slippage and sample counts. Candidate promotion requires
+   independent evidence, not model confidence.
+
+## Next milestone
+
+Complete the durable broker-backed risk governor, including verified day/peak
+equity and margin/exposure, atomic local reservations with recovery, no
+martingale and a safe demo-only broker check interface. Actual broker inventory
+receipts are now stored in the existing local SQLite telemetry database, but the
+risk reconciliation flag deliberately remains false until these conditions are
+met. The lifecycle journal operates in a fixture namespace only and cannot
+dispatch orders. No local/remote terminal order-send route is introduced.
+
+### Reproducible local verification commands
+
+```text
+python -m pytest -q tests/test_demo_ledger.py tests/test_demo_readiness.py tests/test_broker_manager.py
+python -m compileall -q src tests
+python -m pytest -q
+python -m pip check
+npm --prefix frontend ci
+npm --prefix frontend run build
+```
+
+Then use the existing CI Playwright fixture and GitHub workflow checks. Actual
+Windows installation, broker identity, read-only inventory and any later demo
+orders must be independently confirmed on the local MT5 host. Do not invent
+results for a machine, market or broker session that is not connected.
+
+## Local test evidence — 2026-12-28
+
+| Check | Result |
+|---|---|
+| Python compile | PASS |
+| Full suite | PASS: 485 tests, one unrelated pytest plugin deprecation |
+| Dependency consistency | PASS: no broken requirements |
+| Frontend production build | PASS: compile and type checks |
+| Chromium actual loopback integration | PASS: all 19 cockpits, exact job receipts, keyboard/mobile, missing MT5 input handling, disconnected demo reconciliation disabled, outage and unsigned update gates |
+| Broker ledger boundary/fault cases | PASS: scope changes, absent vs empty broker collections, duplicate tickets, non-finite data, torn inventory, stale/future receipts, new-session invalidation, concurrent fixture transitions, partial fill/close accounting and no blind retry |
+| Frontend production dependency audit | PASS: zero reported advisories in npm lock audit |
+| Local Python dependency audit | 35 audited installed virtualenv-path dependencies, zero reported advisories; project package itself skipped as unpublished; inherited system-site dependencies not included. Exact Windows activation-package security audit still required. |
+| MT5 historical input audit | BLOCKED: no local snapshot manifests. Browser correctly reports failure, not a historical-data success. |
+| Real demo-account inventory/actual broker execution | BLOCKED: no connected Windows MT5 terminal; only deterministic fixture tests performed. |
+| Exact-head GitHub workflows | Pending push and run for this candidate; previous exact head passed Windows installer, APEX and research CI. Optional media audit is separately quarantined. |
+
+The actual historical scanner task in the browser run used 1,076 hypothetical
+BTCUSDT trades. At 6 bps, win rate 38.85%, profit factor 0.7033, compounded
+closed-trade unit-notional proxy -52.45%, maximum closed-trade drawdown 53.65%,
+annualized Sharpe -8.45, Sortino -8.60, Calmar -1.82, raw Kelly -16.39% and
+capped Kelly zero. These are not account returns or a profitability certificate.
+The optimizer task returned zero qualified session cells; all promotion gates
+remained blocked. No actual orders were placed. Strategy and demo deployment
+gates therefore remain blocked even though the software tests passed.

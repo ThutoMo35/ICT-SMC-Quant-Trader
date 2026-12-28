@@ -18,7 +18,8 @@ from .broker_connection import (
     BrokerConnectionConfig, MetaTrader5ReadOnlyAdapter, OSKeyringSecretProvider,
     TerminalKind, locate_broker,
 )
-from .telemetry import TelemetryStore
+from .telemetry import TelemetryStore, stable_account_id
+from .demo_ledger import DemoLedger, capture_demo_exposure
 from .broker_detection import account_detection
 from .task_manager import TaskManager
 from .workstation import historical_chart
@@ -63,6 +64,7 @@ class BrokerManagerState:
         self.vault = SERVICE()
         db_path = os.environ.get("ICTSMC_TELEMETRY_DB", str(Path.home() / ".ict_smc_quant" / "telemetry.sqlite3"))
         self.telemetry = telemetry_store or TelemetryStore(db_path)
+        self.demo_ledger = DemoLedger(self.telemetry.path)
         self._mt5_history_deals_seen: set[str] = set()
         self._mt5_history_last_sync_epoch = 0.0
 
@@ -220,6 +222,26 @@ class BrokerManagerState:
                 severity="warning", detail=type(exc).__name__,
             )
 
+    def reconcile_demo(self):
+        """Explicit read-only inventory and history snapshot; never dispatch."""
+        with self.mt5_lock:
+            if self.mt5_config is None or not getattr(self.mt5_adapter, "_connected", False):
+                raise ValueError("Read-only demo account not connected")
+            try:
+                receipt = capture_demo_exposure(self.mt5_adapter._library(), self.mt5_config)
+                self.demo_ledger.record(receipt)
+                return self.demo_ledger.status(receipt["account_id"])
+            except Exception as exc:
+                account_id = stable_account_id("mt5", self.mt5_config.server_name, str(self.mt5_config.login))
+                if isinstance(exc, PermissionError):
+                    try:
+                        self.mt5_adapter.disconnect()
+                    finally:
+                        with self.lock:
+                            self.mt5_snapshot = None
+                self.demo_ledger.record_failure(account_id)
+                raise ValueError("Demo inventory unavailable or inconsistent; no authority granted") from None
+
     def status(self) -> dict:
         self.refresh_mt5()
         with self.lock:
@@ -227,6 +249,8 @@ class BrokerManagerState:
             mt5 = dict(self.mt5_snapshot) if self.mt5_snapshot else None
             credential_selected = self.mt5_config is not None
         mt5_latency = latency_status(mt5)
+        account_id = stable_account_id("mt5",mt5["server"],mt5["login"]) if mt5 else None
+        reconciliation=self.demo_ledger.status(account_id)
         return {
             "mt4": mt4, "mt4_latency": latency_status(mt4),
             "mt5": mt5, "mt5_latency": mt5_latency,
@@ -239,7 +263,7 @@ class BrokerManagerState:
                         "telemetry_persistent": True},
             "mt5_credential_selected": credential_selected,
             "demo_readiness": readiness(snapshot=mt5,latency=mt5_latency,credential_selected=credential_selected,
-                                       persistent_diagnostics=self.tasks.history_path is not None),
+                                       persistent_diagnostics=self.tasks.history_path is not None, reconciliation=reconciliation),
         }
 
 
@@ -331,6 +355,10 @@ def make_handler(state: BrokerManagerState):
                     token = self.headers.get("Authorization", "").removeprefix("Bearer ").strip()
                     state.accept_mt4(token, payload, time.time())
                     return self._json(200, {"accepted": True, "mode": "READ_ONLY"})
+                if path == "/api/mt5/reconcile":
+                    if payload != {}:
+                        return self._json(400, {"error":"Read-only reconciliation accepts no account or order input"})
+                    return self._json(200, {"reconciliation":state.reconcile_demo()})
                 if path == "/api/mt5/contract":
                     with state.mt5_lock:
                         if state.mt5_config is None:
@@ -359,6 +387,7 @@ def make_handler(state: BrokerManagerState):
                             state.mt5_config = None
                         result = state.mt5_adapter.connect_read_only(config, TransientSecret())
                         try:
+                            state.demo_ledger.record_failure(stable_account_id("mt5",result.server_name,result.login),reason="session_changed")
                             state.vault.store_secret(ref, str(payload["password"]))
                         except Exception:
                             state.mt5_adapter.disconnect()
