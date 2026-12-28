@@ -9,6 +9,7 @@ from .case_memory import CaseMemory, SetupContext, market_vector
 from .continuous_learning import Outcome, learn
 from .contracts import MarketBar
 from .currency import convert
+from .crt_orb import h4_m15_context
 from .directional_intelligence import decide
 from .execution_engine import ExecutionEngine, Intent
 from .integrated_research import assess
@@ -79,7 +80,7 @@ class UnifiedRuntime:
 
     def cycle(self, adapter, bars, *, now, forecast, rates, proposal, target,
               loss_history=(), cost_bps=6, version="paper-v1", directional_context=None,
-              trailing_distance=None, breakeven_after=None, horizon_bars=1):
+              trailing_distance=None, breakeven_after=None, horizon_bars=1, h4_reference=None):
         if (now.utcoffset() != timedelta(0) or (self.last is not None and now <= self.last)
                 or (self._last_quote is not None and now < self._last_quote)):
             raise ValueError("nonmonotonic decision clock")
@@ -130,6 +131,12 @@ class UnifiedRuntime:
         result["event_ids"] = [e.event_id for e in events
                                if (e.instrument, e.venue) == (self.instrument, self.venue)
                                and e.timeframe.lower() in ("15m", "m15")]
+        if h4_reference is not None:
+            try:
+                result["h4_m15_shadow"] = h4_m15_context(h4_reference, bars, as_of=now)
+            except (ValueError, TypeError, AttributeError):
+                result["h4_m15_shadow"] = {"qualified": False, "stage": "invalid_input",
+                                           "execution_authorized": False}
         # No forecast can invent a setup or resolve opposing scanner signals.
         candidates = [c for c in scan_bars(bars) if c.detected_at == last.timestamp]
         trace["scan_ran"] = True
