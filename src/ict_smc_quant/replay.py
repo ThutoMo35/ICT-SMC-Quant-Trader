@@ -317,3 +317,24 @@ def run_bundled_backprop_diagnostic():
     except ImportError:
         return {"status":"ml_extra_not_installed","execution_authorized":False,"promotion_allowed":False}
     return backprop_walk_forward(bars,resources=budget(detect()))
+
+
+def run_bundled_session_matrix():
+    from .session_matrix import evaluate_session_matrix
+    bars=parse_binance_usdm_klines(_bundled_rows(),symbol="BTCUSDT",interval="15m",
+        retrieved_at=datetime(2026,12,26,0,0,2,tzinfo=timezone.utc),require_contiguous=True).bars
+    start=datetime(2026,10,1,tzinfo=timezone.utc);split=datetime(2026,11,16,tzinfo=timezone.utc);end=datetime(2026,12,25,tzinfo=timezone.utc)
+    return evaluate_session_matrix([b for b in bars if start<=b.timestamp<end],start=start,split=split,end=end,crypto=True)
+
+
+def run_bundled_session_feature_ablation():
+    from .ml_catalogue import session_feature_ablation
+    from .hardware_profile import budget,detect
+    try:import sklearn
+    except ImportError:return {"status":"ml_extra_not_installed","execution_authorized":False}
+    from datetime import datetime,timezone
+    bars=parse_binance_usdm_klines(_bundled_rows(),symbol="BTCUSDT",interval="15m",
+        retrieved_at=datetime(2026,12,26,0,0,2,tzinfo=timezone.utc),require_contiguous=True).bars
+    utc=timezone.utc;start=datetime(2026,10,1,tzinfo=utc);end=datetime(2026,12,25,tzinfo=utc)
+    return session_feature_ablation([b for b in bars if start<=b.timestamp<end],start=start,
+        validation=datetime(2026,11,8,tzinfo=utc),holdout=datetime(2026,11,16,tzinfo=utc),end=end,resources=budget(detect()),crypto=True)

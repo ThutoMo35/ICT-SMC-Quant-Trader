@@ -9,7 +9,8 @@ from datetime import datetime, timezone
 from .execution_diagnostic import run
 from .mt5_history_feed import audit_history
 from .market_context import daily_plan_from_local_receipt
-from .replay import run_bundled_scanner_diagnostic, run_bundled_sniper_diagnostic, run_bundled_guarded_expectancy_diagnostic, run_bundled_top_down_diagnostic, run_bundled_backprop_diagnostic
+from .internal_intelligence import optimization_needs_check
+from .replay import run_bundled_scanner_diagnostic, run_bundled_sniper_diagnostic, run_bundled_guarded_expectancy_diagnostic, run_bundled_top_down_diagnostic, run_bundled_backprop_diagnostic, run_bundled_session_matrix, run_bundled_session_feature_ablation
 
 class TaskStopped(Exception):
     pass
@@ -75,6 +76,9 @@ class TaskManager:
                 result=run_bundled_sniper_diagnostic()
                 result["guarded_expectancy"]=run_bundled_guarded_expectancy_diagnostic()
                 result["backpropagation"]=run_bundled_backprop_diagnostic()
+                result["strategy_session_matrix"]=run_bundled_session_matrix()
+                result["session_indicator_ablation"]=run_bundled_session_feature_ablation()
+                result["optimization_needs"]=optimization_needs_check(result["strategy_session_matrix"],result["session_indicator_ablation"])
             elif kind=="top_down_analysis":
                 result=run_bundled_top_down_diagnostic()
             elif kind=="daily_plan":

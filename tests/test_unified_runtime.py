@@ -383,3 +383,11 @@ def test_allowlisted_external_intelligence_informs_but_never_authorizes():
               target=scope.target,horizon_bars=scope.horizon_bars)
     assert r["external_intelligence"]["rejected"][0]["reason"]=="source_not_allowlisted"
     assert r["status"]=="paper_pending" and not r["execution_authorized"]
+
+
+def test_session_affinity_blocks_unqualified_before_forecasting():
+    rt=runtime()
+    r=cycle(rt,forecast=forbidden,require_session_affinity=True)
+    assert r["trace"]["reason"]=="session_affinity_unqualified"
+    assert r["session_affinity"]["status"]=="abstain" and not rt.engine.events
+    assert not r["execution_authorized"]

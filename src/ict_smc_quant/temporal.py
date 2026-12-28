@@ -93,4 +93,20 @@ def session_schedule(at: datetime, display_zone: str = "Africa/Gaborone") -> dic
     return dict(as_of=ctx.utc.isoformat(),display_zone=display_zone,sessions=output,
                 active_killzones=list(ctx.killzones),fx_weekend=ctx.fx_weekend,
                 opening_research_window=opening_session_active(ctx.utc),
-                broker_calendar_verified=False,crypto_24h_context=True,execution_authorized=False)
+                broker_calendar_verified=False,crypto_24h_context=True,
+                session_profile=session_profile(at,crypto=False),execution_authorized=False)
+
+
+def session_profile(at: datetime, *, crypto=False) -> dict:
+    """Exclusive session bucket with separate, potentially overlapping killzone tags."""
+    ctx=temporal_context(at,"Africa/Gaborone")
+    ny=ctx.utc.astimezone(ZoneInfo("America/New_York"))
+    tags=[]
+    if not ctx.fx_weekend:
+        h=ny.hour+ny.minute/60
+        for name,begin,end in (("ict_asia",20,24),("ict_london",2,5),("ict_new_york",7,10),("ict_london_close",10,12)):
+            if begin<=h<end:tags.append(name)
+    session=("crypto_weekend" if crypto else "fx_closed") if ctx.fx_weekend else ("+".join(ctx.sessions) or "off_session")
+    return dict(session=session,active_sessions=list(ctx.sessions),overlap=ctx.session_overlap,
+                killzones=sorted(set([f"{x}_local" for x in ctx.killzones]+tags)),
+                cat_hour=ctx.local.hour,cat_weekday=ctx.local.weekday(),execution_authorized=False)

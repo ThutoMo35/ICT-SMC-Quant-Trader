@@ -13,6 +13,7 @@ from .internal_intelligence import shadow_assessment
 from .continuous_learning import learn
 from .cross_strategy_inference import Evidence
 from .temporal import session_schedule
+from .session_matrix import channel_signals
 
 def assess(bars, *, as_of, estimates=(), observations=(), outcomes=(), cost_bps=6, higher_timeframes=None, advisory=()):
     b=list(bars)
@@ -39,12 +40,15 @@ def assess(bars, *, as_of, estimates=(), observations=(), outcomes=(), cost_bps=
     zones=entry_context(b,as_of=as_of)
     reversal=features(b)
     mom=momentum(b)
+    channel=channel_signals(b)
+    last_channel=channel[-1] if channel else None
+    if last_channel:last_channel={**last_channel,"timestamp":last_channel["timestamp"].isoformat()}
     geometry=detect(b)
     cups=detect_cups(b)
     result=shadow_assessment(events=[*evidence,*advisory],closes=[x.close for x in b],
         estimates=estimates,observations=observations,as_of=as_of,
         instrument=key[0],venue=key[1],cost_bps=cost_bps)
     return dict(available_at=stamp.isoformat(),assessment=result,
-        technical=dict(top_down=safe_top_down_context(b,as_of=as_of,higher_timeframes=higher_timeframes),session_context=session_schedule(as_of),regime_shocks=classify(b,as_of=as_of),overlays=overlay,zones=zones,reversal=reversal,momentum=mom,
+        technical=dict(top_down=safe_top_down_context(b,as_of=as_of,higher_timeframes=higher_timeframes),session_context=session_schedule(as_of),regime_shocks=classify(b,as_of=as_of),overlays=overlay,zones=zones,reversal=reversal,momentum=mom,keltner_pretzel=last_channel,
                        consolidation=geometry,cups=cups,structure=structure(b,as_of=as_of)),
         learning=learn(outcomes,as_of),execution_authorized=False)

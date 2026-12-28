@@ -128,3 +128,92 @@ def backprop_walk_forward(bars, *, resources, epochs=20, seed=42):
                 seed=seed,nonoverlapping_samples=len(ids),folds=folds,aggregate=aggregate,
                 promotion_allowed=False,execution_authorized=False,
                 limitations="Previously inspected historical bars; fixed second-next-open proxy; no broker fills or funding; validation screening not proof of positive edge.")
+
+
+def session_feature_ablation(bars, *, start, validation, holdout, end, resources, crypto=False, epochs=12):
+    """Same nonoverlapping baseline setups across three frozen feature variants.
+    Local research only, chronological split/embargo, independent asset models.
+    """
+    if resources.get("training_allowed") is not True:return {"status":"deferred_resource_limits","execution_authorized":False}
+    if type(epochs) is not int or not 1<=epochs<=30:raise ValueError("bounded epochs required")
+    from datetime import timedelta
+    from math import log,sin,cos,pi
+    from statistics import mean
+    from collections import defaultdict
+    from .session_matrix import _segments,_signals,channel_signals,STRATEGIES
+    from .temporal import session_profile
+    from .scanner import scan_bars
+    from .risk_advanced import closed_replay_metrics
+    import numpy as np
+    from sklearn.metrics import brier_score_loss,log_loss
+    from threadpoolctl import threadpool_limits
+    b=list(bars);step=timedelta(minutes=15)
+    if not b or len(b)>50000 or not start<validation<holdout<end:raise ValueError("invalid data/split")
+    if len({(x.instrument,x.venue,x.timeframe) for x in b})!=1 or any(not x.is_closed or x.received_at<x.timestamp+step for x in b) or any(y.timestamp<=x.timestamp for x,y in zip(b,b[1:])):raise ValueError("invalid series")
+    rows=[]
+    for seg in _segments(b):
+        if len(seg)<30:continue
+        by=defaultdict(list)
+        for c in scan_bars(seg):by[c.detected_at].append(c)
+        all_signals=_signals(seg)
+        channels={r["timestamp"]:r for r in channel_signals(seg)}
+        nxt=24
+        for i in range(24,len(seg)-5):
+            current=seg[i];cs=by[current.timestamp]
+            if i<nxt or not cs or len({c.direction for c in cs})!=1:continue
+            c=min(cs,key=lambda c:(-c.evidence_score,c.setup_type,c.setup_id));d=1 if c.direction=="bullish" else -1
+            entry=seg[i+2];ex=seg[i+5];p=session_profile(current.received_at,crypto=crypto);pe=session_profile(entry.timestamp,crypto=crypto)
+            if p["session"]=="fx_closed" or (p["session"],p["killzones"])!=(pe["session"],pe["killzones"]) or pe["session"]!=session_profile(ex.timestamp,crypto=crypto)["session"]:continue
+            if current.received_at>=entry.timestamp or max(x.received_at for x in seg[i-20:i+1])>=entry.timestamp:continue
+            stamp=entry.timestamp;resolved=ex.received_at
+            if start<=stamp and resolved<validation-timedelta(days=1):fold="train"
+            elif validation<=stamp and resolved<holdout-timedelta(days=1):fold="validation"
+            elif holdout+timedelta(days=1)<=stamp and resolved<end:fold="test"
+            else:continue
+            ch=channels.get(current.timestamp)
+            if not ch or ch["atr"]<=0 or ch["stoch_d"] is None:continue
+            baseline=[c.evidence_score,mean(abs(log(seg[j].close/seg[j-1].close)) for j in range(i-13,i+1)),d*log(current.close/seg[i-20].close),d]
+            hour=p["cat_hour"]
+            time_features=[sin(hour*2*pi/24),cos(hour*2*pi/24),p["cat_weekday"]/6,
+              *[int(name in p["active_sessions"]) for name in ("sydney","tokyo","london","new_york")],int(p["overlap"]),len(p["killzones"]),int(p["session"]=="crypto_weekend")]
+            indicator=[d*(current.close-ch["mid"])/ch["atr"],ch["atr"]/current.close,d*(ch["stoch_k"]-ch["stoch_d"])/100,
+                *[int(d in all_signals[k].get(current.timestamp,set())) for k in STRATEGIES],
+                *[int(-d in all_signals[k].get(current.timestamp,set())) for k in STRATEGIES]]
+            rows.append((fold,ex.timestamp+step-timedelta(microseconds=1),d*log(ex.close/entry.open),baseline,time_features,indicator));nxt=i+6
+    splits={k:[r for r in rows if r[0]==k] for k in ("train","validation","test")}
+    if min(map(len,splits.values()))<20:return {"status":"insufficient_data","counts":{k:len(v) for k,v in splits.items()},"execution_authorized":False}
+    variants={}
+    for kind in ("baseline","session","session_indicators","regularized_logistic"):
+        def vector(r):return r[3]+(r[4] if kind!="baseline" else [])+(r[5] if kind in ("session_indicators","regularized_logistic") else [])
+        xs={k:np.asarray([vector(r) for r in v]) for k,v in splits.items()}
+        gross={k:np.asarray([r[2] for r in v]) for k,v in splits.items()}
+        ys={k:(v>.0012).astype(int) for k,v in gross.items()}
+        pipe=build("logistic_regression" if kind=="regularized_logistic" else "neural_network",resources,seed=42);scaler,model=pipe.steps[0][1],pipe.steps[1][1]
+        train=scaler.fit_transform(xs["train"]);valid=scaler.transform(xs["validation"]);test=scaler.transform(xs["test"])
+        curve=[]
+        with threadpool_limits(limits=1):
+            if kind=="regularized_logistic":
+                if len(set(ys["train"]))<2:continue
+                model.set_params(C=.1)
+                model.fit(train,ys["train"])
+                vp=model.predict_proba(valid)[:,1]
+                curve.append({"epoch":0,"train_loss":float(log_loss(ys["train"],model.predict_proba(train)[:,1],labels=[0,1])),"validation_log_loss":float(log_loss(ys["validation"],vp,labels=[0,1]))})
+            else:
+                model.set_params(batch_size=min(128,len(train)),shuffle=False)
+                for epoch in range(epochs):
+                    model.partial_fit(train,ys["train"],classes=np.array([0,1]))
+                    vp=model.predict_proba(valid)[:,1]
+                    curve.append({"epoch":epoch+1,"train_loss":float(model.loss_),"validation_log_loss":float(log_loss(ys["validation"],vp,labels=[0,1]))})
+            tp=model.predict_proba(test)[:,1]
+        sel=gross["validation"][vp>=.60]
+        gate=len(sel)>=10 and float(np.mean(sel-.0012))>0
+        mask=tp>=.60 if gate else np.zeros(len(tp),dtype=bool)
+        metrics={}
+        for cost in (6,12):
+            outcomes=[(r[1],r[2]-cost/10000) for r,on in zip(splits["test"],mask) if on]
+            metrics[str(cost)]=closed_replay_metrics(outcomes,holdout.date(),(end-timedelta(seconds=1)).date())
+        variants[kind]={"curve":curve,"validation_gate":bool(gate),"validation_selected":len(sel),
+          "validation_mean_12bps":float(np.mean(sel-.0012))*10000 if len(sel) else None,"test_selected":int(mask.sum()),
+          "test_brier":float(brier_score_loss(ys["test"],tp)),"base_rate_brier":float(brier_score_loss(ys["test"],np.full(len(tp),np.mean(ys["train"])))), "metrics":metrics}
+    return dict(status="research_only",instrument=b[0].instrument,venue=b[0].venue,
+        counts={k:len(v) for k,v in splits.items()},variants=variants,epochs=epochs,promotion_allowed=False,execution_authorized=False)

@@ -1,11 +1,12 @@
 """Deterministic Candle Range Theory and Opening Range Breakout scanners."""
 from __future__ import annotations
 from dataclasses import dataclass
-from datetime import time
+from datetime import time, timedelta
 from hashlib import sha256
 from typing import Iterable
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from .contracts import MarketBar, SetupCandidate, SetupState
+from .data_pipeline import timeframe_seconds
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,6 +90,7 @@ def scan_crt(bars: Iterable[MarketBar], config: CRTConfig | None = None) -> list
     found: list[SetupCandidate] = []
     for ref_end in range(cfg.reference_bars - 1, len(data) - 1):
         reference = data[ref_end - cfg.reference_bars + 1:ref_end + 1]
+        if any(y.timestamp-x.timestamp!=timedelta(seconds=timeframe_seconds(x.timeframe)) for x,y in zip(reference,reference[1:])):continue
         ref_high = max(item.high for item in reference)
         ref_low = min(item.low for item in reference)
         if ref_high - ref_low < cfg.minimum_range:
@@ -97,6 +99,7 @@ def scan_crt(bars: Iterable[MarketBar], config: CRTConfig | None = None) -> list
         last_index = min(len(data), ref_end + cfg.max_age_bars + 1)
         for i in range(ref_end + 1, last_index):
             bar = data[i]
+            if bar.timestamp-data[i-1].timestamp!=timedelta(seconds=timeframe_seconds(bar.timeframe)):break
             shared_evidence = {
                 "reference_time": ref_time,
                 "reference_bars": cfg.reference_bars,
@@ -142,10 +145,17 @@ def scan_orb(bars: Iterable[MarketBar], config: ORBConfig | None = None) -> list
         if len(session_bars) <= cfg.opening_range_bars:
             continue
         opening = session_bars[:cfg.opening_range_bars]
+        step=timedelta(seconds=timeframe_seconds(opening[0].timeframe))
+        start=opening[0].timestamp.astimezone(zone)
+        if (start.hour,start.minute,start.second)!=(hour,minute,0) or any(y.timestamp-x.timestamp!=step for x,y in zip(opening,opening[1:])):
+            continue
         range_high = max(item.high for item in opening)
         range_low = min(item.low for item in opening)
         range_end = opening[-1].timestamp
+        previous=opening[-1]
         for bar in session_bars[cfg.opening_range_bars:]:
+            if bar.timestamp-previous.timestamp!=step:break
+            previous=bar
             local = bar.timestamp.astimezone(zone)
             elapsed = (local.hour * 60 + local.minute) - (hour * 60 + minute)
             if elapsed > cfg.max_session_minutes:

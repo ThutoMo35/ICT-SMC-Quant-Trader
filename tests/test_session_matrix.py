@@ -1,0 +1,42 @@
+from datetime import datetime,timedelta,timezone
+from dataclasses import replace
+import pytest
+from ict_smc_quant.contracts import MarketBar
+from ict_smc_quant.temporal import session_profile
+from ict_smc_quant.session_matrix import channel_signals,affinity_review,evaluate_session_matrix
+from ict_smc_quant.crt_orb import scan_orb,ORBConfig
+
+UTC=timezone.utc;T=datetime(2026,10,5,8,tzinfo=UTC);STEP=timedelta(minutes=15)
+def bars(n=60):
+    return [MarketBar("X","SIM","15m",T+i*STEP,T+(i+1)*STEP,100+i/10,101+i/10,99+i/10,100.1+i/10) for i in range(n)]
+def test_overlap_and_dst_and_crypto_weekend():
+    a=session_profile(datetime(2026,10,5,13,tzinfo=UTC))
+    z=session_profile(datetime(2026,12,7,13,tzinfo=UTC))
+    assert "london" in a["active_sessions"] and "new_york" in a["active_sessions"] and a["overlap"]
+    assert "ict_new_york" in a["killzones"] and "ict_new_york" in z["killzones"]
+    assert session_profile(datetime(2026,12,26,13,tzinfo=UTC),crypto=True)["session"]=="crypto_weekend"
+    assert session_profile(datetime(2026,12,26,13,tzinfo=UTC))["session"]=="fx_closed"
+def test_channels_causal_and_finite():
+    a=channel_signals(bars(40));b=channel_signals(bars(60))
+    assert a==b[:len(a)]
+    assert all(x["upper"]>x["mid"]>x["lower"] for x in a)
+def test_orb_cannot_use_late_or_gapped_opening():
+    data=bars(8);cfg=ORBConfig(timezone="UTC",session_start="08:00",opening_range_bars=2)
+    assert not scan_orb(data[1:],cfg)
+    assert not scan_orb(data[:1]+data[2:],cfg)
+def test_scope_and_no_qualification_fail_closed():
+    assert affinity_review(None,instrument="X",venue="SIM",strategy="crt",at=T)["status"]=="abstain"
+    assert affinity_review({"instrument":"OTHER","venue":"SIM"},instrument="X",venue="SIM",strategy="crt",at=T)["status"]=="abstain"
+def test_matrix_emits_all_rules_and_never_authorizes():
+    r=evaluate_session_matrix(bars(80),start=T,split=T+timedelta(hours=10),end=T+timedelta(days=2))
+    assert len([x for x in r["cells"] if x["bucket"]=="ALL"])==15
+    assert not r["promotion_allowed"] and not r["execution_authorized"]
+
+
+def test_central_readiness_is_not_a_promotion_gate():
+    from ict_smc_quant.internal_intelligence import optimization_needs_check
+    r=optimization_needs_check({"cells":[],"segments":2},{"variants":{}})
+    assert "no_session_cell_passes_discovery_and_later_cost_stress" in r["needs"]
+    assert "model_training_unavailable_or_insufficient" in r["needs"]
+    assert "data_gaps_require_venue_calendar_and_quote_validation" in r["needs"]
+    assert not r["promotion_allowed"] and not r["execution_authorized"]

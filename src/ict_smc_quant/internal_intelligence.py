@@ -41,8 +41,8 @@ def shadow_assessment(*, events, closes, estimates, observations, as_of,
     if as_of.utcoffset() is None or not isfinite(cost_bps) or cost_bps<0 or max_age<=timedelta(0):
         raise ValueError("invalid assessment context")
     relevant=[e for e in events if e.instrument==instrument and e.venue==venue]
-    links=infer([e for e in relevant if e.available_at.utcoffset() is not None
-                 and as_of-max_age<=e.available_at<=as_of],as_of)
+    eligible=[e for e in relevant if e.available_at.utcoffset() is not None and as_of-max_age<=e.available_at<=as_of]
+    links=infer(eligible,as_of)
     features=research_features(closes)
     accepted={}
     for m in estimates:
@@ -60,9 +60,53 @@ def shadow_assessment(*, events, closes, estimates, observations, as_of,
     # Conservative diagnostic only; no unvalidated confidence amplification.
     lower=min(accepted.values()) if accepted else None
     conflict=any(x["relation"]=="conflict" for x in links)
+    # Deterministic evidence board inspired by analyst/researcher separation.
+    # No invented analyst narrative or simulated LLM debate.
+    roles={"technical":[],"fundamental_macro":[],"sentiment_news":[],"market_flow":[]}
+    for e in eligible:
+        role=("fundamental_macro" if e.family=="external_macro" else "sentiment_news" if e.family=="external_sentiment" else
+              "market_flow" if e.family in ("external_flow","external_positioning") else "technical")
+        roles[role].append(e.event_id)
+    bullish=[e.event_id for e in eligible if e.direction==1]
+    bearish=[e.event_id for e in eligible if e.direction==-1]
+    board=dict(analyst_evidence=roles,bullish_evidence=bullish,bearish_evidence=bearish,
+               missing_roles=[k for k,v in roles.items() if not v],opposing_evidence_available=bool(bullish and bearish),
+               independent_evidence_not_established=True,conflict=conflict,
+               reviewer="deterministic_structured_evidence",risk_review="separate_hard_governor_required",
+               execution_authorized=False)
     return {"mode":"shadow","instrument":instrument,"venue":venue,
             "as_of":as_of.isoformat(),"features":features,"links":links,
             "model_net_lower_bps":accepted,"conservative_net_bps":lower,
-            "relationship_effect":effect,"conflict":conflict,
+            "relationship_effect":effect,"conflict":conflict,"research_board":board,
             "status":"review" if features and lower is not None and lower>0 and not conflict else "abstain",
             "execution_authorized":False,"user_interface":False}
+
+
+def optimization_needs_check(matrix, ablation):
+    """HCIDM research readiness report; deficits are explicit and evidence-based."""
+    ranked=[]
+    for row in matrix.get("cells",[]):
+        if row.get("bucket")=="ALL":ranked.append(row)
+    accepted=[r for r in matrix.get("cells",[]) if r.get("status")=="research_candidate_not_promoted"]
+    candidates=[r for r in ranked if r["test"]["12"]["n"]>=20 and r["test"]["12"]["mean_bps"] is not None]
+    candidates.sort(key=lambda r:r["test"]["12"]["mean_bps"],reverse=True)
+    variants=ablation.get("variants",{})
+    model_checks=[]
+    for name,v in variants.items():
+        model_checks.append(dict(model=name,brier=v["test_brier"],base_rate_brier=v["base_rate_brier"],
+              passes_calibration_control=v["test_brier"]<v["base_rate_brier"],validation_gate=v["validation_gate"],
+              later_trades=v["test_selected"],later_net_12bps=v["metrics"]["12"]["mean_net_trade_return"],
+              execution_authorized=False))
+    needs=[]
+    if not accepted:needs.append("no_session_cell_passes_discovery_and_later_cost_stress")
+    if any(r["test"]["6"]["mean_bps"] is not None and r["test"]["6"]["mean_bps"]>0 and r["test"]["12"]["mean_bps"]<=0 for r in candidates):
+        needs.append("cost_sensitive_strategy_requires_execution_cost_research")
+    if not model_checks:needs.append("model_training_unavailable_or_insufficient")
+    if model_checks and not any(x["passes_calibration_control"] for x in model_checks):
+        needs.append("calibration_and_regularization_before_complexity")
+    if any(x["later_trades"]<20 for x in model_checks):needs.append("insufficient_later_trade_evidence")
+    if matrix.get("segments",1)>1:needs.append("data_gaps_require_venue_calendar_and_quote_validation")
+    needs.extend(("multiple_testing_adjustment_required","independent_untouched_future_paper_required","real_bid_ask_fee_funding_contract_required"))
+    return dict(status="research_not_ready_for_promotion",qualified_cells=len(accepted),needs=needs,
+                best_exploratory_rules=[dict(strategy=x["strategy"],later_mean_bps_12=x["test"]["12"]["mean_bps"],n=x["test"]["12"]["n"]) for x in candidates[:3]],
+                model_checks=model_checks,execution_authorized=False,promotion_allowed=False)

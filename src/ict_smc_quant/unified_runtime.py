@@ -16,6 +16,8 @@ from .entry_context import entry_context, validate_zone_entry
 from .integrated_research import assess
 from .internal_intelligence import ForecastScope, ModelEstimate
 from .interoperability import ingest, advisory_evidence
+from .temporal import session_profile
+from .session_matrix import affinity_review
 from .mirror_descent import replay
 from .regime_shocks import classify
 from .scanner import scan_bars
@@ -83,7 +85,7 @@ class UnifiedRuntime:
 
     def cycle(self, adapter, bars, *, now, forecast, rates, proposal, target,
               loss_history=(), cost_bps=6, version="paper-v1", directional_context=None,
-              trailing_distance=None, breakeven_after=None, horizon_bars=1, h4_reference=None, higher_timeframes=None, require_top_down=False, require_valid_zone=False, trusted_intelligence_sources=()):
+              trailing_distance=None, breakeven_after=None, horizon_bars=1, h4_reference=None, higher_timeframes=None, require_top_down=False, require_valid_zone=False, trusted_intelligence_sources=(), session_matrix=None, require_session_affinity=False):
         if (now.utcoffset() != timedelta(0) or (self.last is not None and now <= self.last)
                 or (self._last_quote is not None and now < self._last_quote)):
             raise ValueError("nonmonotonic decision clock")
@@ -101,6 +103,7 @@ class UnifiedRuntime:
         shock = classify(bars, as_of=now)
         last = bars[-1]
         result = {"technical": {"regime_shocks": shock}, "execution_authorized": False,
+                  "session_profile":session_profile(now,crypto=self.venue=="BINANCE_FUTURES_USDM"),
                   "event_ids": [], "weights": {}}
         trace = {"as_of": now.isoformat(), "bar_open": last.timestamp.isoformat(),
                  "regime": shock["regime"], "setup_ids": [], "scan_ran": False, "model_count": 0,
@@ -175,6 +178,15 @@ class UnifiedRuntime:
         candidate = min(candidates, key=lambda c: c.setup_id)
         oid = candidate.setup_id
         trace.update(selected_id=oid, setup_type=candidate.setup_type)
+        if require_session_affinity:
+            affinity=affinity_review(session_matrix,instrument=self.instrument,venue=self.venue,strategy=candidate.setup_type,at=now,
+                                     crypto=self.venue=="BINANCE_FUTURES_USDM")
+            result["session_affinity"]=affinity
+            if affinity["status"]!="shadow_qualified":
+                withdrawn=self.engine.review_pending(now,block_reason="session_affinity_unqualified")
+                for order_id in withdrawn:self.issued.pop(order_id,None)
+                trace["withdrawn_ids"].extend(withdrawn)
+                return finish("abstain","session_affinity_unqualified")
         if oid in self.seen:
             return finish("abstain", "duplicate_setup")
         if self.quote_currency != self.account_currency:

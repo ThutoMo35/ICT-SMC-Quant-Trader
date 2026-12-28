@@ -4,6 +4,8 @@ from math import isfinite
 from .llm_orchestration import Budget, Orchestrator
 
 _REASONS = {
+    "invalid_entry_zone":"No valid directional zone and protective stop.",
+    "session_affinity_unqualified":"No historically qualified strategy/session/instrument cell; entry review blocked.",
     "top_down_not_aligned": "Higher timeframes and the M15 trigger did not align; entry review blocked.",
     "no_setup": "No current ICT/SMC setup.",
     "direction_conflict": "The scanner did not agree on the proposed side.",
@@ -50,6 +52,9 @@ def explain_decision(result, *, model=None):
     if type(edge) in (int, float) and isfinite(edge):
         facts["forecast"] = f"Lowest model estimate after costs and uncertainty {edge:.2f} bps."
         refs["forecast"] = ["assessment.conservative_net_bps"]
+    if "session_affinity" in result:
+        facts["session_affinity"]="Exact session-pair qualification: "+result["session_affinity"]["status"]+"."
+        refs["session_affinity"]=["session_affinity.status","session_affinity.bucket"]
     if "case_memory" in result:
         matches = result["case_memory"]
         count = len(matches["observation_ids"])
