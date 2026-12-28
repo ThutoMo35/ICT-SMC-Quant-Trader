@@ -37,12 +37,12 @@ def candles(side="buy", at=T):
     return bars
 
 
-def runtime(at=T, *, killed=False, currency="USD"):
+def runtime(at=T, *, killed=False, currency="USD", **options):
     book = ReservationBook(
         Snapshot("simulation", at, 10000, 10000, 10000, 0, 0, 10000, True, killed),
         Limits(.005, .015, .05, 5, 90))
     return UnifiedRuntime(book, "X", "SIM", quote_currency=currency, account_currency="USD",
-                          max_spread=.2, round_trip_cost=1)
+                          max_spread=.2, round_trip_cost=1, **options)
 
 
 def terms(side):
@@ -54,8 +54,8 @@ def estimate(scope, at=T):
     return ModelEstimate("numeric-fixture", "X", "SIM", at, at-STEP, 20, 1, "test", scope)
 
 
-def cycle(rt, side="buy", *, bars=None, at=T, forecast=None, **kwargs):
-    s = terms(side)
+def cycle(rt, side="buy", *, bars=None, at=T, forecast=None, horizon=4, **kwargs):
+    s = replace(terms(side), horizon_bars=horizon)
     if forecast is None:
         forecast = lambda b, t: [estimate(s, t)]
     proposal = Proposal("simulation", side, s.entry, s.stop, 10, 1, 1, 2, 50)
@@ -286,3 +286,84 @@ def test_repeated_runs_are_reproducible_and_advisory():
         traces.append((result["trace"], explain_decision(result)))
         assert len(rt.engine.events) == 1
     assert all(trace == traces[0] for trace in traces)
+
+
+@pytest.mark.parametrize("side", ["buy", "sell"])
+@pytest.mark.parametrize("mode,horizon,minutes", [("intraday", 4, 60), ("day_trading", 24, 295)])
+def test_session_settlement(side, mode, horizon, minutes):
+    rt = runtime(trading_mode=mode, session="london")
+    result = cycle(rt, side, horizon=horizon)
+    due = T + timedelta(minutes=minutes)
+    assert result["trace"]["exit_at"] == due.isoformat()
+    assert result["status"] == "paper_pending"
+    buy = side == "buy"
+    rt.on_quote(Quote(T+SEC, 98.9, 99) if buy else Quote(T+SEC, 101, 101.1))
+    assert cycle(rt, side, at=T+2*SEC, forecast=forbidden)["status"] == "position_active"
+    rt.on_quote(Quote(due-SEC, 99.9, 100.1))
+    assert not rt.outcomes
+    rt.on_quote(Quote(due, 99.9, 100.1))
+    event = rt.engine.events[-1]
+    assert event.state == "time_exit" and event.net_pnl == pytest.approx(8)
+    assert not rt.issued and rt.book.snapshot.reserved_loss == 0
+    assert rt.book.snapshot.equity == pytest.approx(10008)
+    assert mode in rt.outcomes[0].model_version
+
+
+def test_intraday_risk_and_horizon():
+    options = dict(trading_mode="intraday", session="london")
+    assert cycle(runtime(**options), horizon=5, forecast=forbidden)["status"] == "invalid_horizon"
+    assert cycle(runtime(**options, killed=True))["status"] == "risk_rejected"
+    with pytest.raises(ValueError):
+        runtime(trading_mode="day_trading")
+
+
+def test_early_close_and_gap():
+    close = T+2*STEP
+    rt = runtime(trading_mode="day_trading", session="ny_equities",
+                 session_closes={T.date(): None})
+    assert cycle(rt, forecast=forbidden)["trace"]["reason"] == "holiday"
+    rt = runtime(trading_mode="day_trading", session="london",
+                 session_closes={T.date(): close})
+    assert cycle(rt)["trace"]["exit_at"] == (close-timedelta(minutes=5)).isoformat()
+    rt.on_quote(Quote(T+SEC, 98.9, 99))
+    rt.on_quote(Quote(close+STEP, 94, 94.1))
+    event = rt.engine.events[-1]
+    assert event.state == "stop_exit" and event.net_pnl == -51
+    assert event.reasons == ("late_quote",) and event.at == close+STEP
+
+
+@pytest.mark.parametrize("month,hour", [(1, 15), (7, 14)])
+def test_new_york_dst(month, hour):
+    at = T.replace(month=month, day=6, hour=hour)
+    rt = runtime(at, trading_mode="day_trading", session="ny_equities")
+    result = cycle(rt, bars=candles(at=at), at=at, horizon=32)
+    assert result["trace"]["exit_at"] == (at+timedelta(hours=5, minutes=55)).isoformat()
+
+
+def test_cutoff_blocks_pending_and_new_entries():
+    at = T.replace(hour=16, minute=39, second=50)
+    rt = runtime(at, trading_mode="intraday", session="london")
+    bars = candles(at=at.replace(minute=30, second=0))
+    assert cycle(rt, bars=bars, at=at)["status"] == "paper_pending"
+    cutoff = at + 10*SEC
+    rt.on_quote(Quote(cutoff, 98.9, 99))
+    assert rt.engine.events[-1].state == "expired"
+    assert cycle(rt, bars=bars, at=cutoff, forecast=forbidden)["status"] == "outside_session"
+    assert not rt.issued and rt.book.snapshot.reserved_loss == 0
+
+
+def test_weekend_crypto_only_and_delayed_time_exit():
+    at = T+timedelta(days=5)
+    bars = candles(at=at)
+    for session in ("london", "ny_equities"):
+        rt = runtime(at, trading_mode="intraday", session=session)
+        assert cycle(rt, bars=bars, at=at, forecast=forbidden)["status"] == "outside_session"
+    rt = runtime(at, trading_mode="intraday", session="crypto_utc")
+    assert cycle(rt, bars=bars, at=at)["status"] == "paper_pending"
+    rt.on_quote(Quote(at+SEC, 98.9, 99))
+    late = at+4*STEP+SEC
+    rt.on_quote(Quote(late, 98.5, 98.6))
+    event = rt.engine.events[-1]
+    assert event.state == "time_exit" and event.net_pnl == -6
+    assert event.at == late and event.reasons == ("late_quote",)
+    assert rt.outcomes[0].resolved_at == late
