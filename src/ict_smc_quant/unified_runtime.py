@@ -1,6 +1,8 @@
 """Single-process paper runtime. No broker or live execution interface."""
 from dataclasses import replace
-from datetime import timedelta
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+from .strategy_registry import SESSIONS
 from decimal import Decimal
 from itertools import islice
 from math import isfinite
@@ -21,6 +23,17 @@ from .scanner import scan_bars
 
 STEP = timedelta(minutes=15)
 MAX_MODELS = 8
+# Local paper windows. Crypto ends at the next UTC midnight.
+_CLOSE_HOURS = {"london": 17, "ny_equities": 16, "crypto_utc": 24}
+
+
+def _session_bounds(now, session):
+    zone, hour, minute = SESSIONS[session]
+    local = now.astimezone(ZoneInfo(zone))
+    midnight = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    start = midnight + timedelta(hours=hour, minutes=minute)
+    end = midnight + timedelta(hours=_CLOSE_HOURS[session])
+    return start.astimezone(timezone.utc), end.astimezone(timezone.utc)
 
 
 def _forecast_problem(estimates, scope, bar, received, now):
@@ -65,7 +78,19 @@ class UnifiedRuntime:
     """One serialized decision and quote stream. Only the risk book may reserve a trade."""
 
     def __init__(self, book, instrument, venue, *, quote_currency, account_currency,
-                 max_spread, round_trip_cost):
+                 max_spread, round_trip_cost, trading_mode="baseline", session=None, session_closes=None):
+        """Opt into intraday or day_trading for session-bounded M15 simulation."""
+        if trading_mode == "baseline":
+            if session is not None or session_closes is not None:
+                raise ValueError("baseline has no session")
+        elif trading_mode not in ("intraday", "day_trading") or session not in _CLOSE_HOURS:
+            raise ValueError("invalid trading mode or session")
+        self._mode, self._session = trading_mode, session
+        self._closes = dict(session_closes or {})
+        for day, close in self._closes.items():
+            if type(day) is not date or (close is not None and
+                    (not isinstance(close, datetime) or close.utcoffset() is None)):
+                raise ValueError("expected local date and aware close or None")
         self.book = book
         self.instrument, self.venue = instrument, venue
         self.quote_currency, self.account_currency = quote_currency, account_currency
@@ -127,6 +152,34 @@ class UnifiedRuntime:
             raise ValueError("invalid runtime configuration")
         scope = ForecastScope(proposal.side, proposal.entry, proposal.stop, target, horizon_bars)
         trace.update(side=scope.side, horizon_bars=horizon_bars)
+        expiry = now + timedelta(minutes=1)
+        exit_at = None
+        if self._mode != "baseline":
+            start, end = _session_bounds(now, self._session)
+            day = start.astimezone(ZoneInfo(SESSIONS[self._session][0])).date()
+            session_close = self._closes.get(day, end)
+            if session_close is None:
+                return finish("outside_session", "holiday")
+            if session_close != end:
+                if (not isinstance(session_close, datetime) or session_close.utcoffset() is None
+                        or not start <= session_close <= end):
+                    raise ValueError("invalid session close")
+                end = session_close.astimezone(timezone.utc)
+            flatten = end - timedelta(minutes=5)
+            cutoff = flatten - STEP
+            trace.update(trading_mode=self._mode, session=self._session,
+                         entry_cutoff=cutoff.isoformat(), flatten_at=flatten.isoformat())
+            if (now < start or now >= cutoff or last.timestamp < start
+                    or (self._session != "crypto_utc" and start.weekday() >= 5)):
+                return finish("outside_session", "session_entry_block")
+            if self.issued:
+                return finish("position_active", "await_settlement")
+            if horizon_bars > (4 if self._mode == "intraday" else 96):
+                return finish("invalid_horizon", "mode_horizon_exceeded")
+            exit_at = min(last.timestamp + (1 + horizon_bars) * STEP, flatten)
+            expiry = min(expiry, cutoff, exit_at)
+            trace["exit_at"] = exit_at.isoformat()
+            version = f"{version}/{self._mode}/{self._session}/{horizon_bars}"
         events = ingest(adapter, as_of=now)
         result["event_ids"] = [e.event_id for e in events
                                if (e.instrument, e.venue) == (self.instrument, self.venue)
@@ -183,7 +236,7 @@ class UnifiedRuntime:
 
         p = replace(proposal, fx_to_account=fx)
         intent = Intent(oid, p, self.instrument, self.venue, version, oid, "limit", target,
-                        now, now + timedelta(minutes=1), trailing_distance=trailing_distance,
+                        now, expiry, exit_at=exit_at, trailing_distance=trailing_distance,
                         breakeven_after=breakeven_after)
         equity = self.book.snapshot.equity
         reasons = self.engine.submit(intent, now)

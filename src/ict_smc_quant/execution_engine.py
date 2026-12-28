@@ -21,6 +21,7 @@ class Intent:
     expires_at: datetime
     trailing_distance: float | None = None
     breakeven_after: float | None = None
+    exit_at: datetime | None = None
 
 @dataclass(frozen=True)
 class Event:
@@ -67,6 +68,10 @@ class ExecutionEngine:
                     or intent.expires_at.utcoffset() is None or now.utcoffset() is None
                     or intent.expires_at <= now or (self._last is not None and now < self._last)):
                 return ("invalid_order",)
+            if intent.exit_at is not None and (
+                    not isinstance(intent.exit_at, datetime) or intent.exit_at.utcoffset() is None
+                    or intent.exit_at < intent.expires_at):
+                return ("invalid_exit_deadline",)
             if not isfinite(intent.target) or intent.target <= 0 or not (
                 intent.target > p.entry if p.side == "buy" else intent.target < p.entry
             ):
@@ -145,12 +150,14 @@ class ExecutionEngine:
         mark = q.bid if buy else q.ask
         stopped = mark <= stop if buy else mark >= stop
         targeted = mark >= i.target if buy else mark <= i.target
-        if stopped or targeted:
-            price = mark if stopped else i.target
+        due = i.exit_at is not None and q.at >= i.exit_at
+        if stopped or targeted or due:
+            price = i.target if targeted else mark
             net = self._book.settle(oid, q.at, price, self._cost)
             del self._positions[oid]
-            self._events.append(Event(oid, "stop_exit" if stopped else "target_exit",
-                                      q.at, price, net))
+            state = "stop_exit" if stopped else "target_exit" if targeted else "time_exit"
+            reasons = ("late_quote",) if due and q.at > i.exit_at else ()
+            self._events.append(Event(oid, state, q.at, price, net, reasons))
             return
         self._book.mark(oid, q.at, mark, self._cost)
         direction = 1 if buy else -1
