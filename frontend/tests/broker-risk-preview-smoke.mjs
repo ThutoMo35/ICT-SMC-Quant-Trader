@@ -31,5 +31,11 @@ try{
  const accountReceipt=(await (await accountRisk).json()).account_risk;
  if(!accountReceipt.risk_receipt_id||accountReceipt.execution_authorized!==false||accountReceipt.position_count!==1||Math.abs(accountReceipt.gross_stop_loss-1)>1e-8||accountReceipt.official_baseline_verified!==false)throw Error('Incorrect account-risk receipt or unsafe authorization');
  await dialog.getByRole('heading',{name:'Account risk receipt'}).waitFor();
- console.log('Fixture MT5 browser inventory, exact broker valuation and account-risk receipt passed; no order authorization');
+ const combinedRisk=page.waitForResponse(r=>r.url().endsWith('/api/brokers')&&r.request().method()==='POST'&&r.status()===200);
+ await dialog.getByRole('button',{name:'Evaluate combined account risk (read-only)'}).click();
+ const combined=(await (await combinedRisk).json()).decision;
+ if(!combined.eligibility_receipt_id||combined.status!=='blocked'||combined.execution_authorized!==false||combined.persistent_risk_reservation_created!==false||Math.abs(combined.projection.aggregate_gross_stop_loss-2.1)>1e-8)throw Error('Unexpected evidence-bound risk decision');
+ await dialog.getByRole('heading',{name:'Evidence-bound risk decision: blocked'}).waitFor();
+ await dialog.getByText(/No reservation or order was created/).waitFor();
+ console.log('Fixture MT5 browser inventory, valuation, account-risk and evidence-bound decision receipts passed; no order authorization');
 } finally {await browser.close()}

@@ -124,5 +124,5 @@ def preview(api, config, *, symbol, side, volume, stop, target,
             "observed_at":_utc(end),"bid":bid,"ask":ask,"entry":entry,"stop":stop,"target":target,
             "spread":ask-bid,"gross_stop_loss":-loss,"gross_target_reward":reward,"gross_reward_risk":rr,
             "gross_stop_fraction":fraction,"estimated_margin":margin,"free_margin":free,
-            "gross_notional_account":notional,"equity_observed":equity,"blockers":blockers,
+            "gross_notional_account":notional,"equity_observed":equity,"contract_receipt":{k:getattr(current_info,k,None) for k in fields},"blockers":blockers,
             "costs_included":False,"broker_risk_authorized":False,"execution_authorized":False}

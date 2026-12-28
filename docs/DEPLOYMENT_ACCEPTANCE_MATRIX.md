@@ -120,3 +120,14 @@ account-scoped immutable receipts and a working risk cockpit control. Stage
 verified historical risk baselines, complete fee/cash-flow and cost/gap
 coverage, and actual broker-bound atomic reservations are mandatory.
 Stage 5 real demo lifecycle and Stage 8 forward profitability remain blocked.
+
+## Milestone four — evidence-bound risk decision
+
+Prior exact candidate f6d7b53 passed all three required workflows; optional
+media remains quarantined. The new
+[evidence-bound risk gate](EVIDENCE_BOUND_RISK_GATE_MILESTONE.md) verifies the
+exact linked account, inventory, quote, contract and candidate valuations and
+records an immutable blocked decision. Existing hard-policy ceilings are used
+for gross diagnostic comparisons. Stage 4 is still partial: authoritative
+history, actual cost and gap valuation and true broker-bound durable
+reservations are not proven; no broker order check/send is introduced.

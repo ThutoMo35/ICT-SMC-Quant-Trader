@@ -216,7 +216,7 @@ def capture_account_risk(api,config,*,clock=lambda:datetime.now(timezone.utc)):
             "policy_day":day,"policy_day_start_utc":_utc(day_start),"policy_timezone":str(RISK_ZONE),
             "balance":final["balance"],"equity":eq,"free_margin":free,"margin_used":margin,
             "position_count":len(final["positions"]),"order_count":len(final["orders"]),
-            "valuations":rows,"gross_stop_loss":gross_stop,"gross_stop_fraction":risk_fraction,
+            "valuations":rows,"quote_receipts":{k:list(v) for k,v in quotes.items()},"contract_receipts":contracts,"gross_stop_loss":gross_stop,"gross_stop_fraction":risk_fraction,
             "gross_notional_account":gross_notional,"estimated_pending_margin":pending_margin,
             "gross_values_include_costs":False,"day_deal_classification":daily,
             "opening_observation_candidate":candidate,"blockers":blockers,

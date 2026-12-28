@@ -19,8 +19,8 @@ from .broker_connection import (
     TerminalKind, locate_broker,
 )
 from .telemetry import TelemetryStore, stable_account_id
-from .demo_ledger import DemoLedger, capture_demo_exposure
-from .broker_risk_preview import preview as broker_risk_preview
+from .demo_ledger import DemoLedger, capture_demo_exposure, verify_demo_scope
+from .broker_risk_preview import preview as broker_risk_preview, _tick
 from .broker_account_risk import capture_account_risk
 from .broker_detection import account_detection
 from .task_manager import TaskManager
@@ -264,6 +264,47 @@ class BrokerManagerState:
                 self.demo_ledger.record_failure(account_id)
                 raise ValueError("Broker account risk unavailable or inconsistent; no authority granted") from None
 
+    def evaluate_demo_candidate(self, inputs: dict):
+        """Refresh both scoped receipts and persist an explicitly blocked decision."""
+        with self.mt5_lock:
+            config=self.mt5_config
+            if config is None or not getattr(self.mt5_adapter,"_connected",False):
+                raise ValueError("Read-only demo account not connected")
+            account_id=stable_account_id("mt5",config.server_name,str(config.login))
+            api=self.mt5_adapter._library()
+            try:
+                inventory,risk=capture_account_risk(api,config)
+                self.demo_ledger.record(inventory)
+                risk=self.demo_ledger.record_account_risk(risk)
+                candidate=broker_risk_preview(api,config,**inputs)
+                candidate=self.demo_ledger.record_valuation(candidate)
+                # Re-observe inventory and exact quote after valuation to catch
+                # changed holdings, transactions or account scope. This read is
+                # evidence only, and must not replace the linked receipt.
+                observed=capture_demo_exposure(api,config)
+                check_time=datetime.now(timezone.utc)
+                quote=_tick(api,candidate["symbol"],check_time)
+                current_quotes={symbol:list(_tick(api,symbol,check_time)) for symbol in risk["quote_receipts"]}
+                current_contracts={}
+                for symbol,fields in risk["contract_receipts"].items():
+                    info=api.symbol_info(symbol)
+                    current_contracts[symbol]={k:getattr(info,k,None) for k in fields}
+                info=api.symbol_info(candidate["symbol"])
+                current_candidate={k:getattr(info,k,None) for k in candidate["contract_receipt"]}
+                verify_demo_scope(api,config)
+                decision=self.demo_ledger.evaluate_candidate_risk(account_id,risk["risk_receipt_id"],
+                    candidate["valuation_receipt_id"],observed_inventory=observed,current_quote=quote,
+                    current_inventory_quotes=current_quotes,current_inventory_contracts=current_contracts,
+                    current_candidate_contract=current_candidate,now=datetime.now(timezone.utc))
+                return {"decision":decision,"valuation":candidate}
+            except Exception as exc:
+                if isinstance(exc,PermissionError):
+                    try:self.mt5_adapter.disconnect()
+                    finally:
+                        with self.lock:self.mt5_snapshot=None
+                self.demo_ledger.record_failure(account_id)
+                raise ValueError("Broker evidence unavailable or inconsistent; no authority granted") from None
+
     def status(self) -> dict:
         self.refresh_mt5()
         with self.lock:
@@ -386,6 +427,10 @@ def make_handler(state: BrokerManagerState):
                     if payload != {}:
                         return self._json(400,{"error":"Read-only account risk accepts no order or account input"})
                     return self._json(200,{"account_risk":state.reconcile_account_risk()})
+                if path == "/api/mt5/risk-eligibility":
+                    if not isinstance(payload,dict) or set(payload)!={"symbol","side","volume","stop","target"}:
+                        return self._json(400,{"error":"Exact symbol, side, volume, stop and target required"})
+                    return self._json(200,state.evaluate_demo_candidate(payload))
                 if path == "/api/mt5/risk-preview":
                     if not isinstance(payload,dict) or set(payload)!={"symbol","side","volume","stop","target"}:
                         return self._json(400,{"error":"Exact symbol, side, volume, stop and target required"})
