@@ -408,3 +408,14 @@ def test_precision_and_macro_required_fail_before_forecast():
     assert not r["precision_entry_gate"]["execution_authorized"]
     r=cycle(runtime(),forecast=forbidden,require_macro_evidence=True)
     assert r["trace"]["reason"]=="macro_calendar_unqualified"
+
+
+def test_explicit_unknown_strategy_abstains_before_forecast():
+    r=cycle(runtime(),forecast=forbidden,strategy_rule="unknown")
+    assert r["trace"]["reason"]=="strategy_rule_unqualified"
+    assert not r["strategy_policy"]["execution_authorized"]
+
+
+def test_weekday_review_abstains_before_forecast():
+    r=cycle(runtime(),forecast=forbidden,strategy_rule="crt",require_day_affinity=True)
+    assert r["trace"]["reason"]=="weekday_not_validated"

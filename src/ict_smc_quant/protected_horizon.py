@@ -30,27 +30,27 @@ def aggregate_h4(bars):
     return out
 
 
-def protect(bars, direction, entry, risk):
+def protect(bars, direction, entry, risk, *, step=HOUR):
     """Stop wins ambiguous hourly paths, gap stops execute at adverse open."""
-    if not bars or direction not in (1,-1) or not isfinite(entry) or not isfinite(risk) or entry<=0 or risk<=0:
+    if step<=timedelta(0) or not bars or direction not in (1,-1) or not isfinite(entry) or not isfinite(risk) or entry<=0 or risk<=0:
         raise ValueError("invalid protection")
     stop=entry-direction*risk; target=entry+direction*2*risk
     if min(stop,target)<=0:
         raise ValueError("invalid protection levels")
     for b in bars:
         if direction*(b.open-stop)<=0:
-            return b.open,b.timestamp+HOUR-timedelta(microseconds=1),"gap_stop",False
+            return b.open,b.timestamp+step-timedelta(microseconds=1),"gap_stop",False
         if direction*(b.open-target)>=0:
-            return target,b.timestamp+HOUR-timedelta(microseconds=1),"target",False
+            return target,b.timestamp+step-timedelta(microseconds=1),"target",False
         worst=b.low if direction==1 else b.high
         best=b.high if direction==1 else b.low
         hit_s=direction*(worst-stop)<=0
         hit_t=direction*(best-target)>=0
         if hit_s:
-            return stop,b.timestamp+HOUR-timedelta(microseconds=1),"stop",hit_t
+            return stop,b.timestamp+step-timedelta(microseconds=1),"stop",hit_t
         if hit_t:
-            return target,b.timestamp+HOUR-timedelta(microseconds=1),"target",False
-    return bars[-1].close,bars[-1].timestamp+HOUR-timedelta(microseconds=1),"time_exit",False
+            return target,b.timestamp+step-timedelta(microseconds=1),"target",False
+    return bars[-1].close,bars[-1].timestamp+step-timedelta(microseconds=1),"time_exit",False
 
 
 def signals(bars):

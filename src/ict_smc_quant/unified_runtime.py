@@ -87,7 +87,7 @@ class UnifiedRuntime:
 
     def cycle(self, adapter, bars, *, now, forecast, rates, proposal, target,
               loss_history=(), cost_bps=6, version="paper-v1", directional_context=None,
-              trailing_distance=None, breakeven_after=None, horizon_bars=1, h4_reference=None, higher_timeframes=None, require_top_down=False, require_valid_zone=False, trusted_intelligence_sources=(), session_matrix=None, require_session_affinity=False, reference_feed=(), require_crosscheck=False, primary_market=None, reference_market=None, crosscheck_tolerance_bps=5, reference_timestamp_verified=False, footprint_trades=(), footprint_window=None, footprint_bin=None, footprint_window_complete=False, require_footprint=False, m1_bars=(), require_precision_entry=False, macro_calendar=None, require_macro_evidence=False):
+              trailing_distance=None, breakeven_after=None, horizon_bars=1, h4_reference=None, higher_timeframes=None, require_top_down=False, require_valid_zone=False, trusted_intelligence_sources=(), session_matrix=None, require_session_affinity=False, reference_feed=(), require_crosscheck=False, primary_market=None, reference_market=None, crosscheck_tolerance_bps=5, reference_timestamp_verified=False, footprint_trades=(), footprint_window=None, footprint_bin=None, footprint_window_complete=False, require_footprint=False, m1_bars=(), require_precision_entry=False, macro_calendar=None, require_macro_evidence=False, strategy_rule=None, require_day_affinity=False, day_discovery=None, day_evaluation=None):
         if (now.utcoffset() != timedelta(0) or (self.last is not None and now <= self.last)
                 or (self._last_quote is not None and now < self._last_quote)):
             raise ValueError("nonmonotonic decision clock")
@@ -182,6 +182,26 @@ class UnifiedRuntime:
                 for oid in withdrawn:self.issued.pop(oid,None)
                 trace["withdrawn_ids"].extend(withdrawn)
                 return finish("abstain","macro_calendar_unqualified")
+        if require_day_affinity:
+            from .weekday_strategy import weekday_affinity
+            day=weekday_affinity(day_discovery,day_evaluation,instrument=self.instrument,venue=self.venue,
+                                 rule=strategy_rule,at=now)
+            result["weekday_affinity"]=day
+            if day["status"]!="shadow_qualified":
+                withdrawn=self.engine.review_pending(now,block_reason="weekday_not_validated")
+                for oid in withdrawn:self.issued.pop(oid,None)
+                trace["withdrawn_ids"].extend(withdrawn)
+                return finish("abstain","weekday_not_validated")
+        if strategy_rule is not None:
+            from .weekday_strategy import shadow_strategy_decision
+            decision=shadow_strategy_decision(bars,as_of=now,rule=strategy_rule,side=scope.side,
+                                                crypto=self.venue=="BINANCE_FUTURES_USDM")
+            result["strategy_policy"]=decision
+            if decision["status"]!="shadow_signal":
+                withdrawn=self.engine.review_pending(now,block_reason="strategy_rule_unqualified")
+                for oid in withdrawn:self.issued.pop(oid,None)
+                trace["withdrawn_ids"].extend(withdrawn)
+                return finish("abstain","strategy_rule_unqualified")
         if require_top_down:
             top=safe_top_down_context(bars,as_of=now,higher_timeframes=higher_timeframes)
             result["top_down_gate"]=top

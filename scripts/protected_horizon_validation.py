@@ -19,8 +19,8 @@ D1=datetime(2023,1,1,tzinfo=UTC); D2=datetime(2023,7,1,tzinfo=UTC); D3=datetime(
 H1=datetime(2024,7,1,tzinfo=UTC); H2=datetime(2025,1,1,tzinfo=UTC)
 
 
-def verified_rows(root, symbol, year, month, kind):
-    suffix="1h" if kind=="klines" else "fundingRate"
+def verified_rows(root, symbol, year, month, kind, interval="1h"):
+    suffix=interval if kind=="klines" else "fundingRate"
     name=f"{symbol}-{suffix}-{year}-{month:02d}.zip"
     path=root/name
     with path.open("rb") as f:
@@ -39,24 +39,25 @@ def verified_rows(root, symbol, year, month, kind):
                 if header!=["calc_time","funding_interval_hours","last_funding_rate"]:
                     raise ValueError("unexpected funding schema")
                 rows=list(reader)
-    return rows,{"url":BASE+kind+"/"+symbol+"/"+("1h/" if kind=="klines" else "")+name,"sha256":digest}
+    return rows,{"url":BASE+kind+"/"+symbol+"/"+(interval+"/" if kind=="klines" else "")+name,"sha256":digest}
 
 
-def load(root,symbol,start,end):
+def load(root,symbol,start,end,interval="1h"):
     rows=[]; funding=[]; sources=[]; t=start
     while t<end:
-        r,s=verified_rows(root,symbol,t.year,t.month,"klines"); rows.extend(r); sources.append(s)
+        r,s=verified_rows(root,symbol,t.year,t.month,"klines",interval); rows.extend(r); sources.append(s)
         r,s=verified_rows(root,symbol,t.year,t.month,"fundingRate"); sources.append(s)
-        for stamp, interval, rate in r:
+        for stamp, funding_interval, rate in r:
             epoch=datetime.fromtimestamp(int(stamp)/1000,UTC)
-            v=float(rate); h=float(interval)
+            v=float(rate); h=float(funding_interval)
             if not start<=epoch<end or not isfinite(v) or not isfinite(h) or not 0<h<=8:
                 raise ValueError("invalid funding row")
             funding.append((epoch,v))
         t=(t.replace(day=28)+timedelta(days=4)).replace(day=1)
-    batch=parse_binance_usdm_klines(rows,symbol=symbol,interval="1h",retrieved_at=datetime.now(UTC),require_contiguous=True)
-    if (len(batch.bars)!=(end-start).days*24 or batch.bars[0].timestamp!=start
-            or batch.bars[-1].timestamp!=end-timedelta(hours=1)):
+    batch=parse_binance_usdm_klines(rows,symbol=symbol,interval=interval,retrieved_at=datetime.now(UTC),require_contiguous=True)
+    step={"1h":timedelta(hours=1),"15m":timedelta(minutes=15)}[interval]
+    if (len(batch.bars)!=(end-start)//step or batch.bars[0].timestamp!=start
+            or batch.bars[-1].timestamp!=end-step):
         raise ValueError("incomplete Klines")
     max_gap=timedelta(hours=8,minutes=1)
     if (not funding or funding[0][0]-start>max_gap or end-funding[-1][0]>max_gap
