@@ -108,27 +108,31 @@ def _deal(d):
             "swap": _number(d.swap), "fee": _number(d.fee)}
 
 
+def verify_demo_scope(api, config):
+    """The exact already-paired terminal identity is authoritative."""
+    if getattr(config, "account_label", None) != "demo":
+        raise PermissionError("explicit demo pairing required")
+    demo_mode = getattr(api, "ACCOUNT_TRADE_MODE_DEMO", None)
+    if type(demo_mode) is not int:
+        raise PermissionError("terminal demo constant unavailable")
+    terminal, account = api.terminal_info(), api.account_info()
+    if (terminal is None or getattr(terminal, "connected", None) is not True
+            or account is None or str(account.login) != str(config.login)
+            or str(account.server).casefold() != config.server_name.casefold()
+            or type(getattr(account, "trade_mode", None)) is not int
+            or account.trade_mode != demo_mode):
+        raise PermissionError("demo account identity or mode changed")
+    return account
+
+
 def capture_demo_exposure(api, config, *, clock=lambda: datetime.now(timezone.utc)) -> dict:
     """Observe only an explicitly paired demo account; refuse ambiguous reads.
 
     Repeated inventory reads and identity checks reduce torn observations, but
     the terminal is not an atomic account snapshot. No order method is called.
     """
-    if getattr(config, "account_label", None) != "demo":
-        raise PermissionError("explicit demo pairing required")
-    demo_mode = getattr(api, "ACCOUNT_TRADE_MODE_DEMO", None)
-    if type(demo_mode) is not int:
-        raise PermissionError("terminal demo constant unavailable")
-
     def scope():
-        terminal, account = api.terminal_info(), api.account_info()
-        if (terminal is None or getattr(terminal, "connected", None) is not True
-                or account is None or str(account.login) != str(config.login)
-                or str(account.server).casefold() != config.server_name.casefold()
-                or type(getattr(account, "trade_mode", None)) is not int
-                or account.trade_mode != demo_mode):
-            raise PermissionError("demo account identity or mode changed")
-        return account
+        return verify_demo_scope(api, config)
 
     def read(fn, normalize, *args):
         scope()
@@ -192,6 +196,13 @@ class DemoLedger:
                     observed_at TEXT NOT NULL,
                     reason TEXT NOT NULL,
                     PRIMARY KEY(account_id, observed_at)
+                );
+                CREATE TABLE IF NOT EXISTS demo_valuation_receipts (
+                    receipt_id TEXT PRIMARY KEY,
+                    account_id TEXT NOT NULL,
+                    observed_at TEXT NOT NULL,
+                    inventory_receipt_id TEXT,
+                    body TEXT NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS demo_lifecycle_events (
                     event_id TEXT PRIMARY KEY,
@@ -272,6 +283,32 @@ class DemoLedger:
                 "deals_24h": len(body["deals"]), "currency": body["currency"],
                 "broker_risk_ledger_reconciled": False,
                 "reason": "Broker inventory observed, not atomic; verified daily baseline, valuation, risk reservations and broker lifecycle still required."}
+
+    def record_valuation(self, valuation: dict) -> dict:
+        """Store a read-only valuation and link only an already observed fresh inventory."""
+        if (valuation.get("mode") != "READ_ONLY_DEMO_VALUATION"
+                or valuation.get("execution_authorized") is not False
+                or valuation.get("broker_risk_authorized") is not False
+                or valuation.get("costs_included") is not False):
+            raise ValueError("valuation is not read-only broker evidence")
+        account_id = _text(valuation["account_id"])
+        if not account_id.startswith("acct-"):
+            raise ValueError("invalid broker account scope")
+        stamp = _utc(datetime.fromisoformat(valuation["observed_at"]))
+        if stamp != valuation["observed_at"]:
+            raise ValueError("noncanonical valuation time")
+        with self._transaction() as db:
+            inv = db.execute("SELECT receipt_id,observed_at FROM demo_exposure_receipts WHERE account_id=? AND observed_at<=? ORDER BY observed_at DESC LIMIT 1", (account_id,stamp)).fetchone()
+            failure = db.execute("SELECT observed_at FROM demo_exposure_failures WHERE account_id=? AND observed_at<=? ORDER BY observed_at DESC LIMIT 1", (account_id,stamp)).fetchone()
+            linked = None
+            if inv and (failure is None or failure["observed_at"] < inv["observed_at"]):
+                age=(datetime.fromisoformat(stamp)-datetime.fromisoformat(inv["observed_at"])).total_seconds()
+                if 0<=age<=MAX_AGE_SECONDS:linked=inv["receipt_id"]
+            result=dict(valuation,inventory_receipt_id=linked)
+            if linked is None:result["blockers"]=[*valuation["blockers"],"fresh_inventory_receipt_missing"]
+            digest=_digest(result)
+            db.execute("INSERT OR IGNORE INTO demo_valuation_receipts VALUES(?,?,?,?,?)",(digest,account_id,stamp,linked,_json(result)))
+        return dict(result,valuation_receipt_id=digest)
 
     def fixture_event(self, account_id: str, intent_id: str, event_id: str, state: str,
                       *, expected_seq: int, observed_at: datetime, evidence: dict) -> dict:

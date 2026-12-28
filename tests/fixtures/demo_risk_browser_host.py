@@ -1,0 +1,44 @@
+"""CI/local browser fixture; a fake MT5 terminal, NEVER a broker connection."""
+import os
+from pathlib import Path
+import sys
+import tempfile
+import time
+from datetime import datetime,timezone
+from types import SimpleNamespace as NS
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from test_broker_risk_preview import FakeAPI, CFG
+from ict_smc_quant.broker_manager import BrokerManagerState, make_handler
+from ict_smc_quant.telemetry import TelemetryStore
+from ict_smc_quant.broker_detection import account_detection
+from http.server import ThreadingHTTPServer
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="ict-risk-browser-fixture-") as directory:
+        os.environ["ICTSMC_TASK_HISTORY_DB"]=str(Path(directory)/"tasks.sqlite3")
+        state=BrokerManagerState(TelemetryStore(Path(directory)/"telemetry.sqlite3"))
+        api=FakeAPI()
+        api.account.trade_allowed=True;api.account.trade_expert=True
+        api.account.leverage=100;api.account.company="Fixture broker"
+        api.positions_get=lambda:()
+        api.orders_get=lambda:()
+        api.history_deals_get=lambda *_:()
+        def tick(_):
+            now=int(time.time()*1000)
+            if abs(now-api.tick.time_msc)>2000:api.tick.time_msc=now
+            return api.tick
+        api.symbol_info_tick=tick
+        api.shutdown=lambda:None
+        state.mt5_config=CFG;state.mt5_adapter._connected=True;state.mt5_adapter._mt5=api
+        state.mt5_snapshot={"terminal":"MT5","server":CFG.server_name,"login":CFG.login,
+                            "broker_company":"Fixture broker","currency":"USD","balance":10000.,"equity":10000.,
+                            "free_margin":9980.,"leverage":100,"is_demo":True,"received_epoch":time.time(),
+                            "heartbeat_interval_ms":5000,"observed_at_utc":datetime.now(timezone.utc).isoformat(),
+                            "broker_detection":account_detection(api,api.account,api.terminal_info())}
+        server=ThreadingHTTPServer(("127.0.0.1",8765),make_handler(state))
+        try:server.serve_forever()
+        finally:server.server_close();state.tasks.close()
+
+if __name__=="__main__":main()

@@ -96,3 +96,14 @@ capped Kelly zero. These are not account returns or a profitability certificate.
 The optimizer task returned zero qualified session cells; all promotion gates
 remained blocked. No actual orders were placed. Strategy and demo deployment
 gates therefore remain blocked even though the software tests passed.
+
+## Milestone two — risk reservation and read-only valuation
+
+The previous exact candidate ddd8f91f passed all three required GitHub
+workflows; the optional-media audit remains failed and quarantined.
+See [milestone two evidence](DEMO_RISK_RESERVATION_MILESTONE.md). Persistent
+fixture risk reservations now reuse the existing independent governor, and
+read-only valuation uses the exact paired demo MT5 account and broker
+estimators. Neither grants real broker authorization. Gate 4 remains only
+partially complete: a live terminal, authoritative risk baseline, cost/gap
+valuation and actual broker-bound durable reservations are still required.

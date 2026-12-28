@@ -20,6 +20,7 @@ from .broker_connection import (
 )
 from .telemetry import TelemetryStore, stable_account_id
 from .demo_ledger import DemoLedger, capture_demo_exposure
+from .broker_risk_preview import preview as broker_risk_preview
 from .broker_detection import account_detection
 from .task_manager import TaskManager
 from .workstation import historical_chart
@@ -359,6 +360,22 @@ def make_handler(state: BrokerManagerState):
                     if payload != {}:
                         return self._json(400, {"error":"Read-only reconciliation accepts no account or order input"})
                     return self._json(200, {"reconciliation":state.reconcile_demo()})
+                if path == "/api/mt5/risk-preview":
+                    if not isinstance(payload,dict) or set(payload)!={"symbol","side","volume","stop","target"}:
+                        return self._json(400,{"error":"Exact symbol, side, volume, stop and target required"})
+                    with state.mt5_lock:
+                        if state.mt5_config is None or not getattr(state.mt5_adapter,"_connected",False):
+                            return self._json(400,{"error":"Read-only demo account not connected"})
+                        try:
+                            valuation=broker_risk_preview(state.mt5_adapter._library(),state.mt5_config,**payload)
+                            valuation=state.demo_ledger.record_valuation(valuation)
+                        except PermissionError:
+                            state.mt5_adapter.disconnect()
+                            with state.lock:state.mt5_snapshot=None
+                            return self._json(403,{"error":"Demo account identity changed; valuation refused"})
+                        except (ValueError,AttributeError,TypeError,OverflowError,OSError):
+                            return self._json(400,{"error":"Broker contract, quote or protective valuation failed; no authority granted"})
+                        return self._json(200,{"valuation":valuation})
                 if path == "/api/mt5/contract":
                     with state.mt5_lock:
                         if state.mt5_config is None:

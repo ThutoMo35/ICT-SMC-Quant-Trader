@@ -64,6 +64,10 @@ try {
     ['Storage','Local persistence'],['Voice & language','Local accessibility and language'],
     ['Credentials','Demo credentials are stored'],['Updates','Check for updates / upgrades']
   ]){await open(name);await dialog.getByText(content,{exact:false}).first().waitFor();await close();console.log(name+': cockpit passed');}
+  await open('Risk governor');
+  await dialog.getByRole('heading',{name:'Broker risk preview (read-only)'}).waitFor();
+  if(!(await dialog.getByRole('button',{name:'Calculate hypothetical broker risk'}).isDisabled()))throw Error('Broker valuation enabled without healthy exact demo identity');
+  await close();
   await open('Updates');
   await dialog.getByRole('button',{name:'Check for updates / upgrades'}).click();
   await dialog.getByText(/Signed release service is not configured/).waitFor();

@@ -56,3 +56,21 @@ jobs:
             Stop-Process -Id $frontend.Id,$backend.Id -ErrorAction SilentlyContinue
             Get-Content backend.err,frontend.err
           }
+      - name: Demo risk preview browser fixture (no broker)
+        shell: pwsh
+        run: |
+          $backend = Start-Process python -ArgumentList 'tests/fixtures/demo_risk_browser_host.py' -PassThru -RedirectStandardOutput risk-fixture.log -RedirectStandardError risk-fixture.err
+          $frontend = Start-Process node -ArgumentList 'frontend/node_modules/next/dist/bin/next','start','frontend','--hostname','127.0.0.1','--port','8766' -PassThru -RedirectStandardOutput risk-frontend.log -RedirectStandardError risk-frontend.err
+          try {
+            $ready = $false
+            for ($i=0; $i -lt 60; $i++) {
+              if ($backend.HasExited -or $frontend.HasExited) { throw 'Fixture service exited' }
+              try { $s = Invoke-RestMethod http://127.0.0.1:8766/api/status -TimeoutSec 2; $ready=$true; break } catch { Start-Sleep -Seconds 1 }
+            }
+            if (-not $ready) { throw 'Risk fixture API not ready' }
+            node frontend/tests/broker-risk-preview-smoke.mjs
+            if ($LASTEXITCODE -ne 0) { throw 'Risk preview browser fixture failed' }
+          } finally {
+            Stop-Process -Id $frontend.Id,$backend.Id -ErrorAction SilentlyContinue
+            Get-Content risk-fixture.err,risk-frontend.err
+          }
