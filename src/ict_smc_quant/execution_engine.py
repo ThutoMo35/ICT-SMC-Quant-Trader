@@ -76,7 +76,7 @@ class ExecutionEngine:
                 return ("invalid_protection",)
             if self._cost > p.cost_and_gap_reserve:
                 return ("insufficient_cost_reserve",)
-            reasons = self._book.reserve(intent.order_id, p, now)
+            reasons = self._book.reserve(intent.order_id, p, now, series=self._key)
             if not reasons:
                 self._pending[intent.order_id] = intent
                 self._events.append(Event(intent.order_id, "pending", now))

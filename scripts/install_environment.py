@@ -1,4 +1,4 @@
-"""Isolated installer; run with Python 3.11+ from the downloaded source."""
+"""Isolated installer; run with Python 3.11.5+ from the downloaded source."""
 import argparse
 import json
 import os
@@ -33,8 +33,8 @@ def python_at():
     return ENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 def install():
-    if sys.version_info < (3, 11):
-        raise SystemExit("Python 3.11 or newer is required")
+    if sys.version_info < (3, 11, 5) or sys.maxsize <= 2**32:
+        raise SystemExit("64-bit Python 3.11.5 or newer is required by security-patched dependencies")
     if ENV.is_symlink() or (ENV.exists() and not MARKER.is_file()):
         raise SystemExit("Refusing to modify an unowned environment")
     if not ENV.exists():
@@ -43,11 +43,11 @@ def install():
     STATE.unlink(missing_ok=True)
     venv.EnvBuilder(with_pip=True, system_site_packages=False).create(ENV)
     py = python_at()
-    extras = ["financial-agents", "nlp", "test", "broker", "documents", "media", "parquet", "orchestration", "market-research"]
+    extras = ["financial-agents", "nlp", "test", "broker", "documents", "parquet", "orchestration", "market-research"]
     if sys.platform == "win32" and platform.machine().lower() in ("amd64", "x86_64"):
         extras.append("mt5")
     base = str(ROOT) + "[" + ",".join(extras) + "]"
-    run(py, "-m", "pip", "install", "--upgrade", "pip")
+    run(py, "-m", "pip", "install", "--upgrade", "pip", "setuptools>=84.1.0", "soupsieve>=4.0.0")
     run(py, "-m", "pip", "install", "--only-binary=:all:", base)
     run(py, "-m", "pip", "check")
     ml = str(ROOT) + "[" + ",".join(extras + ["ml"]) + "]"
@@ -64,11 +64,14 @@ def install():
     run(py, "-m", "pip", "check")
     run(py, "-c", "import ict_smc_quant")
     run(py, "-m", "pytest", "-q", ROOT / "tests")
+    run(py, "-m", "pip", "install", "pip-audit")
+    run(py, "-m", "pip", "check")
+    run(py, "-m", "pip_audit")
     lock = subprocess.check_output([str(py), "-m", "pip", "freeze"], text=True)
     (ENV / "resolved-requirements.txt").write_text(lock, encoding="utf-8")
     STATE.write_text(json.dumps({"python":sys.version,"platform":platform.platform(),
         "machine":platform.machine(),"xgboost":status,"extras":extras,
-        "regression":"passed"}, indent=2), encoding="utf-8")
+        "regression":"passed", "dependency_audit":"passed", "optional_media":"not_installed_by_default"}, indent=2), encoding="utf-8")
     print("Installation validated:", STATE)
 
 def uninstall():
