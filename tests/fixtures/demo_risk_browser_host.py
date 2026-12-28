@@ -25,6 +25,14 @@ def main():
         api.POSITION_TYPE_BUY=0;api.POSITION_TYPE_SELL=1
         api.DEAL_TYPE_BUY=0;api.DEAL_TYPE_SELL=1;api.DEAL_TYPE_BALANCE=2
         api.account.margin=20.
+        api.TRADE_ACTION_DEAL=1;api.ORDER_TIME_GTC=0
+        api.ORDER_FILLING_FOK=0;api.ORDER_FILLING_IOC=1;api.ORDER_FILLING_RETURN=2
+        api.info.trade_exemode=2;api.info.filling_mode=1
+        def check(request):
+            fields=dict(order=0,position=0,position_by=0,expiration=0,stoplimit=0.,price=0.)
+            fields.update(request)
+            return NS(retcode=0,request=NS(**fields),balance=10000.,equity=9999.,profit=-1.,margin=30.,margin_free=9969.,margin_level=33330.)
+        api.order_check=check
         api.positions_get=lambda:(NS(ticket=11,symbol="EURUSD.a",type=0,volume=.01,price_open=1.1999,sl=1.199,tp=1.203),)
         api.orders_get=lambda:()
         api.history_deals_get=lambda *_:()
@@ -34,6 +42,11 @@ def main():
             return api.tick
         api.symbol_info_tick=tick
         api.shutdown=lambda:None
+        original=state.evaluate_demo_candidate
+        def evaluate(inputs,*,check_only=False):
+            api.tick.time_msc=int(time.time()*1000)
+            return original(inputs,check_only=check_only)
+        state.evaluate_demo_candidate=evaluate
         state.mt5_config=CFG;state.mt5_adapter._connected=True;state.mt5_adapter._mt5=api
         state.mt5_snapshot={"terminal":"MT5","server":CFG.server_name,"login":CFG.login,
                             "broker_company":"Fixture broker","currency":"USD","balance":10000.,"equity":10000.,

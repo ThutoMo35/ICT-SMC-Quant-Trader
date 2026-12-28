@@ -210,5 +210,29 @@
     "median_20bp_cost_in_R": 0.47581848823128037,
     "promotion_allowed": false,
     "execution_authorized": false
+  },
+  "stage3_drawdown_stress_audit": {
+    "scope": "Previously observed BTC M15 unit-notional closed-return replay; not actual broker equity",
+    "source_sha256": "381b547c51032df7650200563febda75d7476d72f8b4e915697222985117e97f",
+    "paths": {
+      "6": {
+        "trades": 1076,
+        "cdar95": 0.520569331224202,
+        "observed_max_drawdown": 0.5365293287950564,
+        "shuffle_p99": 0.59140759202364,
+        "block_p99": 0.7009593837478929
+      },
+      "12": {
+        "trades": 1076,
+        "cdar95": 0.7434127376793352,
+        "observed_max_drawdown": 0.7553709195007664,
+        "shuffle_p99": 0.7730403855333124,
+        "block_p99": 0.8408454164610373
+      }
+    },
+    "replications": 40000,
+    "qualified": false,
+    "execution_authorized": false,
+    "promotion_allowed": false
   }
 }

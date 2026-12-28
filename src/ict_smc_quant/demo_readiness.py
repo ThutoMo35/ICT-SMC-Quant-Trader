@@ -3,7 +3,7 @@
 This is not a broker order authorization. Do not turn a simulator reservation
 into a broker order without a broker-backed hard risk governor and reconciliation.
 """
-def readiness(*, snapshot, latency, credential_selected, persistent_diagnostics, reconciliation=None, account_risk=None):
+def readiness(*, snapshot, latency, credential_selected, persistent_diagnostics, reconciliation=None, account_risk=None, order_check=None):
     detection=(snapshot or {}).get("broker_detection") or {}
     checks={
         "demo_account_selected": credential_selected is True,
@@ -15,6 +15,7 @@ def readiness(*, snapshot, latency, credential_selected, persistent_diagnostics,
         "persistent_diagnostic_history": persistent_diagnostics is True,
         "fresh_read_only_broker_inventory": (reconciliation or {}).get("fresh") is True and latency.get("state")=="healthy",
         "fresh_read_only_account_risk_evidence": (account_risk or {}).get("fresh") is True and latency.get("state")=="healthy",
+        "fresh_broker_order_check_passed": (order_check or {}).get("fresh") is True and (order_check or {}).get("status")=="check_passed" and latency.get("state")=="healthy",
         # The following are not implemented by existing simulation-only classes.
         "broker_risk_ledger_reconciled": False,
         "broker_order_lifecycle_verified": False,
@@ -24,5 +25,5 @@ def readiness(*, snapshot, latency, credential_selected, persistent_diagnostics,
     return {"target_mode":"DEMO_TRADING","status":"blocked",
             "checks":checks,"blockers":[k for k,v in checks.items() if not v],
             "demo_order_routing_enabled":False,"live_execution_authorized":False,
-            "paper_simulator_available":True, "reconciliation": reconciliation or {"status":"not_observed","fresh":False},
+            "paper_simulator_available":True, "order_check":order_check or {"status":"not_observed","fresh":False,"execution_authorized":False}, "reconciliation": reconciliation or {"status":"not_observed","fresh":False},
             "account_risk":account_risk or {"status":"not_observed","fresh":False,"execution_authorized":False}}

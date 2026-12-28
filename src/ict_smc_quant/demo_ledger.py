@@ -228,6 +228,16 @@ class DemoLedger:
                     body TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS eligibility_account_time ON demo_risk_eligibility_receipts(account_id,observed_at);
+                CREATE TABLE IF NOT EXISTS demo_order_check_receipts (
+                    receipt_id TEXT PRIMARY KEY,
+                    account_id TEXT NOT NULL,
+                    observed_at TEXT NOT NULL,
+                    eligibility_receipt_id TEXT NOT NULL,
+                    valuation_receipt_id TEXT NOT NULL,
+                    body TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS demo_order_check_account_time
+                    ON demo_order_check_receipts(account_id,observed_at);
                 CREATE TABLE IF NOT EXISTS demo_lifecycle_events (
                     event_id TEXT PRIMARY KEY,
                     account_id TEXT NOT NULL,
@@ -426,6 +436,62 @@ class DemoLedger:
         fresh=(0<=age<=MAX_RISK_AGE and latest is not None and latest["receipt_id"]==row["inventory_receipt_id"]
                and (failure is None or failure["observed_at"]<latest["observed_at"]))
         return dict(value,risk_receipt_id=row["receipt_id"],fresh=fresh,status="observed" if fresh else "stale")
+
+    def record_order_check(self, receipt: dict) -> dict:
+        """Append an explicitly non-authorizing check observation, bound to exact receipts."""
+        if (receipt.get("schema")!=1 or receipt.get("mode")!="READ_ONLY_DEMO_ORDER_CHECK"
+            or any(receipt.get(k) is not False for k in ("broker_risk_authorized","execution_authorized","order_submitted","fill_verified"))
+            or receipt.get("check_status") not in ("check_unknown","check_invalidated","check_echo_mismatch","check_rejected","check_passed")
+            or receipt.get("broker_check_passed") is not (receipt.get("check_status")=="check_passed")):
+            raise ValueError("invalid check-only receipt")
+        account=_text(receipt["account_id"]);stamp=_utc(datetime.fromisoformat(receipt["observed_at"]))
+        if not account.startswith("acct-") or stamp!=receipt["observed_at"]:raise ValueError("invalid check scope")
+        d=receipt["eligibility_receipt_id"];v=receipt["valuation_receipt_id"]
+        with self._transaction() as db:
+            a=db.execute("SELECT * FROM demo_risk_eligibility_receipts WHERE receipt_id=? AND account_id=?",(d,account)).fetchone()
+            b=db.execute("SELECT * FROM demo_valuation_receipts WHERE receipt_id=? AND account_id=?",(v,account)).fetchone()
+            if (not a or not b or a["valuation_receipt_id"]!=v or
+                b["inventory_receipt_id"]!=receipt["inventory_receipt_id"] or
+                _digest(json.loads(a["body"]))!=d or _digest(json.loads(b["body"]))!=v):
+                raise ValueError("bound check receipt evidence missing or modified")
+            candidate=json.loads(b["body"]); req=receipt.get("request")
+            if (not isinstance(req,dict) or req.get("symbol")!=candidate.get("symbol") or req.get("volume")!=candidate.get("volume")
+                or req.get("sl")!=candidate.get("stop") or req.get("tp")!=candidate.get("target")
+                or type(req.get("action")) is not int or req["action"]!=1
+                or type(req.get("type")) is not int or req["type"]!=(0 if candidate.get("side")=="buy" else 1)
+                or receipt.get("quote_time_ms")!=candidate.get("quote_time_ms")
+                or (receipt["broker_check_passed"] and (type(receipt.get("check_retcode")) is not int or receipt["check_retcode"]!=0
+                    or receipt.get("request_echo_matches") is not True or receipt.get("observations_stable") is not True))):
+                raise ValueError("check receipt contradicts linked candidate or broker evidence")
+            if not 0<=(datetime.fromisoformat(stamp)-datetime.fromisoformat(a["observed_at"])).total_seconds()<=30:
+                raise ValueError("check receipt outside diagnostic window")
+            identity=_digest(receipt)
+            db.execute("INSERT OR IGNORE INTO demo_order_check_receipts VALUES(?,?,?,?,?,?)",
+                       (identity,account,stamp,d,v,_json(receipt)))
+        return dict(receipt,order_check_receipt_id=identity)
+
+    def order_check_status(self, account_id: str | None, *, now=None) -> dict:
+        """Historical receipt only. Do not infer current tradeability from it."""
+        current=now or datetime.now(timezone.utc);_utc(current)
+        with self._transaction() as db:
+            row=db.execute("SELECT * FROM demo_order_check_receipts WHERE account_id=? ORDER BY observed_at DESC LIMIT 1",(account_id,)).fetchone()
+            failure=db.execute("SELECT observed_at FROM demo_exposure_failures WHERE account_id=? ORDER BY observed_at DESC LIMIT 1",(account_id,)).fetchone()
+            latest=db.execute("SELECT receipt_id FROM demo_exposure_receipts WHERE account_id=? ORDER BY observed_at DESC LIMIT 1",(account_id,)).fetchone()
+            if row is not None:
+                val=db.execute("SELECT body FROM demo_valuation_receipts WHERE receipt_id=? AND account_id=?",(row["valuation_receipt_id"],account_id)).fetchone()
+                dec=db.execute("SELECT body FROM demo_risk_eligibility_receipts WHERE receipt_id=? AND account_id=?",(row["eligibility_receipt_id"],account_id)).fetchone()
+            else:val=dec=None
+        if row is None:return {"status":"not_observed","fresh":False,"execution_authorized":False}
+        body=json.loads(row["body"])
+        if (_digest(body)!=row["receipt_id"] or not val or not dec
+            or _digest(json.loads(val["body"]))!=row["valuation_receipt_id"]
+            or _digest(json.loads(dec["body"]))!=row["eligibility_receipt_id"]):
+            return {"status":"receipt_integrity_failed","fresh":False,"execution_authorized":False}
+        age=(current-datetime.fromisoformat(row["observed_at"])).total_seconds()
+        fresh=0<=age<=5 and latest is not None and latest["receipt_id"]==body["inventory_receipt_id"] and (not failure or failure["observed_at"]<row["observed_at"])
+        return {"status":body["check_status"],"fresh":fresh,"last_observed_at":row["observed_at"],
+                "check_retcode":body["check_retcode"],"order_check_receipt_id":row["receipt_id"],
+                "execution_authorized":False,"order_submitted":False,"fill_verified":False}
 
     def evaluate_candidate_risk(self, account_id: str, account_risk_receipt_id: str,
                                 valuation_receipt_id: str, *, observed_inventory: dict,

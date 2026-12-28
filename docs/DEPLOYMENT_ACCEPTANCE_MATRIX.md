@@ -152,3 +152,33 @@ percentage. Several acceptance gates above require the actual local terminal.
 No live or real-funds orders, no strategy or model promotion. Nine work
 packages are not interchangeable with nine acceptance gates. No software
 test or historical replay certifies profitability or deployment readiness.
+
+## 2026-12-28 update — commissioning and operational validation
+
+Previous exact logic-gate revision passed all three required workflows.
+Additional engineering: separate check-only MT5 broker contract and
+persistent bound receipts, no dispatch; offline SQLite state
+backup/staged-recovery drill, no active data overwrites; explicit CDaR and
+10,000-trial-per-method risk stress, actual historical closure proxy, no
+strategy tuning. See DEMO_ORDER_CHECK_COMMISSIONING.md,
+LOCAL_STATE_RECOVERY.md and research/2026-12-28-stage3-drawdown-stress.md.
+
+These are submilestones, not proof of actual Windows demo or release.
+Six prior engineering work packages delivered; strategy efficacy remained
+negative, check-only interface awaits genuine broker account and result,
+actual demo lifecycle/forward performance absent, operational sign-off
+requires genuine local Windows restore/rollback, signed release and
+verified risk and dependency/security controls. No real/live execution.
+
+Scoped cloud dependency check: fresh isolated Linux core+broker installation,
+12 pinned third-party packages (excluding unpublished project), pip-audit
+reported zero known vulnerabilities. Production npm audit reported zero
+known advisories. This does not cover the actual Windows MT5 runtime,
+full ML/financial extras, optional media, OS/terminal or penetration test.
+Separate Windows optional-media audit still fails; quarantine preserved.
+The offline recovery drill also preserves a check-only receipt and confirms
+it becomes stale after restore. New test suite: 660 core tests passed,
+4 optional CPU-Torch tests skipped, one further new recovery receipt test
+plus targeted post-suite checks passed; compile and dependency check.
+Production Next build and real Chromium 19 cockpit checks plus browser
+to backend to fake MT5 check-only roundtrip passed. Exact new CI pending.

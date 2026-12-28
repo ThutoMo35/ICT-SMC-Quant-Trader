@@ -66,3 +66,12 @@ def test_logic_gate_audit_redundancy_and_no_promotion():
     a=r["historical_learning_audit"]["logic_gate_audit"]
     assert a["matched_fills"]==354 and a["pd_or_ote_redundant"] and not a["holdout_accessed"]
     assert "pd_or_ote_is_duplicate_evidence" in r["needs"] and "logic_gate_confluence_no_cost_adjusted_edge" in r["needs"]
+
+
+def test_stage3_tail_stress_audit_in_existing_hcidm_report():
+    from ict_smc_quant.internal_intelligence import optimization_needs_check
+    r=optimization_needs_check({"cells":[]},{"variants":{}})
+    a=r["historical_learning_audit"]["stage3_drawdown_stress_audit"]
+    assert a["replications"]==40000 and not a["execution_authorized"]
+    assert a["paths"]["12"]["block_p99"]>a["paths"]["12"]["shuffle_p99"]
+    assert "historical_drawdown_tail_stress_unqualified" in r["needs"]

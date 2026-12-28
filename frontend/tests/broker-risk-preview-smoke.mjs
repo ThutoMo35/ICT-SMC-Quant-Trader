@@ -37,5 +37,10 @@ try{
  if(!combined.eligibility_receipt_id||combined.status!=='blocked'||combined.execution_authorized!==false||combined.persistent_risk_reservation_created!==false||Math.abs(combined.projection.aggregate_gross_stop_loss-2.1)>1e-8)throw Error('Unexpected evidence-bound risk decision');
  await dialog.getByRole('heading',{name:'Evidence-bound risk decision: blocked'}).waitFor();
  await dialog.getByText(/No reservation or order was created/).waitFor();
- console.log('Fixture MT5 browser inventory, valuation, account-risk and evidence-bound decision receipts passed; no order authorization');
+ const checked=page.waitForResponse(r=>r.url().endsWith('/api/brokers')&&r.request().method()==='POST'&&r.status()===200);
+ await dialog.getByRole('button',{name:'Check hypothetical demo order (no send)'}).click();
+ const check=(await (await checked).json()).order_check;
+ if(check.check_status!=='check_passed'||check.check_retcode!==0||!check.order_check_receipt_id||check.execution_authorized!==false||check.order_submitted!==false||check.fill_verified!==false)throw Error('Incorrect demo order check or unsafe route');
+ await dialog.getByRole('heading',{name:'Demo order check: check_passed'}).waitFor();
+ console.log('Fixture MT5 browser inventory, valuation, account-risk, decision and check-only receipts passed; no order authorization');
 } finally {await browser.close()}

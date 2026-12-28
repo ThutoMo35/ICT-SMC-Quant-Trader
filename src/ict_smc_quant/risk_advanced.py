@@ -280,3 +280,7 @@ def closed_replay_metrics(outcomes, start_day: date, end_day: date, *, minimum_d
                 periods_per_year=365,risk_free_per_period=0.,minimum_acceptable_return=0.,
                 equity_basis="closed-trade unit-notional proxy; no mark-to-market or actual account equity",
                 execution_authorized=False)
+
+
+# Shared research-only CDaR and sequence stress diagnostics.
+from .drawdown_stress import conditional_drawdown_at_risk, trade_sequence_stress

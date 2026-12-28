@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+import os
+from pathlib import Path
 from getpass import getpass
 from hashlib import sha256
 
@@ -22,7 +24,7 @@ def _credential_ref(terminal: str, server: str, login: str) -> str:
     return f"broker-credential-{digest}"
 
 
-def connect_interactive() -> int:
+def connect_interactive(*, check=False, state_dir=None) -> int:
     raw_terminal = input("Terminal (MT5/MT4): ").strip().upper()
     try:
         terminal = TerminalKind(raw_terminal.lower())
@@ -47,6 +49,9 @@ def connect_interactive() -> int:
     environment = input("Account environment (demo/live/unknown): ").strip().lower()
     if environment not in {"demo", "live", "unknown"}:
         print("Environment must be demo, live or unknown.")
+        return 2
+    if check and (terminal != TerminalKind.MT5 or environment != "demo"):
+        print("Order-check requires an explicitly selected MT5 demo account.")
         return 2
     terminal_path = input("Terminal executable path (optional; press Enter to auto-detect): ").strip() or None
 
@@ -93,14 +98,52 @@ def connect_interactive() -> int:
         print("Access mode: READ ONLY")
         print("No orders were submitted or modified.")
     print(result.message)
-    return 0
+    if not check:return 0
+    try:
+        return check_interactive(adapters[terminal],config,state_dir)
+    finally:
+        service.disconnect(terminal)
+
+def check_interactive(adapter,config,state_dir):
+    """Local one-shot checked candidate; user specifies a hypothetical proposal."""
+    from .broker_manager import BrokerManagerState
+    from .telemetry import TelemetryStore
+    if state_dir is None:raise ValueError("choose a persistent local state directory")
+    folder=Path(state_dir).expanduser().absolute()
+    if folder.resolve()!=folder or folder.is_symlink():raise ValueError("redirected state directory")
+    folder.mkdir(parents=True,exist_ok=True)
+    old=os.environ.get("ICTSMC_TASK_HISTORY_DB")
+    os.environ["ICTSMC_TASK_HISTORY_DB"]=str(folder/"diagnostics.sqlite3")
+    state=None
+    try:
+        state=BrokerManagerState(TelemetryStore(folder/"telemetry.sqlite3"))
+        state.mt5_adapter=adapter;state.mt5_config=config
+        print("Hypothetical broker check only; no order will be submitted.")
+        payload={"symbol":input("Exact demo symbol: ").strip(),"side":input("Side (buy/sell): ").strip().lower(),
+                 "volume":float(input("Lots: ")),"stop":float(input("Stop price: ")),"target":float(input("Target price: "))}
+        result=state.evaluate_demo_candidate(payload,check_only=True)["order_check"]
+        print("Check status:",result["check_status"])
+        print("Broker check code:",result["check_retcode"])
+        print("Check receipt:",result["order_check_receipt_id"])
+        print("Receipt stored in:",folder/"telemetry.sqlite3")
+        print("Order submitted: NO. Fill verified: NO.")
+        return 0 if result["broker_check_passed"] else 5
+    except (ValueError,PermissionError,RuntimeError,OSError):
+        print("Demo broker check unavailable or invalidated; no order submitted.")
+        return 5
+    finally:
+        if state is not None:state.tasks.close()
+        if old is None:os.environ.pop("ICTSMC_TASK_HISTORY_DB",None)
+        else:os.environ["ICTSMC_TASK_HISTORY_DB"]=old
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="ict-smc-broker")
-    parser.add_argument("command", choices=("connect",), nargs="?", default="connect")
+    parser.add_argument("command", choices=("connect","check"), nargs="?", default="connect")
+    parser.add_argument("--state-dir",type=Path,help="Local persistent check evidence directory (required for check)")
     args = parser.parse_args()
-    raise SystemExit(connect_interactive())
+    if args.command=="check" and args.state_dir is None:parser.error("check requires --state-dir")
+    raise SystemExit(connect_interactive(check=args.command=="check",state_dir=args.state_dir))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "observed_at_utc": "2026-12-28T21:31:01.955892+00:00",
+  "scope": "Linux isolated fresh core+broker extra without local unpublished package; npm production lockfile, no Windows MT5 or optional media activation; not release certificate",
+  "python_packages": [
+    {
+      "name": "cffi",
+      "version": "2.1.1",
+      "vulns": []
+    },
+    {
+      "name": "cryptography",
+      "version": "51.0.1",
+      "vulns": []
+    },
+    {
+      "name": "jaraco-classes",
+      "version": "3.4.0",
+      "vulns": []
+    },
+    {
+      "name": "jaraco-context",
+      "version": "6.1.2",
+      "vulns": []
+    },
+    {
+      "name": "jaraco-functools",
+      "version": "4.6.0",
+      "vulns": []
+    },
+    {
+      "name": "jeepney",
+      "version": "0.9.0",
+      "vulns": []
+    },
+    {
+      "name": "keyring",
+      "version": "25.7.0",
+      "vulns": []
+    },
+    {
+      "name": "more-itertools",
+      "version": "11.2.1",
+      "vulns": []
+    },
+    {
+      "name": "pip",
+      "version": "26.3",
+      "vulns": []
+    },
+    {
+      "name": "pycparser",
+      "version": "3.12",
+      "vulns": []
+    },
+    {
+      "name": "secretstorage",
+      "version": "3.5.0",
+      "vulns": []
+    },
+    {
+      "name": "tzdata",
+      "version": "2026.6",
+      "vulns": []
+    }
+  ],
+  "python_audit_sha256": "904a3ca4632a9b6ec21396e826b308ca773ff8e8858fc13122f0b7b40ca53273",
+  "npm_vulnerabilities": {
+    "info": 0,
+    "low": 0,
+    "moderate": 0,
+    "high": 0,
+    "critical": 0,
+    "total": 0
+  },
+  "npm_audit_sha256": "ec52eff1700fe7a5a319b57917638f6933d0b07fa373a79890374a15fa2157d4",
+  "execution_authorized": false,
+  "release_approved": false
+}

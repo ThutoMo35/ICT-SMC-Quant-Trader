@@ -264,7 +264,7 @@ class BrokerManagerState:
                 self.demo_ledger.record_failure(account_id)
                 raise ValueError("Broker account risk unavailable or inconsistent; no authority granted") from None
 
-    def evaluate_demo_candidate(self, inputs: dict):
+    def evaluate_demo_candidate(self, inputs: dict, *, check_only=False):
         """Refresh both scoped receipts and persist an explicitly blocked decision."""
         with self.mt5_lock:
             config=self.mt5_config
@@ -296,7 +296,12 @@ class BrokerManagerState:
                     candidate["valuation_receipt_id"],observed_inventory=observed,current_quote=quote,
                     current_inventory_quotes=current_quotes,current_inventory_contracts=current_contracts,
                     current_candidate_contract=current_candidate,now=datetime.now(timezone.utc))
-                return {"decision":decision,"valuation":candidate}
+                result={"decision":decision,"valuation":candidate}
+                if check_only:
+                    from .broker_order_check import check_demo_candidate
+                    receipt=check_demo_candidate(api,config,valuation=candidate,decision=decision,expected_inventory=observed)
+                    result["order_check"]=self.demo_ledger.record_order_check(receipt)
+                return result
             except Exception as exc:
                 if isinstance(exc,PermissionError):
                     try:self.mt5_adapter.disconnect()
@@ -315,6 +320,7 @@ class BrokerManagerState:
         account_id = stable_account_id("mt5",mt5["server"],mt5["login"]) if mt5 else None
         reconciliation=self.demo_ledger.status(account_id)
         account_risk=self.demo_ledger.account_risk_status(account_id)
+        order_check=self.demo_ledger.order_check_status(account_id)
         return {
             "mt4": mt4, "mt4_latency": latency_status(mt4),
             "mt5": mt5, "mt5_latency": mt5_latency,
@@ -327,7 +333,7 @@ class BrokerManagerState:
                         "telemetry_persistent": True},
             "mt5_credential_selected": credential_selected,
             "demo_readiness": readiness(snapshot=mt5,latency=mt5_latency,credential_selected=credential_selected,
-                                       persistent_diagnostics=self.tasks.history_path is not None, reconciliation=reconciliation, account_risk=account_risk),
+                                       persistent_diagnostics=self.tasks.history_path is not None, reconciliation=reconciliation, account_risk=account_risk, order_check=order_check),
         }
 
 
@@ -427,6 +433,10 @@ def make_handler(state: BrokerManagerState):
                     if payload != {}:
                         return self._json(400,{"error":"Read-only account risk accepts no order or account input"})
                     return self._json(200,{"account_risk":state.reconcile_account_risk()})
+                if path == "/api/mt5/order-check":
+                    if not isinstance(payload,dict) or set(payload)!={"symbol","side","volume","stop","target"}:
+                        return self._json(400,{"error":"Exact check-only symbol, side, volume, stop and target required"})
+                    return self._json(200,state.evaluate_demo_candidate(payload,check_only=True))
                 if path == "/api/mt5/risk-eligibility":
                     if not isinstance(payload,dict) or set(payload)!={"symbol","side","volume","stop","target"}:
                         return self._json(400,{"error":"Exact symbol, side, volume, stop and target required"})
