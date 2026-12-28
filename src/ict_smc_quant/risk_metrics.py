@@ -5,7 +5,7 @@ whose quality depends on the supplied history and instrument contract data.
 """
 from __future__ import annotations
 from dataclasses import dataclass
-from math import sqrt
+from math import sqrt, isfinite
 from random import Random
 from statistics import mean, pstdev
 from typing import Iterable
@@ -46,10 +46,12 @@ class PerformanceMetrics:
 
 
 def performance_metrics(trades: Iterable[ClosedTrade], starting_equity: float) -> PerformanceMetrics:
-    if starting_equity <= 0:
+    if not isfinite(starting_equity) or starting_equity <= 0:
         raise ValueError("starting_equity must be positive")
     data = list(trades)
     net = [t.pnl_net for t in data]
+    if any(not isfinite(x) for t in data for x in (t.pnl_gross,t.commission,t.swap,t.funding,t.spread_cost,t.slippage,t.pnl_net)):
+        raise ValueError("nonfinite trade data")
     wins = [x for x in net if x > 0]
     losses = [x for x in net if x < 0]
     gross_profit, gross_loss = sum(wins), abs(sum(losses))
@@ -83,7 +85,7 @@ def probability_of_ruin(trades: Iterable[ClosedTrade], starting_equity: float,
     It is not a forecast and does not model changing regimes or serial dependence.
     """
     sample = [t.pnl_net for t in trades]
-    if starting_equity <= ruin_equity or ruin_equity < 0:
+    if not all(isfinite(x) for x in [starting_equity, ruin_equity, *sample]) or starting_equity <= ruin_equity or ruin_equity < 0:
         raise ValueError("require starting_equity > ruin_equity >= 0")
     if not sample or horizon_trades < 1 or simulations < 1:
         raise ValueError("history, horizon_trades and simulations must be positive")
@@ -122,6 +124,8 @@ def build_trade_plan(*, direction: str, entry: float, structural_invalidation: f
                      break_even_at_r: float = 1.0, trail_activate_at_r: float = 1.5,
                      trail_atr_multiple: float = 1.0) -> TradePlan:
     """Build a candidate plan from structural invalidation; never a live instruction."""
+    if not all(isfinite(x) for x in (entry,structural_invalidation,atr,account_equity,risk_fraction,target_r,stop_atr_buffer,round_trip_cost_per_unit,break_even_at_r,trail_activate_at_r,trail_atr_multiple)) or min(break_even_at_r,trail_activate_at_r,trail_atr_multiple)<=0:
+        raise ValueError("invalid numeric parameters")
     if direction not in ("long", "short"):
         raise ValueError("direction must be long or short")
     if min(entry, structural_invalidation, atr, account_equity, risk_fraction, target_r) <= 0:
@@ -130,16 +134,18 @@ def build_trade_plan(*, direction: str, entry: float, structural_invalidation: f
         raise ValueError("invalid risk or cost parameters")
     sign = 1 if direction == "long" else -1
     raw_stop = structural_invalidation - sign * atr * stop_atr_buffer
-    if (entry - raw_stop) * sign <= 0:
+    if raw_stop <= 0 or (entry - structural_invalidation) * sign <= 0 or (entry - raw_stop) * sign <= 0:
         raise ValueError("structural invalidation is on the wrong side of entry")
     risk_unit = abs(entry - raw_stop) + round_trip_cost_per_unit
     risk_cash = account_equity * risk_fraction
     units = risk_cash / risk_unit
     # Cost-aware break-even includes estimated round-trip costs.
     be = entry + sign * round_trip_cost_per_unit
-    tp = entry + sign * (risk_unit * target_r)
+    tp = entry + sign * (risk_unit * target_r + round_trip_cost_per_unit)
     activation = entry + sign * (risk_unit * trail_activate_at_r)
     trail_distance = max(atr * trail_atr_multiple, round_trip_cost_per_unit)
+    if min(tp,be,activation)<=0 or not all(isfinite(x) for x in (tp,be,activation,units,risk_cash,risk_unit,trail_distance)):
+        raise ValueError("invalid derived plan")
     reward = abs(tp - entry) - round_trip_cost_per_unit
     return TradePlan(direction, entry, raw_stop, tp, risk_unit, reward,
                      reward / risk_unit, be, activation, trail_distance,
