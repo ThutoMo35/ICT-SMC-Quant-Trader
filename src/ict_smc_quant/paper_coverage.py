@@ -139,9 +139,14 @@ def summarize(rows):
     groups={}
     for r in rows:
         s=scope(r);key=paper.digest(s)
-        g=groups.setdefault(key,dict(scope=s,attempt_count=0,scan_attempts=0,scans_with_candidates=0,
+        g=groups.setdefault(key,dict(scope=s,first_decision_utc=r["decided_at"],last_decision_utc=r["decided_at"],
+            attempt_count=0,scan_attempts=0,scans_with_candidates=0,
             observed_empty_scans=0,forecast_attempts=0,empty_forecasts=0,validated_forecasts=0,
             accepted_intents=0,risk_rejections=0,status_counts=Counter(),reason_counts=Counter()))
+        if paper._time(r["decided_at"])<paper._time(g["first_decision_utc"]):
+            g["first_decision_utc"]=r["decided_at"]
+        if paper._time(r["decided_at"])>paper._time(g["last_decision_utc"]):
+            g["last_decision_utc"]=r["decided_at"]
         g["attempt_count"]+=1;g["status_counts"][r["status"]]+=1;g["reason_counts"][r["reason"]]+=1
         g["scan_attempts"]+=int(r["scan_ran"])
         g["scans_with_candidates"]+=int(r["scan_ran"] and r["candidate_count"]>0)

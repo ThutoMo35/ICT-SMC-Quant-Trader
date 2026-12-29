@@ -90,6 +90,28 @@ try{
  await paper.getByRole('button',{name:'Refresh paper scorecards'}).click();
  await matched.getByText(/Matched declared scope across modes/).waitFor();
  console.log('Paper ledger browser projection: matching, undefined metrics, unresolved outcomes and invalid refresh passed.');
+ const coverage=dialog.getByRole('region',{name:'Paper decision coverage'});
+ await coverage.getByText(/8 recorded evaluations across/).waitFor();
+ await coverage.getByText('Observed scan: no setup',{exact:true}).waitFor();
+ await coverage.getByText('Forecast returned no models',{exact:true}).waitFor();
+ await coverage.getByText('Stale completed bars',{exact:true}).waitFor();
+ await coverage.getByText('Independent risk rejected entry',{exact:true}).waitFor();
+ const coverageURL='http://127.0.0.1:8766/api/telemetry/paper-coverage';
+ const coverResponse=await page.request.get(coverageURL);
+ const coverData=await coverResponse.json();
+ if(!coverResponse.ok()||coverData.attempt_count!==8||coverData.missed_opportunity_profit!==null||coverData.execution_authorized!==false||coverData.groups.some(g=>'policy' in g||'receipt_json' in g))throw Error('Paper coverage projection invalid');
+ if(coverData.groups.reduce((n,g)=>n+g.accepted_intents,0)!==4||coverData.groups.reduce((n,g)=>n+g.risk_rejections,0)!==1)throw Error('Coverage counts mismatch');
+ if((await page.request.get(coverageURL+'?unexpected=1')).status()!==400)throw Error('Unexpected coverage query accepted');
+ const corruptCoverage=structuredClone(coverData);corruptCoverage.groups[0].scans_skipped+=1;
+ await page.route('**/api/telemetry/paper-coverage',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(corruptCoverage)}));
+ await coverage.getByRole('button',{name:'Refresh decision coverage'}).click();
+ await coverage.getByRole('alert').waitFor();
+ if(await coverage.getByText(/8 recorded evaluations across/).count())throw Error('Stale coverage shown after invalid refresh');
+ await page.unroute('**/api/telemetry/paper-coverage');
+ await coverage.getByRole('button',{name:'Refresh decision coverage'}).click();
+ await coverage.getByText(/8 recorded evaluations across/).waitFor();
+ console.log('Paper coverage browser: distinct reasons, exact counts, invalid refresh and no inferred P&L passed.');
+
 
  const accounts=dialog.getByLabel('Observed account');
  await accounts.getByRole('option',{name:/USD · 2 closed records/}).waitFor({state:'attached'});

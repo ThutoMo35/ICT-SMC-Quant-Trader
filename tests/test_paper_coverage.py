@@ -27,6 +27,9 @@ def test_skipped_scan_empty_scan_and_empty_forecast_remain_distinct(tmp_path):
     assert noforecast["paper_cycle_receipt"]["forecast_member_count"]==0
     report=TelemetryStore(store.path).paper_decision_coverage()
     assert report["attempt_count"]==3 and report["missed_opportunity_profit"] is None
+    assert min(g["first_decision_utc"] for g in report["groups"])==T.isoformat()
+    assert max(g["last_decision_utc"] for g in report["groups"])==(T+2*STEP).isoformat()
+    assert all(g["first_decision_utc"]<=g["last_decision_utc"] for g in report["groups"])
     assert sum(g["scans_skipped"] for g in report["groups"])==1
     assert sum(g["observed_empty_scans"] for g in report["groups"])==1
     assert sum(g["empty_forecasts"] for g in report["groups"])==1

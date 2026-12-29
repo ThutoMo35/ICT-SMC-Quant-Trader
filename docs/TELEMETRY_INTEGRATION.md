@@ -179,3 +179,19 @@ The Python loopback backend also exposes read-only GET
 coverage, explicitly rejects more than 256 groups, and returns 503 for
 corruption/unavailability rather than a misleading empty report. APEX
 coverage display is a subsequent integration step.
+
+### APEX decision quality coverage (v0.3.14)
+
+Portfolio now displays the coverage report independently from realized paper
+scorecards and broker history. A read-only Next.js GET
+`/api/telemetry/paper-coverage` proxies the existing loopback backend, verifies
+counts, scanner/forecast denominators, reason and status totals, UTC intervals,
+scope uniqueness and explicit absence of trade authority or missed P&L.
+Only projected aggregate fields are exposed. The panel clears stale results
+on refresh failures, distinguishes known empty coverage from unavailable
+evidence, and shows accepted decision receipts that lack linked coverage.
+Coverage groups display exact mode, declared cohort, policy, account scope,
+strategy/version, instrument/venue, timeframe, session, regime, side, horizon
+and currencies. They do not claim independent opportunities, model-level
+win rates or the profitability of rejected setups. Accepted evaluation
+fraction is explicitly not a winning-trade rate.

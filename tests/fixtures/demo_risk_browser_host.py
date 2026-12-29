@@ -92,6 +92,19 @@ def main():
         history=seed_portfolio_fixture(state.telemetry)
         from test_paper_performance_endpoint import seed
         seed(state.telemetry)
+        from test_paper_ledger import with_store
+        from test_paper_receipt_attribution import model
+        from test_unified_runtime import T,STEP,candles,cycle,runtime,forbidden
+        from ict_smc_quant.unified_runtime import UnifiedRuntime
+        coverage=with_store(state.telemetry,"PROSPECTIVE_PAPER","coverage-fixture")
+        cycle(coverage,bars=candles(None),forecast=forbidden)
+        cycle(coverage,bars=candles(at=T+STEP),at=T+STEP,forecast=lambda *_:[])
+        cycle(coverage,bars=candles(at=T+STEP),at=T+2*STEP,forecast=forbidden)
+        base=runtime(at=T+3*STEP,killed=True)
+        rejected=UnifiedRuntime(base.book,"X","SIM",quote_currency="USD",account_currency="USD",
+            max_spread=.2,round_trip_cost=1,evidence_mode="PROSPECTIVE_PAPER",cohort_id="coverage-fixture",telemetry=state.telemetry)
+        cycle(rejected,bars=candles(at=T+3*STEP),at=T+3*STEP,forecast=model("v1"))
+
         api.history_deals_get=lambda start,end:tuple(d for d in history if start.timestamp()<=d.time<=end.timestamp())
         state._sync_mt5_closed_deals(api)
         server=ThreadingHTTPServer(("127.0.0.1",8765),handler)
