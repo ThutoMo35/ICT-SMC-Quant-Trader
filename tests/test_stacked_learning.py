@@ -20,6 +20,9 @@ def test_stack_independent_and_dependent_lineage():
     assert len(s.receipt["model_cards"])==5
     result,p=evaluate_stack(s,rows(40,T+timedelta(hours=400)))
     assert len(p["stack"])==40 and not result["execution_authorized"]
+    assert 0<=result["entropy_by_model"]["stack"]["mean_normalized_entropy"]<=1
+    assert 0<=result["probability_disagreement"]["mean_normalized_js_disagreement"]<=1
+    assert s.receipt["oof_probability_disagreement"]["calibration_verified"] is False
     with pytest.raises(ValueError,match="overlaps"):evaluate_stack(s,rows(40))
     s.meta.steps[-1][1].coef_[0][0]+=1
     with pytest.raises(ValueError,match="digest mismatch"):evaluate_stack(s,rows(40,T+timedelta(hours=400)))

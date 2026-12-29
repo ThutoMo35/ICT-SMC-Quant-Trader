@@ -35,6 +35,46 @@ class ModelEstimate:
     uncertainty_bps: float
     version: str
     scope: ForecastScope | None = None
+    class_labels: tuple[str,...] | None = None
+    class_logits: tuple[float,...] | None = None
+    class_temperature: float = 1.0
+
+def categorical_uncertainty_review(estimates, *, max_entropy=.8, max_disagreement=.1):
+    """Optional veto-only proposal-outcome review; never calibrates or promotes.
+
+    The caller supplies logits for the same already scope-validated proposal,
+    instrument, venue, model version, and horizon. Raw bps are not logits.
+    """
+    from .sequence_intelligence import softmax_entropy, ensemble_entropy
+    if (not all(type(x) in (int,float) and isfinite(x) and 0<=x<=1 for x in (max_entropy,max_disagreement))):
+        raise ValueError("invalid experimental entropy ceilings")
+    base=dict(status="entropy_evidence_missing",execution_authorized=False,
+              promotion_allowed=False,advisory_only=True,
+              calibration_verified=False,thresholds_validated=False,
+              max_normalized_entropy=max_entropy,max_normalized_disagreement=max_disagreement)
+    if not estimates:return base
+    supplied=[m for m in estimates if m.class_labels is not None or m.class_logits is not None]
+    if not supplied:return base
+    outputs=[];members=[]
+    for m in supplied:
+        if m.class_labels!=("nonpositive_net","positive_net") or m.class_logits is None or len(m.class_logits)!=2:
+            raise ValueError("proposal net-outcome logits must use explicit aligned binary classes")
+        # Runtime review freezes temperature at 1 until a separately fitted,
+        # independently validated calibration receipt exists.
+        if type(m.class_temperature) not in (int,float) or m.class_temperature!=1:
+            raise ValueError("runtime categorical temperature must remain one")
+        result=softmax_entropy(m.class_logits,m.class_temperature)
+        outputs.append(result["probabilities"])
+        members.append(dict(model_id=m.model_id,version=m.version,
+                            normalized_entropy=result["normalized_entropy"]))
+    if len(supplied)!=len(estimates):
+        return dict(base,available_members=len(supplied),required_members=len(estimates))
+    diag=ensemble_entropy(outputs)
+    high=diag["mixture_normalized_entropy"]>max_entropy
+    disagree=diag["normalized_js_disagreement"]>max_disagreement
+    adverse=diag["mean_distribution"][1]<=.5
+    reason="high_predictive_entropy" if high else "model_probability_disagreement" if disagree else "nonpositive_outcome_direction" if adverse else "entropy_advisory_clear"
+    return dict(base,status=reason,members=members,**{k:v for k,v in diag.items() if k not in base})
 
 def shadow_assessment(*, events, closes, estimates, observations, as_of,
                       instrument, venue, cost_bps, max_age=timedelta(minutes=15)):

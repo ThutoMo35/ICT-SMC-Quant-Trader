@@ -21,6 +21,7 @@ from .session_matrix import affinity_review
 from .feed_crosscheck import latest_crosscheck
 from .footprint import footprint
 from .mirror_descent import replay, model_pool_review
+from .internal_intelligence import categorical_uncertainty_review
 from .regime_shocks import classify
 from .scanner import scan_bars
 from .structure_context import safe_top_down_context, precision_entry_context
@@ -87,7 +88,7 @@ class UnifiedRuntime:
 
     def cycle(self, adapter, bars, *, now, forecast, rates, proposal, target,
               loss_history=(), cost_bps=6, version="paper-v1", directional_context=None,
-              trailing_distance=None, breakeven_after=None, trailing_activation=None, trailing_step=None, horizon_bars=1, h4_reference=None, higher_timeframes=None, require_top_down=False, require_valid_zone=False, trusted_intelligence_sources=(), session_matrix=None, require_session_affinity=False, reference_feed=(), require_crosscheck=False, primary_market=None, reference_market=None, crosscheck_tolerance_bps=5, reference_timestamp_verified=False, footprint_trades=(), footprint_window=None, footprint_bin=None, footprint_window_complete=False, require_footprint=False, m1_bars=(), require_precision_entry=False, macro_calendar=None, require_macro_evidence=False, strategy_rule=None, require_day_affinity=False, day_discovery=None, day_evaluation=None, require_pd_array=False, require_ote=False, model_pool_history=None, fx_friction=None, require_fx_model_review=False):
+              trailing_distance=None, breakeven_after=None, trailing_activation=None, trailing_step=None, horizon_bars=1, h4_reference=None, higher_timeframes=None, require_top_down=False, require_valid_zone=False, trusted_intelligence_sources=(), session_matrix=None, require_session_affinity=False, reference_feed=(), require_crosscheck=False, primary_market=None, reference_market=None, crosscheck_tolerance_bps=5, reference_timestamp_verified=False, footprint_trades=(), footprint_window=None, footprint_bin=None, footprint_window_complete=False, require_footprint=False, m1_bars=(), require_precision_entry=False, macro_calendar=None, require_macro_evidence=False, strategy_rule=None, require_day_affinity=False, day_discovery=None, day_evaluation=None, require_pd_array=False, require_ote=False, model_pool_history=None, fx_friction=None, require_fx_model_review=False, require_entropy_review=False, max_normalized_entropy=.8, max_normalized_disagreement=.1):
         if (now.utcoffset() != timedelta(0) or (self.last is not None and now <= self.last)
                 or (self._last_quote is not None and now < self._last_quote)):
             raise ValueError("nonmonotonic decision clock")
@@ -290,6 +291,13 @@ class UnifiedRuntime:
         if problem:
             return finish("abstain", problem)
         trace["model_count"] = len(estimates)
+        try:
+            result["categorical_uncertainty"] = categorical_uncertainty_review(
+                estimates,max_entropy=max_normalized_entropy,max_disagreement=max_normalized_disagreement)
+        except (TypeError,ValueError,AttributeError,OverflowError):
+            return finish("abstain","invalid_categorical_uncertainty")
+        if require_entropy_review and result["categorical_uncertainty"]["status"]!="entropy_advisory_clear":
+            return finish("abstain",result["categorical_uncertainty"]["status"])
         # Legacy weights remain diagnostics; malformed history cannot crash
         # into a permissive path. Optional governed FX review is veto-only.
         try:

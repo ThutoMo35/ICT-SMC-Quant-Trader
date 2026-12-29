@@ -11,6 +11,7 @@ from sklearn.metrics import log_loss, roc_auc_score
 from threadpoolctl import threadpool_limits
 from importlib.metadata import version
 from ict_smc_quant.validation import binary_brier_score
+from ict_smc_quant.sequence_intelligence import binary_entropy_summary
 PAIRS=('AUDUSD','EURUSD','GBPUSD','NZDUSD','USDCAD','USDCHF','USDJPY')
 FEATURES=['r1','r5','r20','vol20','true_range','body','sma20dist']
 TRIALS=[('logistic',.01),('logistic',.1),('logistic',1.),('forest',2),('forest',4)]
@@ -72,7 +73,7 @@ def losses(p,y):
     return -(y*np.log(p)+(1-y)*np.log1p(-p))
 def metrics(p,va):
     y=va.y.to_numpy()
-    return {'n':len(y),'log_loss':float(log_loss(y,p,labels=[0,1])),'brier':float(binary_brier_score(p,y)),'auc':float(roc_auc_score(y,p)),'up_rate':float(y.mean())}
+    return {'n':len(y),'log_loss':float(log_loss(y,p,labels=[0,1])),'brier':float(binary_brier_score(p,y)),'auc':float(roc_auc_score(y,p)),'up_rate':float(y.mean()),'probability_entropy':binary_entropy_summary(p)}
 def bootstrap_delta(p,baseline,va):
     """Shared date clusters retain cross-pair dependence; circular 20-day blocks."""
     diff=losses(p,va.y.to_numpy())-losses(baseline,va.y.to_numpy())

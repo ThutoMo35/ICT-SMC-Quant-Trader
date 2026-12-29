@@ -261,8 +261,9 @@ def supervised_unsupervised_review(train, test, *, cutoff, resources):
     def score(p,label):
         result=dict(accuracy=float(accuracy_score(yb,label)),balanced_accuracy=float(balanced_accuracy_score(yb,label)))
         if p is not None:
+            from .sequence_intelligence import binary_entropy_summary
             result.update(brier=float(brier_score_loss(yb,p)),log_loss=float(log_loss(yb,p,labels=[0,1])),
-                          accepted=int(np.sum(p>=threshold)))
+                          accepted=int(np.sum(p>=threshold)),probability_entropy=binary_entropy_summary(p))
         return result
     def evaluate(name,model,x,z):
         model.fit(x,ya)

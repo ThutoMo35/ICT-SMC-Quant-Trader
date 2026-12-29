@@ -9,6 +9,7 @@ import json,pickle
 from .hardware_profile import detect,budget
 from .ml_catalogue import build
 from .neural_ecosystem import NeuralModelRegistry,ModelCard,ModelStage
+from .sequence_intelligence import binary_entropy_summary, ensemble_entropy
 
 BASES=("logistic_regression","random_forest_classifier","extra_trees_classifier","gradient_boosting_classifier")
 GAP=timedelta(hours=24)
@@ -54,6 +55,13 @@ def fold_rows(rows,start,end):
 def _score(prob,labels):
     from sklearn.metrics import brier_score_loss,log_loss
     return dict(brier=float(brier_score_loss(labels,prob)),log_loss=float(log_loss(labels,prob,labels=[0,1])))
+
+def _pool_entropy(matrix):
+    diagnostics=[ensemble_entropy(tuple((1-float(p),float(p)) for p in row)) for row in matrix]
+    return dict(mean_mixture_normalized_entropy=mean(r["mixture_normalized_entropy"] for r in diagnostics),
+                mean_member_normalized_entropy=mean(r["mean_member_normalized_entropy"] for r in diagnostics),
+                mean_normalized_js_disagreement=mean(r["normalized_js_disagreement"] for r in diagnostics),
+                n=len(diagnostics),calibration_verified=False,execution_authorized=False)
 
 def _fit_base(name,train):
     from threadpoolctl import threadpool_limits
@@ -126,6 +134,8 @@ def fit_stack(rows,boundaries):
     receipt=dict(folds=folds,oof_examples=len(oof),final_training_examples=len(final_train),prior=prior,
                  oof_base_scores={name:_score(matrix[:,i],labels) for i,name in enumerate(BASES)},
                  oof_equal_score=_score(matrix.mean(axis=1),labels),oof_prior_score=_score(prior_oof,labels),
+                 oof_entropy_by_model={name:binary_entropy_summary(matrix[:,i]) for i,name in enumerate(BASES)},
+                 oof_probability_disagreement=_pool_entropy(matrix),
                  oof_correlation=correlation,oof_digest=od,dependency_plan=reg.dependency_plan("stack"),
                  model_cards=[dict(id=c.model_id,architecture=c.architecture_key,training_digest=c.training_dataset_digest,
                                    weights_digest=c.weights_digest,stage=c.stage.value) for c in reg.list_models()],
@@ -149,4 +159,5 @@ def evaluate_stack(stack,rows):
     labels=[r.label for r in rows]
     scores={name:_score(prob,labels) for name,prob in predictions.items()}
     passed=all(scores["stack"][m]<scores[control][m] for control in ("prior","equal") for m in ("brier","log_loss"))
-    return dict(scores=scores,predictive_gate=bool(passed),evaluation_examples=len(rows),promotion_allowed=False,execution_authorized=False),predictions
+    return dict(scores=scores,entropy_by_model={name:binary_entropy_summary(prob) for name,prob in predictions.items()},
+                probability_disagreement=_pool_entropy(p),predictive_gate=bool(passed),evaluation_examples=len(rows),promotion_allowed=False,execution_authorized=False),predictions

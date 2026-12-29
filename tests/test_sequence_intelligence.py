@@ -295,3 +295,28 @@ def test_temporal_split_rejects_invalid_boundaries_and_empty_blocks():
             samples, BASE + timedelta(days=1), BASE + timedelta(days=2),
             BASE + timedelta(days=3), embargo=timedelta(days=1),
         )
+
+
+def test_extreme_temperature_softmax_and_uncapped_cross_entropy():
+    from ict_smc_quant.sequence_intelligence import softmax_entropy
+    import math
+    p=softmax((1e308,-1e308),temperature=1e308)
+    assert p[0]==pytest.approx(1/(1+math.exp(-2)))
+    assert softmax((1e308,1e308),temperature=1e-300)==(.5,.5)
+    assert softmax((1e308,-1e308),temperature=1e-300)==(1.,0.)
+    assert cross_entropy_loss((1000.,-1000.),1)==pytest.approx(2000.)
+    with pytest.raises(ValueError):cross_entropy_loss((1e308,-1e308),1,temperature=1e-300)
+    with pytest.raises(ValueError):cross_entropy_loss((0.,1.),True)
+    assert softmax_entropy((1000.,-1000.))["normalized_entropy"]==0
+
+
+def test_probability_entropy_and_model_disagreement():
+    from ict_smc_quant.sequence_intelligence import normalized_entropy, ensemble_entropy, binary_entropy_summary
+    assert normalized_entropy((.5,.5))==pytest.approx(1)
+    assert normalized_entropy((1,0))==0
+    assert normalized_entropy((1,))==0
+    assert ensemble_entropy(((1,0),(0,1)))["normalized_js_disagreement"]==pytest.approx(1)
+    assert ensemble_entropy(((.5,.5),(.5,.5)))["normalized_js_disagreement"]==0
+    assert binary_entropy_summary([.5,1.])["mean_normalized_entropy"]==pytest.approx(.5)
+    for p in ((.4,.4),(-.1,1.1),(float("nan"),1)):
+        with pytest.raises(ValueError):normalized_entropy(p)

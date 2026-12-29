@@ -441,3 +441,59 @@ def test_invalid_optimizer_history_is_fail_closed():
     result=cycle(rt,loss_history=[(T,{"numeric-fixture":0.})])
     assert result["status"]=="abstain" and result["trace"]["reason"]=="invalid_model_pool_evidence"
     assert not rt.engine.events
+
+
+def test_entropy_veto_is_optional_but_missing_required_evidence_abstains():
+    rt=runtime()
+    result=cycle(rt,require_entropy_review=True)
+    assert result["status"]=="abstain" and result["trace"]["reason"]=="entropy_evidence_missing"
+    assert not rt.engine.events
+    result=cycle(runtime())
+    assert result["status"]=="paper_pending"
+    assert result["categorical_uncertainty"]["status"]=="entropy_evidence_missing"
+
+
+def test_entropy_high_and_confident_negative_vetoes_paper_intent():
+    for logits,reason in [((0.,0.),"high_predictive_entropy"),((8.,-8.),"nonpositive_outcome_direction")]:
+        rt=runtime()
+        def forecast(b,t):
+            return [replace(estimate(terms("buy"),t),class_labels=("nonpositive_net","positive_net"),class_logits=logits)]
+        r=cycle(rt,forecast=forecast,require_entropy_review=True)
+        assert r["trace"]["reason"]==reason and not rt.engine.events
+        assert r["categorical_uncertainty"]["calibration_verified"] is False
+
+
+def test_entropy_disagreement_distinct_from_member_confidence():
+    rt=runtime()
+    def forecast(b,t):
+        m=replace(estimate(terms("buy"),t),class_labels=("nonpositive_net","positive_net"),class_logits=(10.,0.))
+        return [m,replace(m,model_id="other",class_logits=(0.,10.))]
+    r=cycle(rt,forecast=forecast,require_entropy_review=True,max_normalized_entropy=1)
+    assert r["trace"]["reason"]=="model_probability_disagreement" and not rt.engine.events
+    assert r["categorical_uncertainty"]["normalized_js_disagreement"]>.9
+
+
+def test_entropy_clear_does_not_grant_actual_authority():
+    def forecast(b,t):
+        return [replace(estimate(terms("buy"),t),class_labels=("nonpositive_net","positive_net"),class_logits=(0.,10.))]
+    r=cycle(runtime(),forecast=forecast,require_entropy_review=True)
+    assert r["status"]=="paper_pending"
+    assert r["categorical_uncertainty"]["status"]=="entropy_advisory_clear"
+    assert not r["categorical_uncertainty"]["execution_authorized"]
+    assert not r["categorical_uncertainty"]["thresholds_validated"]
+    # Same confidence cannot bypass independent account gate.
+    r=cycle(runtime(killed=True),forecast=forecast,require_entropy_review=True)
+    assert r["status"]!="paper_pending"
+
+
+def test_wrong_categorical_semantics_cannot_be_reused():
+    def forecast(b,t):
+        return [replace(estimate(terms("buy"),t),class_labels=("bearish","bullish"),class_logits=(0.,10.))]
+    r=cycle(runtime(),forecast=forecast)
+    assert r["trace"]["reason"]=="invalid_categorical_uncertainty"
+
+def test_entropy_runtime_cannot_sharpen_unverified_temperature():
+    def forecast(b,t):
+        return [replace(estimate(terms("buy"),t),class_labels=("nonpositive_net","positive_net"),class_logits=(0.,.01),class_temperature=.001)]
+    r=cycle(runtime(),forecast=forecast,require_entropy_review=True)
+    assert r["trace"]["reason"]=="invalid_categorical_uncertainty"

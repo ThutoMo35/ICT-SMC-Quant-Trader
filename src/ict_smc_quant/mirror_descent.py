@@ -1,5 +1,6 @@
 """Shadow-only online expert weighting on a probability simplex."""
 from math import exp, log, isfinite, fsum
+from .sequence_intelligence import normalized_entropy
 
 def update(weights, losses, *, eta=.1, exploration=.01, clip=1.0):
     w=list(weights); g=list(losses)
@@ -23,7 +24,7 @@ def replay(loss_rows, *, eta=.1, exploration=.01):
         cumulative=[x+y for x,y in zip(cumulative,row)]
         history.append(dict(weights_before=w,weights_after=next_w,cumulative_loss=loss))
         w=next_w
-    return dict(weights=w,history=history,regret=loss-min(cumulative),
+    return dict(weights=w,history=history,regret=loss-min(cumulative),final_weight_entropy=normalized_entropy(w),
                 execution_authorized=False)
 
 
@@ -143,7 +144,7 @@ def model_pool_review(rows, current, *, instrument, venue, side, horizon_bars, a
                 representatives=[dict(model_id=ids[i][0],version=ids[i][1],train_spearman_ic=ic[i],
                                       weight=wj) for i,wj in zip(reps,w)],
                 prequential_mae_bps=loss/(len(rows)-n),equal_pool_mae_bps=equal_loss/(len(rows)-n),
-                weighted_gross_bps=mu,disagreement_bps=dispersion,
+                weighted_gross_bps=mu,disagreement_bps=dispersion,weight_concentration_entropy=normalized_entropy(w),
                 outside_training_prediction_range=outside,
                 range_check_is_not_feature_drift_detection=True,independence_not_established=True)
 
