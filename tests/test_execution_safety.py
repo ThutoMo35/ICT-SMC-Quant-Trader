@@ -145,3 +145,58 @@ def test_fill_reprices_margin_and_rejects_insufficient_funds():
     tick(e, 1, 100.4, 100.5)
     assert "margin" in e.events[-1].reasons
     assert b.snapshot == S
+
+
+def test_trailing_waits_for_initial_risk_and_steps_without_loosening():
+    b,e,_=setup_engine(trailing_distance=.5,trailing_step=.2)
+    tick(e,1,99.9,100)
+    tick(e,2,100.9,101.0)
+    assert e.events[-1].state=="hypothetical_fill" # < 1 initial R
+    tick(e,3,101.0,101.1)
+    assert e.events[-1].price==100.5
+    n=len(e.events)
+    tick(e,4,101.1,101.2)
+    assert len(e.events)==n # below min step
+    tick(e,5,101.3,101.4)
+    assert e.events[-1].price==100.8
+    tick(e,6,100.9,101.0)
+    assert e.events[-1].price==100.8 # no backwards movement
+
+
+def test_wide_spread_prevents_ratchet_but_existing_stop_always_works():
+    b,e,_=setup_engine(trailing_distance=.5,breakeven_after=.5)
+    tick(e,1,99.9,100)
+    tick(e,2,101,102.0) # 1R move but spread exceeds .2
+    assert e.events[-1].state=="hypothetical_fill"
+    tick(e,3,101,101.1)
+    assert e.events[-1].state=="stop_updated" and e.events[-1].price==100.5
+    tick(e,4,100.1,101.0) # wide quote through existing trail
+    assert e.events[-1].state=="stop_exit" and e.events[-1].price==100.1
+
+
+def test_short_trailing_waits_and_uses_ask_then_gap():
+    b,e,_=setup_engine(replace(P,side="sell",stop=101),trailing_distance=.5)
+    tick(e,1,100,100.1)
+    tick(e,2,98.9,99.1) # bid suggests 1R already; Ask does not
+    assert e.events[-1].state=="hypothetical_fill"
+    tick(e,3,98.9,99)
+    assert e.events[-1].state=="stop_updated" and e.events[-1].price==99.5
+    tick(e,4,99.4,100.1)
+    assert e.events[-1].state=="stop_exit" and e.events[-1].price==100.1
+
+
+def test_explicit_trailing_activation_and_no_target_change():
+    b,e,_=setup_engine(trailing_distance=.25,trailing_activation=1.5)
+    tick(e,1,99.9,100)
+    tick(e,2,101,101.1)
+    assert e.events[-1].state=="hypothetical_fill"
+    tick(e,3,101.5,101.6)
+    assert e.events[-1].price==101.25
+    tick(e,4,102.3,102.4)
+    assert e.events[-1].state=="target_exit" and e.events[-1].price==102
+
+
+def test_unattached_trailing_controls_rejected():
+    b,e,i=setup_engine()
+    other=replace(i,order_id="b",trailing_activation=1)
+    assert e.submit(other,T)==("invalid_protection",)

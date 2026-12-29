@@ -20,5 +20,5 @@ def plan(entry,invalidation,atr,spread,direction,levels=(),reward_r=2.,trail_atr
     net_reward_r = None if round_trip_cost is None else (d*(target-entry)-round_trip_cost)/(risk+round_trip_cost)
     return dict(net_reward_r=net_reward_r, cost_known=round_trip_cost is not None, stop=s["stop"],target=target,risk_distance=risk,
         reward_r=d*(target-entry)/risk,breakeven_after=risk,
-        trailing_distance=trail_atr*atr,target_kind="liquidity_proxy" if eligible else "fixed_r",
+        trailing_distance=trail_atr*atr,trailing_activation=risk,trailing_step=.1*trail_atr*atr,target_kind="liquidity_proxy" if eligible else "fixed_r",
         execution_authorized=False)

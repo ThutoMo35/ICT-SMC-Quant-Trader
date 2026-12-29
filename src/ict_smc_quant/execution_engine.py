@@ -6,6 +6,7 @@ from math import isfinite
 from .reservations import ReservationBook
 from .risk_boundary import Proposal
 from .order_simulation import Quote, spread_exceeds, liquidation_price, protection_crossings
+from .exit_research import activated_trailing_stop, ratchet
 
 @dataclass(frozen=True)
 class Intent:
@@ -21,6 +22,8 @@ class Intent:
     expires_at: datetime
     trailing_distance: float | None = None
     breakeven_after: float | None = None
+    trailing_activation: float | None = None
+    trailing_step: float | None = None
 
 @dataclass(frozen=True)
 class Event:
@@ -78,7 +81,8 @@ class ExecutionEngine:
             ):
                 return ("invalid_target",)
             if any(x is not None and (not isfinite(x) or x <= 0)
-                   for x in (intent.trailing_distance, intent.breakeven_after)):
+                   for x in (intent.trailing_distance, intent.breakeven_after, intent.trailing_activation, intent.trailing_step)) or (
+                    intent.trailing_distance is None and (intent.trailing_activation is not None or intent.trailing_step is not None)):
                 return ("invalid_protection",)
             if self._cost > p.cost_and_gap_reserve:
                 return ("insufficient_cost_reserve",)
@@ -168,8 +172,14 @@ class ExecutionEngine:
                                       q.at, price, net, favorable_excursion_r=favorable, adverse_excursion_r=adverse))
             return
         self._book.mark(oid, q.at, mark, self._cost)
+        # A widened quote can trigger existing protection, but it must not
+        # cause a new ratchet. Never discard the mark or an existing exit.
+        cap = self._max_spread
+        if cap is None:
+            cap = p.cost_and_gap_reserve/(p.quantity*p.multiplier*p.fx_to_account)
+        if spread_exceeds(q, cap):
+            return
         direction = 1 if buy else -1
-        tighten = max if buy else min
         new = stop
         if i.breakeven_after and direction * (mark - entry) >= i.breakeven_after:
             # Mark already uses the executable side. Convert the explicit account
@@ -180,9 +190,13 @@ class ExecutionEngine:
             # Never place a stop through the current quote. Keep gross protection
             # until the fee can be covered. A gap still settles at the actual mark.
             level = net_level if direction * (mark - net_level) > 0 else entry
-            new = tighten(new, level)
+            if level>0 and direction*(mark-level)>0:
+                new = ratchet(new, level, direction)
         if i.trailing_distance:
-            new = tighten(new, mark - direction * i.trailing_distance)
+            new = activated_trailing_stop(entry=entry, initial_stop=p.stop,
+                    previous=new, mark=mark, direction=direction,
+                    distance=i.trailing_distance, activation_distance=i.trailing_activation,
+                    minimum_step=i.trailing_step)
         if new != stop:
             self._positions[oid] = (i, entry, new)
             self._events.append(Event(oid, "stop_updated", q.at, new))

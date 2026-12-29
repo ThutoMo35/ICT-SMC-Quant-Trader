@@ -25,10 +25,11 @@ def stop_fill(direction,stop,o,h,l):
  if direction==1:return min(o,stop) if l<=stop else None
  if direction==-1:return max(o,stop) if h>=stop else None
  raise ValueError('invalid direction')
-def replay(rows,atr,signal,start,end,cost):
+def replay(rows,atr,signal,start,end,cost,trail=None):
  # Trade boundary exits at opening of end index; no final closing price used.
  cash=1.;peak=1.;last_mark=1.;dd=0.;marks=[];episodes=[];reasons=Counter();position=None
  fee=cost/20000
+ trail_updates=0; activated_episodes=0
  def mark(equity):
   nonlocal peak,dd,last_mark
   if equity<=0 or not math.isfinite(equity):raise ValueError('nonpositive wealth')
@@ -49,7 +50,7 @@ def replay(rows,atr,signal,start,end,cost):
    cash-=position['notional']*CARRY*gap
    # Adverse opening gap exits old stop before signal changes.
    if position['d']*(o-position['stop'])<=0:
-    exit_at(o,'gap_stop');stopped_at_open=True
+    exit_at(o,'trailing_gap_stop' if position['ratcheted'] else 'gap_stop');stopped_at_open=True
    elif i==end:exit_at(o,'boundary')
    elif signal[i-1]!=position['d']:exit_at(o,'signal_exit')
   if i==end:
@@ -61,11 +62,22 @@ def replay(rows,atr,signal,start,end,cost):
    if stop>0:
     before=cash
     notional=min(cash,cash*RISK/(dist/o+2*fee))
-    position={'entry':o,'d':d,'stop':stop,'qty':notional/o,'before':before,'notional':notional}
+    position={'entry':o,'d':d,'stop':stop,'qty':notional/o,'before':before,'notional':notional,'initial_dist':dist,'trail_active':False,'ratcheted':False}
     cash-=notional*fee
   if position:
    px=stop_fill(position['d'],position['stop'],o,h,l)
-   if px is not None:exit_at(px,'intraday_stop')
+   if px is not None:exit_at(px,'trailing_intraday_stop' if position['ratcheted'] else 'intraday_stop')
+  # The existing stop was checked first; proposed new stop becomes effective
+  # only on the next available bar. Activation uses completed close, never
+  # the day's high or low to avoid unknown intrabar sequence.
+  if trail and position and atr[i] and atr[i]>0:
+   p=position;d=p['d'];activation,multiple=trail
+   if not p['trail_active'] and d*(c-p['entry'])>=activation*p['initial_dist']:
+    p['trail_active']=True;activated_episodes+=1
+   if p['trail_active']:
+    distance=multiple*atr[i];candidate=c-d*distance
+    if candidate>0 and d*(candidate-p['stop'])>0 and d*(candidate-p['stop'])>=.1*distance:
+     p['stop']=candidate;p['ratcheted']=True;trail_updates+=1
   eq=cash+(position['qty']*position['d']*(c-position['entry']) if position else 0)
   mark(eq)
  # Sample includes synthetic boundary opening mark; disclose annualization indicative.
@@ -76,10 +88,13 @@ def replay(rows,atr,signal,start,end,cost):
  pf=sum(wins)/sum(loss) if loss else None
  b=statistics.mean(wins)/statistics.mean(loss) if wins and loss else None
  wr=len(wins)/len(episodes) if episodes else None
- return {'first_entry_eligible':str(rows[start][0]),'end_boundary_open':str(rows[end][0]),'daily_marks':len(marks),
+ result={'first_entry_eligible':str(rows[start][0]),'end_boundary_open':str(rows[end][0]),'daily_marks':len(marks),
   'trades':len(episodes),'win_rate':wr,'return':cash-1,'cagr':cagr,'drawdown':dd,
   'profit_factor':pf,'sharpe':m/sd*math.sqrt(252) if sd else None,'sortino':m/downside*math.sqrt(252) if downside else None,
   'calmar':cagr/dd if dd else None,'kelly_diagnostic':wr-(1-wr)/b if b else None,'exit_reasons':dict(reasons)}
+ if trail is not None:result.update(trail_updates=trail_updates,trail_activated_episodes=activated_episodes)
+ return result
+
 def qualifies(result):
  return all(v['trades']>=30 and v['return']>0 and (v['profit_factor'] or 0)>=1.15 and (v['sharpe'] or 0)>=.5 and v['drawdown']<=.08 for v in result.values())
 def run(archive):
