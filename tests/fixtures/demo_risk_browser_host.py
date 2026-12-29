@@ -15,7 +15,7 @@ from ict_smc_quant.broker_detection import account_detection
 from http.server import ThreadingHTTPServer
 
 
-def build_fixture(directory):
+def build_fixture(directory, *, account_risk_delay=0.0):
     """Construct a fake broker and local HTTP handler with stable per-request quotes."""
     state=BrokerManagerState(TelemetryStore(Path(directory)/"telemetry.sqlite3"))
     api=FakeAPI()
@@ -50,9 +50,16 @@ def build_fixture(directory):
             # Refresh BEFORE the production handler captures its clock; never
             # change the fake tick mid-receipt or let a status poll mutate it.
             # The real broker code still checks actual future/stale/changed ticks.
-            with state.mt5_lock:
+            if not state.mt5_lock.acquire(blocking=False):
+                # Production handler returns 409 for a competing request.
+                return super().do_POST()
+            try:
+                if self.path=="/api/mt5/account-risk" and account_risk_delay:
+                    time.sleep(account_risk_delay)
                 api.tick.time_msc=int(time.time()*1000)-50
                 super().do_POST()
+            finally:
+                state.mt5_lock.release()
 
     return state,api,FixtureHandler
 
@@ -60,7 +67,7 @@ def build_fixture(directory):
 def main():
     with tempfile.TemporaryDirectory(prefix="ict-risk-browser-fixture-") as directory:
         os.environ["ICTSMC_TASK_HISTORY_DB"]=str(Path(directory)/"tasks.sqlite3")
-        state,api,handler=build_fixture(directory)
+        state,api,handler=build_fixture(directory, account_risk_delay=6.5)
         server=ThreadingHTTPServer(("127.0.0.1",8765),handler)
         try:server.serve_forever()
         finally:server.server_close();state.tasks.close()

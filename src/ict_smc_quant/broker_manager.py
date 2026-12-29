@@ -30,6 +30,10 @@ from .temporal import session_schedule
 
 UI_PATH = Path(__file__).with_name("broker_manager.html")
 PAIRING_REF = "mt4-readonly-bridge-pairing-token"
+MT5_MANAGEMENT_PATHS = frozenset("/api/mt5/" + action for action in (
+    "reconcile", "account-risk", "order-check", "risk-eligibility",
+    "risk-preview", "contract", "connect", "disconnect", "forget",
+))
 SERVICE = OSKeyringSecretProvider
 
 
@@ -262,9 +266,9 @@ class BrokerManagerState:
         with self.mt5_lock:
             self._refresh_mt5_locked()
 
-    def _refresh_mt5_locked(self) -> None:
+    def _refresh_mt5_locked(self) -> bool:
         if self.mt5_adapter is None or not getattr(self.mt5_adapter, "_connected", False):
-            return
+            return self.mt5_snapshot is None
         try:
             mt5 = self.mt5_adapter._library()
             terminal = mt5.terminal_info()
@@ -277,18 +281,19 @@ class BrokerManagerState:
                 self.mt5_adapter.disconnect()
                 with self.lock:
                     self.mt5_snapshot = None
-                return
+                return True
             with self.lock:
                 cached = dict(self.mt5_snapshot) if self.mt5_snapshot else None
             if cached is None:
-                return
+                return True
             try:
                 self._mt5_snapshot_scope(config, cached, account)
             except PermissionError:
                 self._reject_mt5_history_scope()
-                return
+                return True
             ping_us = int(getattr(terminal, "ping_last", 0) or 0)
             ping_ms = round(ping_us / 1000, 1)
+            detection = account_detection(mt5,account,terminal)
             with self.lock:
                 ping_jitter = abs(ping_ms - self.mt5_last_ping_ms) if self.mt5_last_ping_ms is not None else None
                 self.mt5_last_ping_ms = ping_ms
@@ -299,7 +304,7 @@ class BrokerManagerState:
                         "terminal_ping_ms": ping_ms,
                         "received_epoch": time.time(), "observed_at_utc": datetime.now(timezone.utc).isoformat(),
                         "heartbeat_interval_ms": 5000,
-                        "broker_detection":account_detection(mt5,account,terminal),
+                        "broker_detection": detection,
                         "bridge_rtt_ms": None, "jitter_ms": round(ping_jitter, 1) if ping_jitter is not None else None,
                     })
                     snapshot = dict(self.mt5_snapshot)
@@ -307,11 +312,13 @@ class BrokerManagerState:
                     snapshot = None
             self._record_snapshot(snapshot)
             self._sync_mt5_closed_deals(mt5)
+            return True
         except Exception as exc:
             self.telemetry.record_operational_event(
                 source="broker-manager", component="mt5_poll", event_type="poll_error",
                 severity="warning", detail=type(exc).__name__,
             )
+            return False
 
     def reconcile_demo(self):
         """Explicit read-only inventory and history snapshot; never dispatch."""
@@ -400,16 +407,32 @@ class BrokerManagerState:
                 raise ValueError("Broker evidence unavailable or inconsistent; no authority granted") from None
 
     def status(self) -> dict:
-        self.refresh_mt5()
-        with self.lock:
-            mt4 = dict(self.mt4_snapshot) if self.mt4_snapshot else None
-            mt5 = dict(self.mt5_snapshot) if self.mt5_snapshot else None
-            credential_selected = self.mt5_config is not None
+        # Status polling must not queue behind a slow native reconciliation.
+        # A cached snapshot is observation history, NOT a new broker heartbeat.
+        acquired = self.mt5_lock.acquire(blocking=False)
+        refresh_state = "busy"
+        try:
+            if acquired:
+                refresh_state = "observed" if self._refresh_mt5_locked() else "unavailable"
+            with self.lock:
+                mt4 = dict(self.mt4_snapshot) if self.mt4_snapshot else None
+                mt5 = dict(self.mt5_snapshot) if self.mt5_snapshot else None
+                credential_selected = self.mt5_config is not None
+        finally:
+            if acquired:
+                self.mt5_lock.release()
         mt5_latency = latency_status(mt5)
+        if refresh_state != "observed":
+            mt5_latency.update(last_observed_state=mt5_latency["state"], state=refresh_state)
+        mt5_latency["refresh_state"] = refresh_state
         account_id = stable_account_id("mt5",mt5["server"],mt5["login"]) if mt5 else None
         reconciliation=self.demo_ledger.status(account_id)
         account_risk=self.demo_ledger.account_risk_status(account_id)
         order_check=self.demo_ledger.order_check_status(account_id)
+        if mt5_latency["state"] != "healthy":
+            reconciliation = {**reconciliation, "fresh": False}
+            account_risk = {**account_risk, "fresh": False}
+            order_check = {**order_check, "fresh": False}
         return {
             "mt4": mt4, "mt4_latency": latency_status(mt4),
             "mt5": mt5, "mt5_latency": mt5_latency,
@@ -512,11 +535,20 @@ def make_handler(state: BrokerManagerState):
                 return self._json(403, {"error": "Same-origin management request required"})
             if path == "/api/mt4/heartbeat" and origin is not None and origin != "http://" + self.headers.get("Host", ""):
                 return self._json(403, {"error": "Cross-origin request rejected"})
+            acquired_mt5 = False
             try:
                 length = int(self.headers.get("Content-Length", "0"))
                 if length <= 0 or length > 16384:
                     return self._json(413, {"error": "Invalid request size"})
                 payload = json.loads(self.rfile.read(length))
+                if path in MT5_MANAGEMENT_PATHS:
+                    # Do not queue a second broker operation after the caller has
+                    # timed out or another browser/tab is already working.
+                    acquired_mt5 = state.mt5_lock.acquire(blocking=False)
+                    if not acquired_mt5:
+                        return self._json(409, {"code": "broker_busy",
+                            "error": "Broker operation in progress; check status before requesting another.",
+                            "execution_authorized": False})
                 if path == "/api/tasks":
                     if payload.get("action") in ("pause","resume","stop"):
                         return self._json(200, state.tasks.control(payload.get("id"),payload["action"]))
@@ -634,6 +666,9 @@ def make_handler(state: BrokerManagerState):
                 return self._json(403, {"error": str(exc)})
             except Exception as exc:
                 return self._json(400, {"error": str(exc)})
+            finally:
+                if acquired_mt5:
+                    state.mt5_lock.release()
 
         def log_message(self, fmt, *args):
             # Avoid logging request bodies, tokens, credentials or account identifiers.

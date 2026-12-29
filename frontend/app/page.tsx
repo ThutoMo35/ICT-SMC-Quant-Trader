@@ -10,6 +10,7 @@ import MarketChart from "@/components/MarketChart";
 import FeedEvidence from "@/components/FeedEvidence";
 import NativeEvidence from "@/components/NativeEvidence";
 import ValidationEvidence from "@/components/ValidationEvidence";
+import {brokerClientTimeout,brokerRequestError,STATUS_CLIENT_TIMEOUT} from "@/lib/broker-deadlines";
 import "./workstation.css";
 import ApexHeroOrb from "@/components/ApexHeroOrb";
 import ReasoningWebJs from "@/components/ReasoningWeb";
@@ -33,20 +34,39 @@ function Voice({snapshot,tasks}:{snapshot:Snapshot|null;tasks:Task[]|null}){
  return <section><h3>Local accessibility and language</h3><p>English interface. Live multilingual assistant and microphone command execution are not configured. Read-aloud uses the device's available speech engine, not trading authority.</p><button onClick={()=>{if(!("speechSynthesis" in window)){setMessage("Speech synthesis unavailable on this device");return}window.speechSynthesis.cancel();const audio=new SpeechSynthesisUtterance("Trading workstation. "+(snapshot?.execution_mode??"Backend unavailable")+". "+(tasks?tasks.filter(taskActive).length+" active diagnostic tasks.":"Task service unavailable.")+" Live execution not authorized.");audio.onend=()=>setMessage("Read-aloud finished");audio.onerror=()=>setMessage("Read-aloud unavailable on this device");window.speechSynthesis.speak(audio);setMessage("Reading status…")}}>Read workstation status aloud</button><button onClick={()=>{if("speechSynthesis" in window)window.speechSynthesis.cancel();setMessage("Read-aloud stopped")}}>Stop reading</button><p role="status">{message}</p></section>
 }
 export default function Home(){
- const [snapshot,setSnapshot]=useState<Snapshot|null>(null),[tasks,setTasks]=useState<Task[]|null>(null),[selected,setSelected]=useState<NodeName|null>(null),[query,setQuery]=useState(""),[updateState,setUpdateState]=useState("Not checked");
+ const [lastSnapshot,setSnapshot]=useState<Snapshot|null>(null),[statusFailed,setStatusFailed]=useState(false),[tasks,setTasks]=useState<Task[]|null>(null),[selected,setSelected]=useState<NodeName|null>(null),[query,setQuery]=useState(""),[updateState,setUpdateState]=useState("Not checked");
  const [refreshing,setRefreshing]=useState(false),[updatesBusy,setUpdatesBusy]=useState(false),[reconciling,setReconciling]=useState(false),[reconcileMessage,setReconcileMessage]=useState("");
  const dialog=useRef<HTMLDialogElement>(null), opener=useRef<HTMLElement|null>(null), statusEpoch=useRef(0);
+ const statusPending=useRef<Promise<void>|null>(null), reconcilePending=useRef(false);
+ // Preserve last observed metadata on a transport error, but never label it current
+ // or allow a new broker risk request until another successful verified status.
+ const snapshot=lastSnapshot&&statusFailed?{...lastSnapshot,
+  mt4_latency:{...lastSnapshot.mt4_latency,state:"unavailable"},
+  mt5_latency:{...lastSnapshot.mt5_latency,state:"unavailable"},
+  demo_readiness:undefined}:lastSnapshot;
+ const brokerConnected=snapshot?.broker_detection?.mt5?.account_mode==="demo"&&snapshot?.mt5_latency?.state!=="not_connected";
+ const brokerBlocked=snapshot?.mt5_latency?.state!=="healthy";
  const open=(name:NodeName)=>{opener.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setSelected(name)};
  useEffect(()=>{const d=dialog.current;if(selected&&d&&!d.open)d.showModal();else if(!selected&&d?.open)d.close()},[selected]);
- const loadStatus=useCallback(async()=>{const epoch=++statusEpoch.current;setRefreshing(true);try{const r=await fetch("/api/status",{cache:"no-store",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();const v=await r.json();if(epoch===statusEpoch.current)setSnapshot(v)}catch{if(epoch===statusEpoch.current)setSnapshot(null)}finally{if(epoch===statusEpoch.current)setRefreshing(false)}},[]);
- useEffect(()=>{let alive=true;let timer:ReturnType<typeof setTimeout>;async function poll(){await loadStatus();if(alive)timer=setTimeout(poll,5000)}void poll();return()=>{alive=false;statusEpoch.current++;clearTimeout(timer)}},[loadStatus]);
+ const loadStatus=useCallback(()=>{
+  if(statusPending.current)return statusPending.current;
+  const epoch=++statusEpoch.current;setRefreshing(true);
+  const pending=(async()=>{
+   try{const r=await fetch("/api/status",{cache:"no-store",signal:AbortSignal.timeout(STATUS_CLIENT_TIMEOUT)});if(!r.ok)throw Error();
+    const v=await r.json();if(epoch===statusEpoch.current){setSnapshot(v);setStatusFailed(false)}}
+   catch{if(epoch===statusEpoch.current)setStatusFailed(true)}
+   finally{if(epoch===statusEpoch.current){statusPending.current=null;setRefreshing(false)}}
+  })();
+  statusPending.current=pending;return pending;
+ },[]);
+ useEffect(()=>{let alive=true;let timer:ReturnType<typeof setTimeout>;async function poll(){await loadStatus();if(alive)timer=setTimeout(poll,5000)}void poll();return()=>{alive=false;statusEpoch.current++;statusPending.current=null;clearTimeout(timer)}},[loadStatus]);
  useEffect(()=>{let alive=true;let timer:ReturnType<typeof setTimeout>;async function poll(){try{const r=await fetch("/api/tasks?summary=1",{cache:"no-store",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();const d=await r.json();if(alive)setTasks(Array.isArray(d.tasks)?d.tasks:null)}catch{if(alive)setTasks(null)}finally{if(alive)timer=setTimeout(poll,2000)}}void poll();return()=>{alive=false;clearTimeout(timer)}},[]);
- const reconcileDemo=async()=>{setReconciling(true);setReconcileMessage("");try{const r=await fetch("/api/brokers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"reconcile-demo"}),signal:AbortSignal.timeout(10000)});const d=await r.json();if(!r.ok)throw Error(d.error);setReconcileMessage("Read-only broker inventory recorded. No execution permission.");await loadStatus()}catch(e){setReconcileMessage(e instanceof Error?e.message:"Reconciliation unavailable");await loadStatus()}finally{setReconciling(false)}};
+ const reconcileDemo=async()=>{if(reconcilePending.current||brokerBlocked)return;reconcilePending.current=true;setReconciling(true);setReconcileMessage("");try{const r=await fetch("/api/brokers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"reconcile-demo"}),signal:AbortSignal.timeout(brokerClientTimeout("reconcile-demo"))});const d=await r.json();if(!r.ok)throw Error(d.error);setReconcileMessage("Read-only broker inventory recorded. No execution permission.");await loadStatus()}catch(e){setReconcileMessage(brokerRequestError(e,"Reconciliation unavailable"));await loadStatus()}finally{reconcilePending.current=false;setReconciling(false)}};
  const checkUpdates=async()=>{setUpdatesBusy(true);setUpdateState("Checking release service…");try{const r=await fetch("/api/updates",{cache:"no-store",signal:AbortSignal.timeout(5000)});const d=await r.json();setUpdateState(d.message??"Release service unavailable")}catch{setUpdateState("Release service unavailable; no changes made")}finally{setUpdatesBusy(false)}};
  const activeTask=tasks?.find(taskActive),latestTask=tasks?.at(-1),active=!!activeTask&&activeTask.state!=="paused";
  const shownTask=activeTask??latestTask,activeNode=shownTask?names.indexOf(taskNodes[shownTask.kind]):-1;
  const trace=shownTask&&activeNode>=0?{n:shownTask.id+":"+shownTask.state,trace:[{helper:"node"+activeNode}]}:undefined;
- const broker=<BrokerPanel mt4={snapshot?.mt4_latency?.state} mt5={snapshot?.mt5_latency?.state} detection={snapshot?.broker_detection} credentialSelected={snapshot?.mt5_credential_selected} onRefresh={()=>void loadStatus()}/>;
+ const broker=<BrokerPanel mt4={snapshot?.mt4_latency?.state} mt5={statusFailed?"unavailable":snapshot?.mt5_latency?.state} detection={snapshot?.broker_detection} credentialSelected={snapshot?.mt5_credential_selected} onRefresh={()=>void loadStatus()}/>;
  const nodeStatus=(name:NodeName)=>{const matching=tasks?.filter(j=>taskNodes[j.kind]===name).at(-1);return matching?.state??(["Updates","Voice & language"].includes(name)?"Limited":"Open")};
  const cockpit=()=>{
  switch(selected){
@@ -56,7 +76,7 @@ export default function Home(){
  case "Market charts":return <MarketChart/>;
  case "System health":return <><button disabled={refreshing} onClick={()=>void loadStatus()}>Refresh backend status</button><Health snapshot={snapshot}/></>;
  case "Storage":return <><h3>Local persistence</h3><p>Broker telemetry: {snapshot?snapshot.storage?.telemetry_persistent?"Persistent SQLite":"Unavailable":"Backend unavailable"}</p><p>Diagnostic history: {snapshot?snapshot.storage?.diagnostic_history_persistent?"Persistent SQLite":"In-memory only; restart loses receipts":"Backend unavailable"}</p><PortfolioPanel telemetry={snapshot?.telemetry}/><TaskPanel kind="historical_audit"/></>;
- case "Risk governor":return <><h3>Independent execution boundary</h3><p>Live orders are disabled. Hard risk authorization and anti-martingale policy are separate from strategy scoring. Account-specific limits are not verified.</p><BrokerAccountRisk connected={snapshot?.mt5_latency?.state==="healthy"&&snapshot?.broker_detection?.mt5?.account_mode==="demo"} receipt={snapshot?.demo_readiness?.account_risk} onRefresh={()=>void loadStatus()}/><BrokerRiskPreview connected={snapshot?.mt5_latency?.state==="healthy"&&snapshot?.broker_detection?.mt5?.account_mode==="demo"}/><TaskPanel kind="daily_plan"/><TaskPanel kind="synthetic_execution"/></>;
+ case "Risk governor":return <><h3>Independent execution boundary</h3><p>Live orders are disabled. Hard risk authorization and anti-martingale policy are separate from strategy scoring. Account-specific limits are not verified.</p><BrokerAccountRisk connected={brokerConnected} blocked={brokerBlocked} receipt={snapshot?.demo_readiness?.account_risk} onRefresh={()=>void loadStatus()}/><BrokerRiskPreview connected={brokerConnected} blocked={brokerBlocked}/><TaskPanel kind="daily_plan"/><TaskPanel kind="synthetic_execution"/></>;
  case "Execution":return <><h3>Demo trading commissioning</h3><p>Trading system target: autonomous demo trading. Broker routing status: {snapshot?.demo_readiness?.demo_order_routing_enabled?"Enabled":"Blocked — not commissioned"}. Live routing locked.</p>{snapshot?.demo_readiness?<ul>{Object.entries(snapshot.demo_readiness.checks).map(([k,v])=><li key={k}>{v?"PASS":"BLOCKED"} · {k.replaceAll("_"," ")}</li>)}</ul>:<p>Broker readiness unavailable.</p>}<button disabled={refreshing} onClick={()=>void loadStatus()}>Check demo readiness</button><button disabled={reconciling||snapshot?.mt5_latency?.state!=="healthy"} onClick={()=>void reconcileDemo()}>Reconcile demo inventory (read-only)</button><p role="status">{reconcileMessage}</p>{snapshot?.demo_readiness?.reconciliation&&<section aria-label="Broker reconciliation receipt"><h4>Broker inventory receipt</h4><p>{snapshot.demo_readiness.reconciliation.status} · {snapshot.demo_readiness.reconciliation.fresh?"Fresh":"Not current"}</p>{snapshot.demo_readiness.reconciliation.receipt_id&&<><p>Positions: {snapshot.demo_readiness.reconciliation.positions} · Orders: {snapshot.demo_readiness.reconciliation.orders} · Deals (24h): {snapshot.demo_readiness.reconciliation.deals_24h}</p><p>Observed: {snapshot.demo_readiness.reconciliation.observed_at}</p><code>{snapshot.demo_readiness.reconciliation.receipt_id}</code><p>{snapshot.demo_readiness.reconciliation.reason}</p></>}</section>}<button onClick={()=>setSelected("Broker manager")}>Connect demo terminal</button><NativeEvidence/><TaskPanel kind="synthetic_execution"/></>;
  case "Market data":return <><h3>Indicative FX session clock ({snapshot?.session_context?.display_zone??"unavailable"})</h3><p>Not a broker-verified trading calendar. Crypto may trade continuously.</p><p>Current session: {snapshot?.session_context?.session_profile?.session??"Unavailable"} · Overlap: {snapshot?.session_context?.session_profile?snapshot.session_context.session_profile.overlap?"yes":"no":"Unavailable"}</p><p>Killzones: {snapshot?.session_context?.session_profile?snapshot.session_context.session_profile.killzones?.join(", ")||"None":"Unavailable"}</p>{snapshot?.session_context?.sessions?.map(s=><p key={s.name}>{s.name}: {s.open_local.slice(11,16)}–{s.close_local.slice(11,16)} · {s.active?"open":"closed"}</p>)}<FeedEvidence/><TaskPanel kind="historical_audit"/><button onClick={()=>setSelected("Market charts")}>Open historical chart</button></>;
  case "Backtesting":case "Quant analytics":return <><ValidationEvidence/><TaskPanel kind="scanner_replay"/></>;
@@ -72,7 +92,8 @@ export default function Home(){
  }
  };
  return <main className="workstation">
- <h1>ICT-SMC Quant Trader</h1><p>ICT-SMC Brain v3.0 · Adaptive quantitative trading and financial intelligence · {snapshot?.execution_mode??"Backend unavailable"} · Live execution not authorized</p>
+ <h1>ICT-SMC Quant Trader</h1><p>ICT-SMC Brain v3.0 · Adaptive quantitative trading and financial intelligence · {statusFailed?"Backend unavailable; last observed status is not current":snapshot?.execution_mode??"Backend unavailable"} · Live execution not authorized</p>
+ {snapshot?.mt5_latency?.state==="busy"&&<p role="status">MT5 broker operation in progress; displayed broker evidence is not current. No new risk request.</p>}
  <p role="status" aria-live="polite">{tasks===null?"Task service unavailable":activeTask?`${taskNodes[activeTask.kind]??activeTask.kind}: ${activeTask.state}`:latestTask?`Last task: ${taskNodes[latestTask.kind]??latestTask.kind} · ${latestTask.state}`:"Task service ready; no tasks yet"}</p>
  <section aria-label="Intelligence network (verified task activity and visual navigation, not hidden reasoning)" className="network">
  <Graph state={active?"processing":"standby"} coreless roster={roster} trace={trace} onSelect={n=>open(n.name as NodeName)}/>

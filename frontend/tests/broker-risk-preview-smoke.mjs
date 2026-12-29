@@ -33,7 +33,13 @@ try{
  await dialog.getByText(/Archived valuation/).waitFor();
  await dialog.getByText(/No order authority/).waitFor();
  const accountRisk=postResponse('reconcile-account-risk');
+ // The fake host deliberately holds its lock for a full status-poll interval;
+ // a competing status read must report busy rather than abort this request.
+ const busyStatus=page.waitForResponse(async r=>r.url().endsWith('/api/status')&&r.ok()&&(await r.json()).mt5_latency?.state==="busy");
  await dialog.getByRole('button',{name:'Reconcile broker-account risk'}).click();
+ await busyStatus;
+ await dialog.getByText('Broker busy or status unavailable; no new request.').first().waitFor();
+ if(!await dialog.getByRole('button',{name:'Calculate hypothetical broker risk'}).isDisabled())throw Error('New risk request enabled while broker busy');
  const accountReceipt=(await receipt(accountRisk,'reconcile-account-risk')).account_risk;
  if(!accountReceipt.risk_receipt_id||accountReceipt.execution_authorized!==false||accountReceipt.position_count!==1||Math.abs(accountReceipt.gross_stop_loss-1)>1e-8||accountReceipt.official_baseline_verified!==false)throw Error('Incorrect account-risk receipt or unsafe authorization');
  await dialog.getByRole('heading',{name:'Account risk receipt'}).waitFor();
@@ -48,5 +54,15 @@ try{
  const check=(await receipt(checked,'check-demo-order')).order_check;
  if(check.check_status!=='check_passed'||check.check_retcode!==0||!check.order_check_receipt_id||check.execution_authorized!==false||check.order_submitted!==false||check.fill_verified!==false)throw Error('Incorrect demo order check or unsafe route');
  await dialog.getByRole('heading',{name:'Demo order check: check_passed'}).waitFor();
+ // A transport outage retains archived evidence, blocks new risk requests,
+ // and recovers on a later real successful status response.
+ await page.route('**/api/status',r=>r.fulfill({status:503,contentType:'application/json',body:'{"error":"fixture outage"}'}));
+ await page.getByText(/Backend unavailable; last observed status is not current/).waitFor();
+ if(!await dialog.getByRole('button',{name:'Calculate hypothetical broker risk'}).isDisabled())throw Error('Valuation enabled during status outage');
+ await dialog.getByText(/Archived valuation/).waitFor();
+ await page.unroute('**/api/status');
+ await dialog.getByRole('button',{name:'Calculate hypothetical broker risk'}).waitFor();
+ await dialog.getByText('Broker busy or status unavailable; no new request.').first().waitFor({state:'hidden'});
+ if(await dialog.getByRole('button',{name:'Calculate hypothetical broker risk'}).isDisabled())throw Error('Valuation did not recover after verified status');
  console.log('Fixture MT5 browser inventory, valuation, account-risk, decision and check-only receipts passed; no order authorization');
 } finally {await browser.close()}

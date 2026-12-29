@@ -9,8 +9,8 @@ controls is authorized by this ledger. No martingale.
 | Step | Engineering and evidence gate | Current status (2026-12-29) |
 |---|---|---|
 | D0 — baseline | Reproducible package, required hosted Windows installer/APEX/research CI, local prerequisites and actual build. | Verified v0.3.1 at `274d15a3938e76bbd77cb507cac3f8dde2d3e952`: 837 passed, four optional skipped, three required hosted workflows passed; optional media remains quarantined. Owner's isolated local build passed; local integration still blocked by occupied port 8766. |
-| D1 — backend correctness | Account/server-scoped history and identity, finite strict JSON, unambiguous performance states, concurrency and restart tests. | Active. D1.1 exact v0.3.2 hosted required checks passed. D1.2 strict performance validation implemented; hosted confirmation pending. |
-| D2 — frontend/backend coherence | Coherent deadlines and busy/stale status, validated portfolio baseline and account performance, native chart/coverage, port conflict preflight, real HTTP and browser tests. | Partial. Actual local smoke test not yet passed. |
+| D1 — backend correctness | Account/server-scoped history and identity, finite strict JSON, unambiguous performance states, concurrency and restart tests. | Active. Engineering passed: D1.1 and D1.2 strict performance contract; exact follow-up f1f3a2e all three required hosted checks passed. |
+| D2 — frontend/backend coherence | Coherent deadlines and busy/stale status, validated portfolio baseline and account performance, native chart/coverage, port conflict preflight, real HTTP and browser tests. | D2.1 locally tested; hosted verification pending. Portfolio and actual local smoke remain pending. |
 | D3 — source and broker readiness | Exact instrument/venue, six closed timeframes, UTC and gaps, quote freshness, cross-source discrepancies, news and session gates; native market service must actually return verified read-only evidence. | Partial; owner-side market service not yet observed running. |
 | D4 — optimization and efficacy | Independently preregistered staged evaluation with purging/embargo, untouched final holdout, realistic costs, stress, adequate trade samples across regimes and robust risk metrics. | Not qualified; do not promote an unprofitable or unvalidated strategy. |
 | D5 — lifecycle and reconciliation | End-to-end simulated decision/risk/reservation/entry/protection/exit/recovery tests, immutable receipts and attributable actual demo evidence; zero unauthorized exposure. | Partial; supported fixture and read-only paths are not actual system-generated broker fills or proven forward profits. |
@@ -111,3 +111,41 @@ and fake MT5 backend completed successfully (inventory, three spaced valuations,
 account risk, combined blocked decision and check-only receipt). Chromium's
 cloud binary was absent and its download failed; hosted real-browser verification
 of this follow-up is pending. No actual broker connection or order.
+
+## D2.1 — broker request reliability and observation freshness
+
+The status endpoint formerly waited for the same lock as slow reconciliation,
+and a failed refresh could continue showing the previous heartbeat as healthy.
+The Next proxy and browser also had inconsistent waiting budgets (account risk
+8 seconds versus 20 seconds). Native work might continue after the client had
+timed out, with another request waiting on the lock.
+
+- Status returns cached observations with explicit busy state during any competing
+  native call, and unavailable after a failed refresh. No archived receipt is
+  reported fresh in an unhealthy state. Native calls are not made under the
+  cached snapshot lock.
+- All supported MT5 management HTTP actions acquire one nonblocking operation
+  lock. A competing request gets an explicit 409 broker_busy and cannot queue.
+  Existing origin, demo identity, quote and risk boundaries remain intact.
+- A single shared frontend proxy/client deadline table covers all ten broker
+  actions; the account-risk proxy budget is 28 seconds, client budget 31 seconds.
+  Combined checks have 45/48 seconds; connection 75/78 seconds. A timeout is a
+  waiting limit, not cancellation of native MT5; report 504 and check status
+  before a new explicit request. No automatic retry.
+- The APEX poll is single-flight. Cached transport-failure state is labelled
+  unavailable, read-only evidence archived, and new risk actions disabled.
+  Busy polling does not cancel an already running explicit read-only request.
+  Genuine disconnection still invalidates paired evidence. Legacy UI status
+  polls also avoid overlapping requests.
+- Two baseline regressions reproduced; three concurrency and failed-refresh
+  regression cases passed. Full Python suite 882 passed, four optional skipped,
+  compile and pip consistency checks passed. Next production build and actual
+  HTTP requests through the built proxy confirmed busy 200, duplicate 409,
+  original successful receipt, recovered healthy status and three further
+  protected valuation/check-only receipts. All ten deadline pairs checked.
+  Hosted real-browser test now exercises a delayed fake account-risk operation,
+  busy state, status outage and recovery. Hosted CI of this change pending.
+
+These are isolated synthetic broker fixtures, no local terminal commissioning
+or trading authority. A native call can still remain blocked; we do not attempt
+to forcefully cancel it or fabricate a new heartbeat. Final release is on hold.
