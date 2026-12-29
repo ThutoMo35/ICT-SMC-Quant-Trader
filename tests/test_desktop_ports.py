@@ -2,6 +2,8 @@ import importlib.util
 from contextlib import ExitStack
 from pathlib import Path
 import socket
+import os
+import subprocess
 import sys
 import types
 
@@ -19,7 +21,13 @@ def load_host():
 @pytest.mark.parametrize("ports", [(8765,), (8766,), (8765, 8766)])
 def test_collision_blocks_host_before_state_or_child(tmp_path, monkeypatch, ports):
     host = load_host()
-    from ict_smc_quant import broker_manager
+    from ict_smc_quant import broker_manager, desktop_ports
+    # Exercise the same diagnostic-child boundary on POSIX, too. Windows runs
+    # the actual bounded read-only process-owner lookup.
+    if os.name != "nt":
+        monkeypatch.setattr(desktop_ports, "_windows_listener_details",
+            lambda: subprocess.run([sys.executable, "-c", "print('fixture listener')"],
+                                   capture_output=True, text=True, timeout=5, check=True).stdout.strip())
     (tmp_path / "frontend" / ".next").mkdir(parents=True)
     (tmp_path / "frontend" / ".next" / "BUILD_ID").write_text("fixture")
     monkeypatch.setattr(host, "__file__", str(tmp_path / "scripts" / "desktop_host.py"))
@@ -27,8 +35,10 @@ def test_collision_blocks_host_before_state_or_child(tmp_path, monkeypatch, port
     monkeypatch.setitem(sys.modules, "webview", types.SimpleNamespace())
     monkeypatch.setattr(broker_manager, "BrokerManagerState",
                         lambda: pytest.fail("broker state started with occupied port"))
-    monkeypatch.setattr(host.subprocess, "Popen",
-                        lambda *a, **k: pytest.fail("child started with occupied port"))
+    # Patch only the host reference, not the shared subprocess module.
+    # The diagnostic is allowed to inspect the listener without starting APEX.
+    monkeypatch.setattr(host, "subprocess", types.SimpleNamespace(
+        Popen=lambda *a, **k: pytest.fail("APEX child started with occupied port")))
     with ExitStack() as stack:
         listeners = []
         for port in ports:
@@ -40,6 +50,8 @@ def test_collision_blocks_host_before_state_or_child(tmp_path, monkeypatch, port
             host.main()
         for port in ports:
             assert str(port) in str(error.value)
+        if os.name != "nt":
+            assert "fixture listener" in str(error.value)
         # The unrelated listeners remain usable; the host must never stop them.
         for port, listener in zip(ports, listeners):
             with socket.create_connection(("127.0.0.1", port), timeout=2) as client:
@@ -95,3 +107,28 @@ def test_cli_free_and_conflicting_ports(monkeypatch, capsys):
         assert f"127.0.0.1:{taken}" in capsys.readouterr().out
     assert desktop_ports.main() == 0
     assert "no application started" in capsys.readouterr().out
+
+@pytest.mark.parametrize("outcome", ["success", "timeout", "failed", "missing"])
+def test_windows_listener_lookup_bounded_and_best_effort(monkeypatch, outcome):
+    from ict_smc_quant import desktop_ports
+    calls = []
+    def run(args, **kwargs):
+        calls.append((args, kwargs))
+        if outcome == "timeout":
+            raise subprocess.TimeoutExpired(args, 5)
+        if outcome == "missing":
+            raise FileNotFoundError("fixture")
+        return types.SimpleNamespace(
+            returncode=0 if outcome == "success" else 1,
+            stdout=" Port PID Process\n 8766 123 old-service\n")
+    monkeypatch.setattr(desktop_ports, "os", types.SimpleNamespace(name="nt"))
+    monkeypatch.setattr(desktop_ports, "subprocess", types.SimpleNamespace(
+        run=run, SubprocessError=subprocess.SubprocessError, CREATE_NO_WINDOW=0))
+    result = desktop_ports._windows_listener_details()
+    assert ("8766 123 old-service" in result) if outcome == "success" else result == ""
+    assert len(calls) == 1
+    args, kwargs = calls[0]
+    assert args[:4] == ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command"]
+    assert "Get-NetTCPConnection -LocalPort 8765,8766 -State Listen" in args[4]
+    assert "Get-Process" in args[4] and "Stop-Process" not in args[4]
+    assert kwargs["timeout"] == 5 and kwargs["capture_output"] is True

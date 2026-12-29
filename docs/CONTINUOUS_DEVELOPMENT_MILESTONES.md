@@ -250,3 +250,25 @@ without training from the sealed cohorts. See [MetaQuotes position
 properties](https://www.mql5.com/en/docs/constants/tradingconstants/positionproperties)
 and [deal properties](https://www.mql5.com/en/docs/constants/tradingconstants/dealproperties).
 This is a queued original skill, not already integrated.
+
+### D2.3 hosted check follow-up — process-owner diagnostic fixture
+
+Exact draft `d691366bbd737896fc53095d7613c47b0ffaf7a0` passed
+[APEX Windows integration](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52527368151),
+including the frontend-instance marker and all three browser smoke steps, and
+[research CI](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52527368116).
+The [Windows installer regression](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52527368033)
+passed default dependency audit but failed three collision fixtures: the
+test patched the globally shared subprocess.Popen, incorrectly intercepting
+the permitted read-only PowerShell ownership lookup. It had already reached
+the blocked-port branch. Reproduced all three failures locally by making the
+diagnostic use a real harmless child. The fixture now patches only the host's
+subprocess reference: any attempted APEX child or broker state still fails
+the test, while the diagnostic is permitted. Four extra cases exercise the
+bounded read-only owner lookup's success, timeout, unsuccessful exit and
+missing executable. Production code and UI build inputs are unchanged.
+
+Local result: 32 installer/port tests passed; full regression 899 passed,
+four optional skipped; compile, pip check and wheel build passed. Existing
+exact production source browser/build evidence retained; hosted verification
+of these stronger fixtures pending. Optional media remains quarantined.
