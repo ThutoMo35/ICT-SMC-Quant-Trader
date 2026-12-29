@@ -67,8 +67,9 @@ class BrokerManagerState:
         db_path = os.environ.get("ICTSMC_TELEMETRY_DB", str(Path.home() / ".ict_smc_quant" / "telemetry.sqlite3"))
         self.telemetry = telemetry_store or TelemetryStore(db_path)
         self.demo_ledger = DemoLedger(self.telemetry.path)
+        self._mt5_history_scope: str | None = None
         self._mt5_history_deals_seen: set[str] = set()
-        self._mt5_history_last_sync_epoch = 0.0
+        self._mt5_history_last_sync: dict[str, float] = {}
 
     def _record_snapshot(self, snapshot: dict | None) -> None:
         if not snapshot:
@@ -84,53 +85,132 @@ class BrokerManagerState:
                 unit="ms", raw={"latency": latency, "is_demo": snapshot.get("is_demo", False)},
             )
 
+    @staticmethod
+    def _mt5_snapshot_scope(config, snapshot, account) -> str:
+        """Bind the cached account metadata to the verified terminal identity."""
+        if (config is None or config.terminal != TerminalKind.MT5
+                or config.account_label != "demo" or not snapshot
+                or snapshot.get("terminal") != "MT5" or snapshot.get("is_demo") is not True
+                or str(snapshot.get("login")) != str(config.login)
+                or str(snapshot.get("server")).casefold() != config.server_name.casefold()
+                or str(getattr(account, "login", "")) != str(config.login)
+                or str(getattr(account, "server", "")).casefold() != config.server_name.casefold()
+                or not isinstance(snapshot.get("currency"), str) or not snapshot["currency"]
+                or getattr(account, "currency", None) != snapshot["currency"]):
+            raise PermissionError("MT5 snapshot scope unavailable or changed")
+        return stable_account_id("MT5", config.server_name, str(config.login))
+
+    def _reject_mt5_history_scope(self) -> None:
+        # Invalid scope invalidates the paired observation, never the broker's orders.
+        try:
+            self.mt5_adapter.disconnect()
+        except Exception:
+            self.mt5_adapter._connected = False
+        finally:
+            with self.lock:
+                self.mt5_snapshot = None
+        self.telemetry.record_operational_event(source="MT5", component="trade_history",
+            event_type="history_scope_changed", severity="warning",
+            detail="Demo identity or account currency unavailable or changed; history rejected")
+
     def _sync_mt5_closed_deals(self, mt5) -> None:
-        if not getattr(mt5, "history_deals_get", None):
+        # Serialize local pairing changes with the read, and pin a snapshot
+        # before touching broker history. The terminal itself is not atomic.
+        with self.mt5_lock:
+            self._sync_mt5_closed_deals_locked(mt5)
+
+    def _sync_mt5_closed_deals_locked(self, mt5) -> None:
+        if not callable(getattr(mt5, "history_deals_get", None)):
             return
-        now_epoch = time.time()
-        if now_epoch - self._mt5_history_last_sync_epoch < 30:
+        with self.lock:
+            config = self.mt5_config
+            snapshot = dict(self.mt5_snapshot) if self.mt5_snapshot else None
+        if config is None or snapshot is None:
             return
-        self._mt5_history_last_sync_epoch = now_epoch
+
+        def verified_scope():
+            try:
+                account = verify_demo_scope(mt5, config)
+                return self._mt5_snapshot_scope(config, snapshot, account)
+            except Exception as exc:
+                raise PermissionError("MT5 history scope unverifiable") from exc
+
+        try:
+            account_id = verified_scope()
+        except PermissionError:
+            self._reject_mt5_history_scope()
+            return
+
+        # Rate-limit each canonical account separately, using monotonic time.
+        # Keep only recent entries so the cache does not grow with pairings.
+        now_epoch = time.monotonic()
+        self._mt5_history_last_sync = {
+            key: value for key, value in self._mt5_history_last_sync.items()
+            if now_epoch - value < 30
+        }
+        if account_id in self._mt5_history_last_sync:
+            return
+        self._mt5_history_last_sync[account_id] = now_epoch
         now = datetime.now(timezone.utc)
         try:
-            deals = mt5.history_deals_get(now - timedelta(days=30), now)
+            try:
+                deals = mt5.history_deals_get(now - timedelta(days=30), now)
+            finally:
+                # A mismatched or unreadable terminal after the history call
+                # invalidates the entire batch, even if the read succeeded.
+                if verified_scope() != account_id:
+                    raise PermissionError("MT5 history scope changed")
+        except PermissionError:
+            self._mt5_history_last_sync.pop(account_id, None)
+            self._reject_mt5_history_scope()
+            return
         except Exception as exc:
             self.telemetry.record_operational_event(source="MT5", component="trade_history",
                 event_type="history_read_error", severity="warning", detail=type(exc).__name__)
             return
         if deals is None:
             return
+
+        # A single-scope optimization only. SQLite's account-and-ticket unique
+        # event key remains authoritative across switches and restarts.
+        if self._mt5_history_scope != account_id:
+            self._mt5_history_scope = account_id
+            self._mt5_history_deals_seen.clear()
         exits = (getattr(mt5, "DEAL_ENTRY_OUT", 1), getattr(mt5, "DEAL_ENTRY_OUT_BY", 3), getattr(mt5, "DEAL_ENTRY_INOUT", 2))
+        seen_in_batch = set()
         for deal in deals:
             if getattr(deal, "entry", None) not in exits:
                 continue
             ticket = str(getattr(deal, "ticket", ""))
-            if not ticket or ticket in self._mt5_history_deals_seen or not self.mt5_snapshot:
+            if not ticket:
                 continue
-            account = dict(self.mt5_snapshot)
-            deal_time = datetime.fromtimestamp(int(deal.time), timezone.utc).isoformat()
-            buy = getattr(mt5, "DEAL_TYPE_BUY", 0)
-            trade = {
-                "terminal": "MT5", "server": account["server"], "login": account["login"],
-                "broker_company": account["broker_company"], "currency": account["currency"],
-                "ticket": ticket, "position_id": str(getattr(deal, "position_id", "")),
-                "instrument": str(getattr(deal, "symbol", "unknown")),
-                "direction": "short" if getattr(deal, "type", None) == buy else "long",
-                "closed_at_utc": deal_time, "volume": float(getattr(deal, "volume", 0.0)),
-                "gross_pnl": float(getattr(deal, "profit", 0.0)),
-                "commission": float(getattr(deal, "commission", 0.0)) + float(getattr(deal, "fee", 0.0)),
-                "swap": float(getattr(deal, "swap", 0.0)), "funding": 0.0,
-                "costs_complete": False, "strategy_id": "unattributed", "source": "MT5_HISTORY_DEAL",
-            }
+            if ticket in self._mt5_history_deals_seen:
+                seen_in_batch.add(ticket)
+                continue
             try:
+                deal_time = datetime.fromtimestamp(int(deal.time), timezone.utc).isoformat()
+                buy = getattr(mt5, "DEAL_TYPE_BUY", 0)
+                trade = {
+                    "terminal": "MT5", "server": snapshot["server"], "login": snapshot["login"],
+                    "broker_company": snapshot["broker_company"], "currency": snapshot["currency"],
+                    "ticket": ticket, "position_id": str(getattr(deal, "position_id", "")),
+                    "instrument": str(getattr(deal, "symbol", "unknown")),
+                    "direction": "short" if getattr(deal, "type", None) == buy else "long",
+                    "closed_at_utc": deal_time, "volume": float(getattr(deal, "volume", 0.0)),
+                    "gross_pnl": float(getattr(deal, "profit", 0.0)),
+                    "commission": float(getattr(deal, "commission", 0.0)) + float(getattr(deal, "fee", 0.0)),
+                    "swap": float(getattr(deal, "swap", 0.0)), "funding": 0.0,
+                    "costs_complete": False, "strategy_id": "unattributed", "source": "MT5_HISTORY_DEAL",
+                }
                 self.telemetry.record_closed_trade(trade)
                 self._mt5_history_deals_seen.add(ticket)
-            except (TypeError, ValueError, KeyError):
+                seen_in_batch.add(ticket)
+            except (TypeError, ValueError, KeyError, AttributeError, OverflowError, OSError):
                 self.telemetry.record_operational_event(source="MT5", component="trade_history",
                     event_type="invalid_deal", severity="warning",
                     detail="Broker history deal failed telemetry validation",
-                    event_key="mt5-invalid-deal-" + ticket)
-
+                    event_key="mt5-invalid-deal-" + account_id + "-" + ticket)
+        self._mt5_history_deals_seen = seen_in_batch
 
     def pair_mt4(self) -> str:
         token = secrets.token_urlsafe(32)
@@ -197,6 +277,15 @@ class BrokerManagerState:
                 self.mt5_adapter.disconnect()
                 with self.lock:
                     self.mt5_snapshot = None
+                return
+            with self.lock:
+                cached = dict(self.mt5_snapshot) if self.mt5_snapshot else None
+            if cached is None:
+                return
+            try:
+                self._mt5_snapshot_scope(config, cached, account)
+            except PermissionError:
+                self._reject_mt5_history_scope()
                 return
             ping_us = int(getattr(terminal, "ping_last", 0) or 0)
             ping_ms = round(ping_us / 1000, 1)

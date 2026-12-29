@@ -34,7 +34,8 @@ Important limitations:
 The store provides Python methods for recording account snapshots, normalized closed trades and operational events, querying closed trades, and computing account-/strategy-scoped performance metrics. Cross-account and cross-currency P&L aggregation is deliberately prohibited.
 
 ## Data quality and privacy
-- SQLite writes are idempotent using event keys; duplicate heartbeats/deal tickets are ignored.
+- SQLite writes are idempotent using event keys; duplicate heartbeats/deal tickets are ignored **within the canonical account scope**, not globally.
+- MT5 history reads are throttled independently per terminal/server/login identity. The paired demo identity and cached deposit currency must match before and after the read. Detected changes discard the batch and invalidate the local snapshot; previously recorded rows remain untouched. The terminal API is not atomic, so this is not broker attestation.
 - Account login numbers are not written into raw JSON payloads. A deterministic pseudonymous account key is used to join observations for the same terminal/server/login.
 - Strategy attribution is never inferred from broker name, instrument, or magic number without an explicit mapping.
 - Missing costs remain marked incomplete; unknown is not treated as zero-cost evidence for promotion.

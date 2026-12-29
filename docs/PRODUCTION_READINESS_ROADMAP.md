@@ -2,6 +2,8 @@
 
 **Historical foundation tracking branch:** `feat/institutional-risk-validation`; current draft integration branch `research/cross-provider-risk-metrics`.
 **Current status:** adaptive trading and financial intelligence system under staged commissioning; not approved for broker demo order routing or live execution. See [deployment acceptance matrix](DEPLOYMENT_ACCEPTANCE_MATRIX.md) for current gates and advancement evidence.
+**Continuous development:** see the [D0–D6 milestone and continuous validation ledger](CONTINUOUS_DEVELOPMENT_MILESTONES.md). Final deployment remains on hold.
+
 **Operating rule:** keep this checklist current. A task is complete only when code, tests, documentation, CI evidence and integration status agree. A design note or placeholder does not count as implementation.
 
 ## Neural-network ecosystem: verified baseline
