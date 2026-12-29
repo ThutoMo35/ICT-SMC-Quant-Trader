@@ -1,4 +1,5 @@
 import {backendRequest} from "@/lib/backend";
+import {projectEpisodeReview} from "@/lib/episode-review";
 export const dynamic="force-dynamic";
 const noStore={"Cache-Control":"no-store"};
 const finite=(v:unknown)=>typeof v==="number"&&Number.isFinite(v);
@@ -35,7 +36,9 @@ export async function GET(request:Request){
      d.net_pnl_status!==(p.trade_count===0?"NO_TRADE_DATA":d.trades_with_incomplete_costs>0?"PARTIAL_COSTS_NOT_FINAL":"COMPLETE_REPORTED_COMPONENTS")||
      ![d.history_first_close_utc,d.history_last_close_utc].every(v=>v===null||typeof v==="string"))
    throw Error();
-  return Response.json({account_id:account,strategy_id:d.strategy_id,currency:d.currency,starting_equity:d.starting_equity,
+  const episode_review=projectEpisodeReview(d.episode_review);
+  if(tag!==null&&episode_review!==null)throw Error("Unverified strategy episode filter");
+  return Response.json({episode_review,account_id:account,strategy_id:d.strategy_id,currency:d.currency,starting_equity:d.starting_equity,
     starting_equity_source:d.starting_equity_source,evidence_basis:d.evidence_basis,net_pnl_status:d.net_pnl_status,
     history_first_close_utc:d.history_first_close_utc,history_last_close_utc:d.history_last_close_utc,
     unattributed_closed_records:d.unattributed_closed_records,reported_tag_closed_records:d.reported_tag_closed_records,

@@ -121,6 +121,16 @@ class TelemetryStore:
                 );
                 CREATE INDEX IF NOT EXISTS idx_ops_component_time
                     ON operational_events(component, observed_at_utc);
+                CREATE TABLE IF NOT EXISTS mt5_episode_reviews (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    account_id TEXT NOT NULL,
+                    currency TEXT NOT NULL,
+                    input_digest TEXT NOT NULL,
+                    history_end_utc TEXT NOT NULL,
+                    review_json TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_mt5_episode_account
+                    ON mt5_episode_reviews(account_id, currency, id);
             """)
 
     @contextmanager
@@ -216,6 +226,38 @@ class TelemetryStore:
                   int(costs_complete), strategy_id, attribution,
                   str(trade.get("source", terminal)), self._json(safe_trade)))
             return cur.rowcount == 1
+
+    def record_mt5_episode_review(self, account_id: str, currency: str, review: dict) -> bool:
+        """Persist immutable, account-scoped evidence when the input changes."""
+        if not re.fullmatch(r"acct-[a-f0-9]{24}",account_id) or not _known_currency(currency):
+            raise ValueError("Invalid episode review scope")
+        digest=review["input_sha256"]
+        if not re.fullmatch(r"[a-f0-9]{64}",digest) or review["execution_authorized"] is not False:
+            raise ValueError("Invalid episode review")
+        raw=json.dumps(review,sort_keys=True,separators=(",",":"),allow_nan=False)
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            previous=db.execute("SELECT input_digest FROM mt5_episode_reviews WHERE account_id=? AND currency=? ORDER BY id DESC LIMIT 1",(account_id,currency)).fetchone()
+            if previous and previous[0]==digest:
+                return False
+            db.execute("INSERT INTO mt5_episode_reviews(account_id,currency,input_digest,history_end_utc,review_json) VALUES(?,?,?,?,?)",
+                       (account_id,currency,digest,review["history_window_end_utc"],raw))
+            return True
+
+    @staticmethod
+    def _episode_projection(row):
+        if row is None:return None
+        data=json.loads(row[0])
+        keys=("skill_id","rule_version","status","history_window_start_utc","history_window_end_utc","input_sha256",
+              "reported_rows","duplicate_deals","invalid_trading_deals","nontrade_records","unmatched_positions",
+              "open_episodes","closed_episodes","scored_episodes","incomplete_closed_episodes","metrics",
+              "account_history_completeness_verified","strategy_attribution_verified","execution_authorized")
+        public={k:data[k] for k in keys}
+        if public["metrics"] is not None:
+            metric_keys=("episode_count","wins","losses","breakeven","win_rate","net_pnl","gross_pnl",
+                         "reported_costs","expectancy","profit_factor","profit_factor_status")
+            public["metrics"]={k:public["metrics"][k] for k in metric_keys}
+        return public
 
     def record_operational_event(self, *, source: str, component: str,
                                  event_type: str, severity: str = "info",
@@ -354,6 +396,13 @@ class TelemetryStore:
                 query += " AND strategy_id=?"
                 args.append(strategy_id)
             scoped = db.execute(query + " ORDER BY closed_at_utc, id", args).fetchall()
+            episode=None
+            # Reconstructed episodes are an account-level observed subset,
+            # never evidence of an existing strategy-tag selection.
+            if strategy_id is None and len(rows)==1:
+                episode=self._episode_projection(db.execute(
+                    "SELECT review_json FROM mt5_episode_reviews WHERE account_id=? AND currency=? ORDER BY id DESC LIMIT 1",
+                    (account_id,str(rows[0][0]))).fetchone())
         currencies = {str(row[0]) for row in rows}
         if len(currencies) > 1:
             raise ValueError("Account history contains multiple currencies; refusing mixed-currency metrics")
@@ -374,6 +423,7 @@ class TelemetryStore:
             "starting_equity": float(starting_equity),
             "starting_equity_source": "CALLER_SUPPLIED_UNVERIFIED",
             "evidence_basis": "PERSISTED_BROKER_CLOSED_RECORDS",
+            "episode_review": episode,
             "history_first_close_utc": timed[0][0].isoformat() if timed else None,
             "history_last_close_utc": timed[-1][0].isoformat() if timed else None,
             "unattributed_closed_records": sum(row["attribution_status"] == "unattributed" for row in scoped),

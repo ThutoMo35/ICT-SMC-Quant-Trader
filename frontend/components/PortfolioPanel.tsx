@@ -1,10 +1,11 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
+import type {EpisodeReview} from "@/lib/episode-review";
 
 type Account={account_id:string;currencies:string[];platforms:string[];closed_records:number;last_observed_utc:string|null};
 type Options={account_count:number;accounts:Account[]};
 type Metric={trade_count:number;wins:number;losses:number;win_rate:number|null;gross_pnl:number;net_pnl:number;total_costs:number;profit_factor:number|null;profit_factor_status:string;expectancy:number|null;average_win:number|null;average_loss:number|null;max_drawdown:number|null;max_drawdown_pct:number|null;sharpe_per_trade:number|null};
-type Result={account_id:string;strategy_id:string;currency:string;starting_equity:number;starting_equity_source:string;evidence_basis:string;net_pnl_status:string;history_first_close_utc:string|null;history_last_close_utc:string|null;unattributed_closed_records:number;reported_tag_closed_records:number;trades_with_incomplete_costs:number;strategy_attribution_verified:false;execution_authorized:false;performance:Metric};
+type Result={account_id:string;strategy_id:string;currency:string;starting_equity:number;starting_equity_source:string;evidence_basis:string;net_pnl_status:string;history_first_close_utc:string|null;history_last_close_utc:string|null;unattributed_closed_records:number;reported_tag_closed_records:number;trades_with_incomplete_costs:number;strategy_attribution_verified:false;execution_authorized:false;performance:Metric;episode_review:EpisodeReview|null};
 const fmt=(v:number|null)=>v===null?"Unavailable":v.toFixed(2);
 const pct=(v:number|null)=>v===null?"Unavailable":(100*v).toFixed(2)+"%";
 const pfReason:Record<string,string>={NO_TRADES:"No closed records",NO_LOSSES:"No losing records; ratio undefined",NO_WINS_OR_LOSSES:"No winning or losing records; ratio undefined"};
@@ -46,6 +47,7 @@ export default function PortfolioPanel({telemetry,summaryOnly=false}:{telemetry?
   finally{if(pending.current===c){pending.current=null;setBusy(false)}}
  }
  const p=result?.performance;
+ const ep=result?.episode_review, em=ep?.metrics;
  return <section>
  {telemetry?<dl>{fields.map(([key,label])=><div key={key}><dt>{label}</dt><dd>{String(telemetry[key]??"Unavailable")}</dd></div>)}</dl>:<p>Broker telemetry unavailable.</p>}
  {!summaryOnly&&<>
@@ -86,6 +88,14 @@ export default function PortfolioPanel({telemetry,summaryOnly=false}:{telemetry?
  <dt>Closed-record drawdown (supplied baseline)</dt><dd>{fmt(p.max_drawdown)} {result.currency} · {pct(p.max_drawdown_pct)}</dd>
  <dt>Trade-sample Sharpe (not annualized)</dt><dd>{fmt(p.sharpe_per_trade)}</dd>
  </dl>}
+ {filter==="all"&&<section aria-label="Observed MT5 trade episodes"><h4>Observed MT5 trade episodes</h4>
+ <p>Separate from closing-record metrics. Partial closes are reconciled into one flat-to-flat observed episode where possible. No verified strategy attribution or complete account history.</p>
+ {!ep?<p>Episode reconciliation unavailable; no completed trade score inferred.</p>:<>
+ <p>Archived 30-day history review: {ep.history_window_start_utc} to {ep.history_window_end_utc} (UTC) · {ep.status==="INVALID_BATCH"?"Invalid batch; no score":"Observed account subset"}</p>
+ <dl><dt>Reconstructed closed episodes</dt><dd>{ep.closed_episodes}</dd><dt>Scored episodes</dt><dd>{ep.scored_episodes}</dd><dt>Unscored closed episodes</dt><dd>{ep.incomplete_closed_episodes}</dd><dt>Open episodes</dt><dd>{ep.open_episodes}</dd><dt>Unmatched positions</dt><dd>{ep.unmatched_positions}</dd><dt>Nontrade records (not allocated to score)</dt><dd>{ep.nontrade_records}</dd><dt>Invalid trade records</dt><dd>{ep.invalid_trading_deals}</dd></dl>
+ {em?<dl><dt>Episode wins / losses / breakeven</dt><dd>{em.wins} / {em.losses} / {em.breakeven}</dd><dt>Episode win rate</dt><dd>{pct(em.win_rate)}</dd><dt>Observed episode net P&L</dt><dd>{fmt(em.net_pnl)} {result.currency}</dd><dt>Observed episode profit factor</dt><dd>{em.profit_factor===null?(em.profit_factor_status==="NO_WINS_OR_LOSSES"?"Undefined: no winning or losing episodes":"Undefined: no losing episodes"):fmt(em.profit_factor)}</dd><dt>Episode net expectancy</dt><dd>{fmt(em.expectancy)} {result.currency}</dd></dl>:<p>No scorable complete-component episodes; profitability unavailable.</p>}
+ <p>Only reported components of reconstructable episodes are scored; reversals, ambiguous allocations and incomplete costs remain unscored. Cash adjustments, spread/slippage comparison and execution lineage are not established.</p>
+ </>}</section>}
  <p>Cashflow-adjusted returns, intraday equity drawdown, annualized Sharpe, Sortino, Calmar, Kelly and verified strategy P&L are not established by these records. No execution authority.</p>
  </section>}
  </>}

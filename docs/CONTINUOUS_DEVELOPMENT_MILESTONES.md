@@ -11,9 +11,9 @@ controls is authorized by this ledger. No martingale.
 | D0 — baseline | Reproducible package, required hosted Windows installer/APEX/research CI, local prerequisites and actual build. | Verified v0.3.1 at `274d15a3938e76bbd77cb507cac3f8dde2d3e952`: 837 passed, four optional skipped, three required hosted workflows passed; optional media remains quarantined. Owner's isolated local build passed; local integration still blocked by occupied port 8766. |
 | D1 — backend correctness | Account/server-scoped history and identity, finite strict JSON, unambiguous performance states, concurrency and restart tests. | Engineering passed: D1.1 and D1.2 strict performance contract; exact follow-up f1f3a2e all three required hosted checks passed. |
 | D2 — frontend/backend coherence | Coherent deadlines and busy/stale status, validated portfolio baseline and account performance, native chart/coverage, port conflict preflight, real HTTP and browser tests. | D2.1 exact v0.3.4 hosted required checks passed. D2.2 exact c595f4f required hosted checks passed. D2.3 exact 664447d required hosted checks passed. D2.4 exact 968380b required hosted checks passed. Owner-side live runtime smoke remains open. |
-| D3 — source and broker readiness | Exact instrument/venue, six closed timeframes, UTC and gaps, quote freshness, cross-source discrepancies, news and session gates; native market service must actually return verified read-only evidence. | D3.1 causal precision-entry/session skill locally tested; hosted CI pending. Owner-side market service not yet observed running. |
+| D3 — source and broker readiness | Exact instrument/venue, six closed timeframes, UTC and gaps, quote freshness, cross-source discrepancies, news and session gates; native market service must actually return verified read-only evidence. | D3.1 exact f245074 required hosted CI passed. Owner-side market service not yet observed running; continue independent engineering. |
 | D4 — optimization and efficacy | Independently preregistered staged evaluation with purging/embargo, untouched final holdout, realistic costs, stress, adequate trade samples across regimes and robust risk metrics. | Not qualified; do not promote an unprofitable or unvalidated strategy. |
-| D5 — lifecycle and reconciliation | End-to-end simulated decision/risk/reservation/entry/protection/exit/recovery tests, immutable receipts and attributable actual demo evidence; zero unauthorized exposure. | Partial; supported fixture and read-only paths are not actual system-generated broker fills or proven forward profits. |
+| D5 — lifecycle and reconciliation | End-to-end simulated decision/risk/reservation/entry/protection/exit/recovery tests, immutable receipts and attributable actual demo evidence; zero unauthorized exposure. | Partial; first observed MT5 episode reconciliation skill locally tested. Actual system-generated broker fills, attribution and forward profitability unverified. |
 | D6 — deployment approval | Signed installer/update, local authentication, authorized remote TLS, recovery, actual demo and forward results, independent approval. | **On hold at owner direction; do not deploy.** |
 
 ## D1.1 — MT5 account-specific history synchronization
@@ -377,3 +377,70 @@ Remaining skill enhancements: validate source/bar identity and receipt
 lineage without silently blending conventions, reconcile complete trade
 episodes and attributable costs in canonical telemetry, then evaluate
 independent held-out performance, not a red/green count as trading efficacy.
+
+
+## D4/D5 cross-cutting skill — observed MT5 trade episodes
+
+D3.1 exact `f245074bd3637f4d8d08c3730c87299b4488ea1c` passed
+[APEX](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52560205812),
+[Windows installer](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52560205693),
+and [research CI](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52560205687).
+Native feed commissioning remains unavailable on the owner's PC; continue
+independent read-only scorecard engineering rather than assert a live data gate.
+
+**Executable skill:** `ict_smc.mt5_episode_reconciliation`, version
+`mt5-observed-episodes-v1`. Uses the very same account-verified 30-day
+`history_deals_get` batch as the existing MT5 history sync, including
+opening deals. No extra broker calls, orders, manual attribution, or separate
+database. The canonical telemetry SQLite store appends changed immutable
+review input digests and private episode lineage; identical consecutive
+input is idempotent, account and currency scoped. It never rewrites
+existing closing-record history or scores an incomplete batch as a
+full account. Reviews are dated archived observations, not current liquidity.
+
+The observed first opening must be an IN deal whose order matches the MT5
+position identifier, with exact symbol, valid millisecond clock, and
+positive finite volume. Additional opens and partial closes must reconcile
+volume from observed open exposure to flat. Deal ticket duplicates are
+deduplicated; conflicting tickets, ambiguous ordering, missing original
+opening, symbol mismatch or overclose invalidate the affected position.
+Reversals (INOUT) may reuse position identifiers, but close the old episode
+and open the opposite remainder as two distinct episodes. Combined reversal
+costs and close-by allocations are not guessed; those affected episodes
+are unscored. Missing broker profit, commission, swap or fee components
+are unscored, not zero. Separate financial adjustments are reported as
+nontrade records, not allocated to the sample. This reconstructs an observed
+subset only, and cannot prove that a broker supplied complete history or
+that a particular deal was generated by the trading system.
+See [MetaQuotes position properties](https://www.mql5.com/en/docs/constants/tradingconstants/positionproperties)
+and [deal properties](https://www.mql5.com/en/docs/constants/tradingconstants/dealproperties).
+
+Existing account-specific performance API and Portfolio expose a separately
+labeled latest observed episode review: exact historical window, counts of
+closed/scored/unscored/open/unmatched and nontrade/invalid, gross and net
+reported components, win/loss/breakeven, profit factor with explicit undefined
+state and expectancy. All metrics null if no scorable episodes. No raw
+tickets/position/account details in the public projection. Reported strategy
+filters do not receive an episode scorecard without verified attribution.
+We do not infer strategy ROI, true transaction costs, broker fill lineage,
+complete equity or annualized ratios from this sample.
+
+Test evidence: three failing baseline integration cases; fifteen new
+regressions passed, including actual existing sync → SQLite → performance
+path, a $30 and -$10 pair of partial exits with total commissions -$4
+reconstructed as one winning +$16 episode, and a closed long/new short
+reversal both unscored. Tests cover opening gaps, duplicate/conflicting
+tickets, costs, close-by, open episodes, unallocated cash events,
+wrong side/symbol/volume/time, same-millisecond ambiguity, account switching,
+restart idempotence and scope-change rejection. Full suite 939 passed,
+four optional skips; compile, pip check and v0.3.9 wheel passed. Production
+Next build passed. Actual HTTP through built Next and fake MT5 fixture
+returned historical closing-record net $15.50 (two records) and independently
+reconstructed one episode with reported net $13.50 including opening costs;
+tag filter, invalid equity and empty-account cases passed. Hosted browser
+checks now exercise the separate episode view; exact-head CI pending.
+These are synthetic engineering fixtures, not observed real broker wins.
+The frozen forward controls, protected scanner and independent risk governor
+are unchanged. Next: evidence-bound attribution and matching historical,
+hybrid, forward/paper and observed broker outcomes, with complete cost
+coverage. Final deployment remains held.

@@ -174,7 +174,15 @@ class BrokerManagerState:
             return
         if deals is None:
             return
-
+        # Same verified history response, including opening deals. No extra
+        # terminal call, no reconstruction across different account windows.
+        try:
+            from .mt5_episode_reconciliation import reconcile_observed_history
+            review=reconcile_observed_history(deals,account_id=account_id,start=now-timedelta(days=30),end=now)
+            self.telemetry.record_mt5_episode_review(account_id,snapshot["currency"],review)
+        except (ValueError,TypeError,KeyError,AttributeError,OverflowError,OSError,ArithmeticError):
+            self.telemetry.record_operational_event(source="MT5",component="trade_history",
+                event_type="episode_review_unavailable",severity="warning",detail="Observed trade episode review unavailable")
         # A single-scope optimization only. SQLite's account-and-ticket unique
         # event key remains authoritative across switches and restarts.
         if self._mt5_history_scope != account_id:

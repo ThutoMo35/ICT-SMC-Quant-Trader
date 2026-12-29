@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 import time
-from datetime import datetime,timezone
+from datetime import datetime,timezone,timedelta
 from types import SimpleNamespace as NS
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
@@ -69,21 +69,29 @@ def seed_portfolio_fixture(store):
     base=dict(terminal="MT5",server=CFG.server_name,login=CFG.login,broker_company="Fixture broker",
               currency="USD",is_demo=True)
     store.record_account_snapshot(base,{})
+    before=datetime.now(timezone.utc).replace(microsecond=0)-timedelta(days=2)
     def record(ticket, pnl, **extra):
         store.record_closed_trade(dict(base,ticket=ticket,instrument="EURUSD",
-            closed_at_utc="2026-12-25T01:00:00+00:00",gross_pnl=pnl)|extra)
-    record("portfolio-1",12,commission=-1,costs_complete=False)
-    record("portfolio-2",5,commission=-.5,costs_complete=False,strategy_id="reported-tag")
+            closed_at_utc=before.isoformat(),gross_pnl=pnl)|extra)
+    record("101",12,commission=-1,costs_complete=False,position_id="700",volume=.5)
+    record("102",5,commission=-.5,costs_complete=False,strategy_id="reported-tag",position_id="700",volume=.5)
     store.record_account_snapshot(dict(base,login="fixture-empty",currency="EUR"),{})
     store.record_account_snapshot(dict(base,login="fixture-mixed",currency="EUR"),{})
     record("portfolio-mixed",4,login="fixture-mixed",costs_complete=True)
+    def deal(ticket,entry,side,volume,profit,commission,offset):
+        t=int((before+timedelta(seconds=offset)).timestamp())
+        return NS(ticket=ticket,order=700,position_id=700,symbol="EURUSD",entry=entry,type=side,
+                  volume=volume,profit=profit,commission=commission,fee=0.,swap=0.,time=t,time_msc=t*1000)
+    return (deal(100,0,0,1,0,-2,-60),deal(101,1,1,.5,12,-1,0),deal(102,1,1,.5,5,-.5,1))
 
 
 def main():
     with tempfile.TemporaryDirectory(prefix="ict-risk-browser-fixture-") as directory:
         os.environ["ICTSMC_TASK_HISTORY_DB"]=str(Path(directory)/"tasks.sqlite3")
         state,api,handler=build_fixture(directory, account_risk_delay=6.5)
-        seed_portfolio_fixture(state.telemetry)
+        history=seed_portfolio_fixture(state.telemetry)
+        api.history_deals_get=lambda start,end:tuple(d for d in history if start.timestamp()<=d.time<=end.timestamp())
+        state._sync_mt5_closed_deals(api)
         server=ThreadingHTTPServer(("127.0.0.1",8765),handler)
         try:server.serve_forever()
         finally:server.server_close();state.tasks.close()
