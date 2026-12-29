@@ -149,7 +149,7 @@ def check_interactive(adapter,config,state_dir):
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="ict-smc-broker")
-    parser.add_argument("command", choices=("connect","check","diagnose","diagnose-mcp","native-prepare","native-verify","native-risk-prepare","native-risk-verify","native-check-prepare","native-check-verify"), nargs="?", default="connect")
+    parser.add_argument("command", choices=("connect","check","diagnose","diagnose-mcp","native-prepare","native-verify","native-risk-prepare","native-risk-verify","native-check-prepare","native-check-verify","native-service-install","native-service-status","native-service-run"), nargs="?", default="connect")
     parser.add_argument("--state-dir",type=Path,help="Local persistent check evidence directory (required for check)")
     parser.add_argument("--terminal-path", help="Exact MT5 executable path for credential-free IPC diagnosis")
     parser.add_argument("--timeout-ms", type=int, default=15000, help="IPC diagnostic timeout (1000–60000 ms)")
@@ -158,7 +158,33 @@ def main() -> None:
     parser.add_argument("--mt5-data-dir", type=Path, help="The intended MT5 File > Open Data Folder location")
     parser.add_argument("--common-dir", type=Path, help="MT5 common Files directory (defaults to APPDATA)")
     parser.add_argument("--challenge", help="One-shot native probe challenge")
+    parser.add_argument("--symbol",default="XAUUSD",help="Hypothetical service check symbol")
+    parser.add_argument("--side",choices=("buy","sell"),default="buy",help="Hypothetical service check direction")
     args = parser.parse_args()
+    if args.command in {"native-service-install","native-service-status","native-service-run"}:
+        from .native_mt5_probe import common_directory
+        from .native_adaptive_service import install,status,run
+        try:
+            common=args.common_dir or common_directory()
+            if args.command=="native-service-install":
+                if args.mt5_data_dir is None:parser.error("native-service-install requires --mt5-data-dir")
+                result=install(common,args.mt5_data_dir,server=input("Exact demo server: ").strip(),
+                               login=input("Demo account login: ").strip())
+            elif args.command=="native-service-status":
+                result=status(common)
+            else:
+                result=run(common,symbol=args.symbol,side=args.side)
+            print(json.dumps(result,indent=2))
+        except UnicodeError:
+            print("Native service: invalid file encoding; no trade authority.")
+            raise SystemExit(4)
+        except ValueError as exc:
+            print(f"Native service: {exc}; no trade authority.")
+            raise SystemExit(4)
+        except OSError:
+            print("Native service: local file unavailable; no trade authority.")
+            raise SystemExit(4)
+        raise SystemExit(0)
     if args.command in {"native-prepare","native-verify","native-risk-prepare","native-risk-verify","native-check-prepare","native-check-verify"}:
         from .native_mt5_probe import common_directory, prepare, verify
         try:

@@ -69,3 +69,5 @@ Sources: [closed-bar CopyRates semantics](https://www.mql5.com/en/docs/series/co
 [OrderCalcProfit](https://www.mql5.com/en/docs/trading/ordercalcprofit),
 [OrderCalcMargin](https://www.mql5.com/en/docs/trading/ordercalcmargin),
 [native OrderCheck](https://www.mql5.com/en/docs/trading/ordercheck).
+
+For repeated commissioning, use the [local native diagnostic service](MT5_NATIVE_ADAPTIVE_SERVICE.md) after a one-time start instead of copying individual challenges. It uses the same risk calculation and never dispatches orders.
