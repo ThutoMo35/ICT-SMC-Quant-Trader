@@ -204,3 +204,20 @@ Actual owner risk native receipt 0.2.2: compiler 0 errors/warnings; exact demo s
 At the owner's explicit direction, the active native check-only route now replaces the fixed 1x diagnostic gross ceiling with measured per-symbol adverse-move exposure, actual broker stop/margin values and account-conditioned lot ceilings. See [adaptive exposure policy](ADAPTIVE_EXPOSURE.md). The original fixture/legacy Python evidence remains reproducible and does not become a runtime trading route. Adaptive native compilation and actual measurements still need owner verification. No hard stop-loss/daily-loss/drawdown controls changed; strategy execution lots stay zero while unqualified.
 
 The adaptive source compiled on the actual owner terminal with zero errors and warnings. Manual chart invocation caused missing or expired results; an earlier run logged blocked_changed_before_check. The [native diagnostic service](MT5_NATIVE_ADAPTIVE_SERVICE.md) automates challenge handling after one local start; it refreshes a changed preflight at most three times before a native check, never after a called check. Native service compilation and actual owner response remain pending, no order authority.
+
+## Native service preflight and exit evidence
+
+The owner subsequently reported an actual demo-scoped background service
+heartbeat and successful native broker preflight after a pre-existing
+position was closed by the owner. The native OrderCheck return code was zero;
+the hypothetical gross exposure exceeded 1x under adaptive sizing. This
+verifies non-mutating terminal connectivity and check behavior, not a system
+order or independently authenticated fill. Risk-day baseline, full costs,
+quote freshness attestation, durable broker reservation and actual strategy
+execution remain unverified. A subsequent Journal review confirmed the
+owner's manual close, not a TP execution; historical quote-side trigger
+evidence remains missing. The new [exit audit](BROKER_EXIT_AUDIT.md) consumes
+local export evidence without inferring a broker defect or placing trades.
+See [reference bot audit](research/2026-12-29-reference-forex-bot-audit.md)
+for comparative findings; no candidate is promoted. Work packages 7–9
+remain subject to their acceptance gates.

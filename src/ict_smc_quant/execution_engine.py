@@ -5,7 +5,7 @@ from threading import RLock
 from math import isfinite
 from .reservations import ReservationBook
 from .risk_boundary import Proposal
-from .order_simulation import Quote, spread_exceeds
+from .order_simulation import Quote, spread_exceeds, liquidation_price, protection_crossings
 
 @dataclass(frozen=True)
 class Intent:
@@ -152,14 +152,13 @@ class ExecutionEngine:
     def _protect(self, i, entry, stop, q):
         oid = i.order_id
         buy = i.proposal.side == "buy"
-        mark = q.bid if buy else q.ask
+        mark = liquidation_price(i.proposal.side, q.bid, q.ask)
         favorable, adverse, risk_cash=self._excursions[oid]
         p=i.proposal
         observed_r=(1 if buy else -1)*(mark-entry)*p.quantity*p.multiplier*p.fx_to_account/risk_cash
         favorable=max(favorable,observed_r);adverse=max(adverse,-observed_r)
         self._excursions[oid]=(favorable,adverse,risk_cash)
-        stopped = mark <= stop if buy else mark >= stop
-        targeted = mark >= i.target if buy else mark <= i.target
+        stopped, targeted = protection_crossings(p.side, q.bid, q.ask, stop=stop, target=i.target)
         if stopped or targeted:
             price = mark if stopped else i.target
             net = self._book.settle(oid, q.at, price, self._cost)
