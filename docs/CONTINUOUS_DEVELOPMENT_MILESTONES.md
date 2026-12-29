@@ -10,7 +10,7 @@ controls is authorized by this ledger. No martingale.
 |---|---|---|
 | D0 — baseline | Reproducible package, required hosted Windows installer/APEX/research CI, local prerequisites and actual build. | Verified v0.3.1 at `274d15a3938e76bbd77cb507cac3f8dde2d3e952`: 837 passed, four optional skipped, three required hosted workflows passed; optional media remains quarantined. Owner's isolated local build passed; local integration still blocked by occupied port 8766. |
 | D1 — backend correctness | Account/server-scoped history and identity, finite strict JSON, unambiguous performance states, concurrency and restart tests. | Active. Engineering passed: D1.1 and D1.2 strict performance contract; exact follow-up f1f3a2e all three required hosted checks passed. |
-| D2 — frontend/backend coherence | Coherent deadlines and busy/stale status, validated portfolio baseline and account performance, native chart/coverage, port conflict preflight, real HTTP and browser tests. | D2.1 locally tested; hosted verification pending. Portfolio and actual local smoke remain pending. |
+| D2 — frontend/backend coherence | Coherent deadlines and busy/stale status, validated portfolio baseline and account performance, native chart/coverage, port conflict preflight, real HTTP and browser tests. | D2.1 exact v0.3.4 hosted required checks passed. D2.2 account performance Portfolio locally tested; hosted verification pending. Native chart, port preflight and actual owner-side smoke remain open. |
 | D3 — source and broker readiness | Exact instrument/venue, six closed timeframes, UTC and gaps, quote freshness, cross-source discrepancies, news and session gates; native market service must actually return verified read-only evidence. | Partial; owner-side market service not yet observed running. |
 | D4 — optimization and efficacy | Independently preregistered staged evaluation with purging/embargo, untouched final holdout, realistic costs, stress, adequate trade samples across regimes and robust risk metrics. | Not qualified; do not promote an unprofitable or unvalidated strategy. |
 | D5 — lifecycle and reconciliation | End-to-end simulated decision/risk/reservation/entry/protection/exit/recovery tests, immutable receipts and attributable actual demo evidence; zero unauthorized exposure. | Partial; supported fixture and read-only paths are not actual system-generated broker fills or proven forward profits. |
@@ -149,3 +149,52 @@ timed out, with another request waiting on the lock.
 These are isolated synthetic broker fixtures, no local terminal commissioning
 or trading authority. A native call can still remain blocked; we do not attempt
 to forcefully cancel it or fabricate a new heartbeat. Final release is on hold.
+
+## D2.2 — account-specific performance in Portfolio
+
+The Portfolio cockpit previously only showed telemetry counts; the backend
+performance endpoint had no connected frontend request. The new read-only
+account chooser enumerates pseudonymous account scopes from actual persistent
+snapshots and closed records (including trade-only accounts), with platform,
+currency, observed time and record count. It never exposes login/server or raw
+deal data. At most the latest 100 accounts are listed, with total count shown.
+
+The user must choose an account and enter a finite positive starting equity
+in the same account currency. Mixed or unknown currencies are rejected;
+switching accounts clears the supplied baseline and result. All reported
+records, unattributed-only, or an exact reported strategy tag may be selected.
+The fixed local frontend proxy validates the expected account, baseline,
+filter, numeric result and evidence statuses; changes to the request scope
+invalidate any pending/displayed result. There is no order or verified strategy
+attribution authority.
+
+The report gives closing-record time range, sample count, win/loss/breakeven,
+gross and partial-cost net P&L, costs, profit factor and its undefined reason,
+expectancy, average win/loss, closed-record drawdown and nonannualized
+trade-sample Sharpe. Reported tags are separated from unattributed records,
+without asserting they are system-generated. Observed closing records may be
+partial closing deals; there is no cashflow-complete equity history. Do not
+infer account return, annualized risk-adjusted ratios, Kelly or true strategy
+profitability. Missing data is explicitly unavailable, not zero.
+
+Historical seconds with UTC offsets are normalized before sorting and the
+reported history interval is UTC; timezone-missing records invalidate the
+performance calculation instead of distorting drawdown. Incomplete costs
+retain their existing evidence status. Unknown accounts return 404, known empty
+accounts return explicit NO_TRADE_DATA, and ambiguous/nonfinite baselines are
+rejected. No trades, no losing records and losses-only remain distinct.
+
+Evidence: three failing baseline tests reproduced; six new backend cases
+cover account isolation, trade-only/empty/mixed, reported tag counts, chronology,
+unknown currency and duplicate parameters. Full Python suite 888 passed, four
+optional skipped, compile, package consistency and wheel build passed. Next
+production build passed. Actual built Next proxy against seeded FAKE broker
+telemetry returned three account choices, 15.50 USD reported net of two partial
+cost winning records, 11.00 USD for unattributed-only, and explicit NO_TRADE_DATA
+for the known empty account. Mixed and unknown account or invalid baseline
+requests rejected. Hosted browser assertions exercise explicit baseline,
+account/filter switching, zero/undefined/mixed evidence; exact CI pending.
+
+This fixture is not actual demo strategy P&L. Continuous matched historical,
+forward/hybrid and attributable broker scorecard work remains ongoing. No live
+orders or deployment authorized.

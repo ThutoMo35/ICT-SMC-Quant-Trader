@@ -74,3 +74,23 @@ Net P&L based on partial reported costs retains PARTIAL_COSTS_NOT_FINAL.
 Non-finite trade inputs, overflow and invalid equity are rejected; the HTTP response
 serializer never publishes NaN or Infinity. Closed-trade drawdown is not intraday
 marked-to-market drawdown. Sharpe per trade uses net cash outcomes, not annualized returns.
+
+### Account-specific Portfolio
+
+The local dashboard's Portfolio cockpit reads /api/telemetry/accounts and
+/api/telemetry/performance through a fixed same-host backend proxy. Account
+options use pseudonymous canonical IDs and include accounts observed only
+through closed records; latest recorded snapshot is not a current connection.
+The account list is bounded to the latest 100 with total count, platform,
+currency, observation time and record count. No login or server is projected.
+
+Select an observed account, enter the starting equity for its observed history
+and optionally filter by unattributed records or an exact recorded strategy tag.
+Changing account clears equity and previous results; changing any filter cancels
+the superseded request and clears its results. The baseline is caller supplied,
+not official. Historical broker closing records may be partial deals and
+reported tags do not prove system-generated execution. Known-empty and unknown
+history, mixed/unknown currency, incomplete costs and undefined profit factor
+are distinct. UTC-offset timestamps are normalized for chronological metrics;
+timezone-missing records are rejected. No current or annualized return,
+intraday drawdown or verified strategy return is inferred from incomplete data.

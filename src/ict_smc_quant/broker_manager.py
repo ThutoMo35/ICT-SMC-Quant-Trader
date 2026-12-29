@@ -507,8 +507,12 @@ def make_handler(state: BrokerManagerState):
                     self._json(503, {"error":"Packaged validation evidence unavailable"})
             elif path == "/api/telemetry/summary":
                 self._json(200, state.telemetry.summary())
+            elif path == "/api/telemetry/accounts":
+                self._json(200, state.telemetry.account_options())
             elif path == "/api/telemetry/performance":
-                query = parse_qs(urlparse(self.path).query)
+                query = parse_qs(urlparse(self.path).query, keep_blank_values=True)
+                if set(query) - {"account_id", "starting_equity", "strategy_id"} or any(len(v)!=1 for v in query.values()):
+                    return self._json(400, {"error": "Unambiguous performance query required"})
                 account_id = query.get("account_id", [""])[0]
                 equity_text = query.get("starting_equity", [""])[0]
                 if not account_id or not equity_text:

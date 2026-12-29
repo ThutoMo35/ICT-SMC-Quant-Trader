@@ -11,12 +11,24 @@ from contextlib import contextmanager
 from datetime import datetime, timezone, timedelta
 import hashlib
 import json
+import re
 from math import isfinite
 from pathlib import Path
 import sqlite3
 from typing import Any
 
 from .risk_metrics import ClosedTrade, performance_metrics, validate_starting_equity
+
+
+def _known_currency(value: str) -> bool:
+    return bool(re.fullmatch(r"[A-Za-z0-9]{1,12}",value)) and value.casefold() not in {"unknown","unverified"}
+
+
+def _reported_close_time(row) -> datetime:
+    value = datetime.fromisoformat(row["closed_at_utc"])
+    if value.tzinfo is None:
+        raise ValueError("Closing-record timestamp lacks timezone")
+    return value.astimezone(timezone.utc)
 
 
 def utc_now() -> str:
@@ -256,7 +268,7 @@ class TelemetryStore:
     def summary(self) -> dict:
         with self._connect() as db:
             trade_count = db.execute("SELECT COUNT(*) FROM closed_trades").fetchone()[0]
-            account_count = db.execute("SELECT COUNT(DISTINCT account_id) FROM account_snapshots").fetchone()[0]
+            account_count = db.execute("SELECT COUNT(*) FROM (SELECT account_id FROM account_snapshots UNION SELECT account_id FROM closed_trades)").fetchone()[0]
             snapshot_count = db.execute("SELECT COUNT(*) FROM account_snapshots").fetchone()[0]
             ops_count = db.execute("SELECT COUNT(*) FROM operational_events").fetchone()[0]
             unattrib = db.execute("SELECT COUNT(*) FROM closed_trades WHERE attribution_status='unattributed'").fetchone()[0]
@@ -273,6 +285,53 @@ class TelemetryStore:
             "data_status": "NO_BROKER_DATA_YET" if snapshot_count == 0 and trade_count == 0 else "OBSERVED_DATA",
         }
         return result
+
+    def account_options(self) -> dict:
+        """Bounded, identity-redacted account choices from persisted telemetry.
+
+        Includes accounts with closing-deal records but no account snapshot.
+        Currency differences remain visible; no broker login/server is exposed.
+        """
+        with self._connect() as db:
+            db.execute("BEGIN")
+            count = db.execute("SELECT COUNT(*) FROM (SELECT account_id FROM account_snapshots "
+                               "UNION SELECT account_id FROM closed_trades)").fetchone()[0]
+            rows = db.execute("""
+                WITH observations AS (
+                    SELECT account_id, observed_at_utc, 0 AS closed_record FROM account_snapshots
+                    UNION ALL
+                    SELECT account_id, observed_at_utc, 1 AS closed_record FROM closed_trades
+                )
+                SELECT account_id, SUM(closed_record) AS closed_records, MAX(observed_at_utc) AS last_observed_at
+                FROM observations GROUP BY account_id
+                ORDER BY MAX(observed_at_utc) DESC, account_id LIMIT 100
+                """).fetchall()
+            accounts = []
+            for row in rows:
+                account_id = row["account_id"]
+                currencies = db.execute(
+                    "SELECT currency FROM account_snapshots WHERE account_id=? "
+                    "UNION SELECT currency FROM closed_trades WHERE account_id=? ORDER BY currency",
+                    (account_id, account_id),
+                ).fetchall()
+                currency_values = {str(r[0]) for r in currencies}
+                platforms = db.execute(
+                    "SELECT terminal FROM account_snapshots WHERE account_id=? "
+                    "UNION SELECT terminal FROM closed_trades WHERE account_id=?",
+                    (account_id, account_id),
+                ).fetchall()
+                platform_values = {str(r[0]).upper() for r in platforms}
+                try:
+                    observed = datetime.fromisoformat(row["last_observed_at"])
+                    last_observed = observed.astimezone(timezone.utc).isoformat() if observed.tzinfo else None
+                except (TypeError, ValueError, OverflowError):
+                    last_observed = None
+                accounts.append({"account_id": account_id,
+                                 "currencies": sorted({v if _known_currency(v) else "UNKNOWN" for v in currency_values}),
+                                 "platforms": sorted({v if v in ("MT4","MT5") else "UNKNOWN" for v in platform_values}),
+                                 "closed_records": row["closed_records"],
+                                 "last_observed_utc": last_observed})
+        return {"account_count": count, "accounts": accounts}
 
     def performance_for_account(self, account_id: str, starting_equity: float,
                                 strategy_id: str | None = None) -> dict:
@@ -295,17 +354,32 @@ class TelemetryStore:
                 query += " AND strategy_id=?"
                 args.append(strategy_id)
             scoped = db.execute(query + " ORDER BY closed_at_utc, id", args).fetchall()
-        trades = self._rows_to_trades(scoped)
-        incomplete = sum(not row["costs_complete"] for row in scoped)
         currencies = {str(row[0]) for row in rows}
         if len(currencies) > 1:
             raise ValueError("Account history contains multiple currencies; refusing mixed-currency metrics")
+        currency = next(iter(currencies), None)
+        if not currency or not _known_currency(currency):
+            raise ValueError("Account currency unavailable")
+        # Preserve time direction even if existing imported records used an
+        # offset rather than UTC. Do not compute a drawdown from ambiguous time.
+        timed = sorted(((_reported_close_time(row), row) for row in scoped),
+                       key=lambda item: (item[0], item[1]["id"]))
+        scoped = [row for _, row in timed]
+        trades = self._rows_to_trades(scoped)
+        incomplete = sum(not row["costs_complete"] for row in scoped)
         return {
             "account_id": account_id,
             "strategy_id": strategy_id or "all",
-            "currency": next(iter(currencies), None),
+            "currency": currency,
             "starting_equity": float(starting_equity),
             "starting_equity_source": "CALLER_SUPPLIED_UNVERIFIED",
+            "evidence_basis": "PERSISTED_BROKER_CLOSED_RECORDS",
+            "history_first_close_utc": timed[0][0].isoformat() if timed else None,
+            "history_last_close_utc": timed[-1][0].isoformat() if timed else None,
+            "unattributed_closed_records": sum(row["attribution_status"] == "unattributed" for row in scoped),
+            "reported_tag_closed_records": sum(row["attribution_status"] == "attributed" for row in scoped),
+            "strategy_attribution_verified": False,
+            "execution_authorized": False,
             "performance": asdict(performance_metrics(trades, starting_equity)),
             "trades_with_incomplete_costs": incomplete,
             "net_pnl_status": "PARTIAL_COSTS_NOT_FINAL" if incomplete else ("COMPLETE_REPORTED_COMPONENTS" if trades else "NO_TRADE_DATA"),

@@ -64,10 +64,26 @@ def build_fixture(directory, *, account_risk_delay=0.0):
     return state,api,FixtureHandler
 
 
+def seed_portfolio_fixture(store):
+    """Known synthetic closed-record history for browser verification only."""
+    base=dict(terminal="MT5",server=CFG.server_name,login=CFG.login,broker_company="Fixture broker",
+              currency="USD",is_demo=True)
+    store.record_account_snapshot(base,{})
+    def record(ticket, pnl, **extra):
+        store.record_closed_trade(dict(base,ticket=ticket,instrument="EURUSD",
+            closed_at_utc="2026-12-25T01:00:00+00:00",gross_pnl=pnl)|extra)
+    record("portfolio-1",12,commission=-1,costs_complete=False)
+    record("portfolio-2",5,commission=-.5,costs_complete=False,strategy_id="reported-tag")
+    store.record_account_snapshot(dict(base,login="fixture-empty",currency="EUR"),{})
+    store.record_account_snapshot(dict(base,login="fixture-mixed",currency="EUR"),{})
+    record("portfolio-mixed",4,login="fixture-mixed",costs_complete=True)
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="ict-risk-browser-fixture-") as directory:
         os.environ["ICTSMC_TASK_HISTORY_DB"]=str(Path(directory)/"tasks.sqlite3")
         state,api,handler=build_fixture(directory, account_risk_delay=6.5)
+        seed_portfolio_fixture(state.telemetry)
         server=ThreadingHTTPServer(("127.0.0.1",8765),handler)
         try:server.serve_forever()
         finally:server.server_close();state.tasks.close()
