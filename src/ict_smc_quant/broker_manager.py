@@ -5,7 +5,7 @@ The browser UI binds only to 127.0.0.1. MT4 must be a demo account and pair
 using a one-time-displayed token stored in the OS keychain.
 """
 from __future__ import annotations
-import json, secrets, threading, time
+import json, re, secrets, threading, time
 from math import isfinite
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -24,7 +24,7 @@ from .broker_risk_preview import preview as broker_risk_preview, _tick
 from .broker_account_risk import capture_account_risk
 from .broker_detection import account_detection
 from .task_manager import TaskManager
-from .workstation import historical_chart
+from .workstation import historical_chart, native_chart
 from .demo_readiness import readiness
 from .temporal import session_schedule
 
@@ -484,9 +484,26 @@ def make_handler(state: BrokerManagerState):
                 self.wfile.write(body)
             elif path == "/api/chart":
                 try:
-                    self._json(200, historical_chart())
-                except (ValueError, OSError):
-                    self._json(503, {"error":"Bundled historical chart unavailable"})
+                    query=parse_qs(urlparse(self.path).query,keep_blank_values=True,
+                                   strict_parsing=True,max_num_fields=3)
+                except ValueError:
+                    return self._json(400,{"error":"Invalid chart query"})
+                if not query or query=={"source":["bundled"]}:
+                    try:
+                        return self._json(200,historical_chart())
+                    except (ValueError,OSError):
+                        return self._json(503,{"error":"Bundled historical chart unavailable"})
+                if (set(query)!={"source","symbol","timeframe"} or query["source"]!=["native"]
+                    or any(len(v)!=1 for v in query.values())
+                    or not re.fullmatch(r"[A-Za-z0-9._#:+-]{1,80}",query["symbol"][0])
+                    or query["timeframe"][0] not in {"D1","H4","H1","M30","M15","M1"}):
+                    return self._json(400,{"error":"Exact native symbol and timeframe required"})
+                try:
+                    return self._json(200,native_chart(query["symbol"][0],query["timeframe"][0]))
+                except LookupError:
+                    return self._json(404,{"error":"Selected native series unavailable"})
+                except (ImportError,OSError,ValueError,TypeError,OverflowError,AttributeError):
+                    return self._json(503,{"error":"Native market archive unavailable or invalid"})
             elif path == "/api/tasks":
                 query = parse_qs(urlparse(self.path).query)
                 try:

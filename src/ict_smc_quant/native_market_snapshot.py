@@ -143,16 +143,14 @@ def verify(common,nonce,*,now=None,state_dir=None):
     with used.open("x",encoding="ascii") as f:json.dump({"challenge":nonce,"receipt_sha256":digest,"order_authority":False},f)
     return meta
 
-def review_market_archive(common,*,now=None):
-    """Read already-consumed local receipts, validate hash/scope, summarize latest by series.
-    Historical quote freshness is never current freshness or proof of UTC mapping.
-    No raw bars/prices or account identity are returned to the UI.
-    """
+def _scan_market_archive(common,*,now=None,chart_key=None):
+    """One bounded hash/scope validation path for summaries and selected charts."""
     import re
     common=_safe_path(common,directory=True)
-    _,server,login=service._scope(common)
+    scope=service._scope(common);_,server,login=scope
     now=int(time.time() if now is None else now)
     latest={};invalid=0;other=0;valid=0;paths=[]
+    chosen=None;ambiguous=False
     for path in common.glob("ICTSMC_native_market_*.consumed"):
         match=re.fullmatch(r"ICTSMC_native_market_([a-f0-9]{32})\.consumed",path.name)
         if match:paths.append(match[1])
@@ -169,16 +167,52 @@ def review_market_archive(common,*,now=None):
                 raise ValueError("market archive hash mismatch")
             issued=int(r[-1]);observed=int(rows[7])
             if not 0<issued<=now+5 or not issued-5<=observed<=min(now+5,issued+TTL_SECONDS):raise ValueError("market archive time mismatch")
-            meta,_=_parse_market(common,nonce,r,rows,digest,now=max(issued,observed))
+            meta,bars=_parse_market(common,nonce,r,rows,digest,now=max(issued,observed))
             valid+=1
             key=(meta["symbol"],meta["timeframe"])
             selected={k:meta[k] for k in ("symbol","timeframe","requested_bars","closed_bars","series_status","nonuniform_bar_intervals","local_observed_utc","quote_status","server_time_mapping_verified")}
             if key not in latest or latest[key]["local_observed_utc"]<selected["local_observed_utc"]:latest[key]=selected
+            if key==chart_key:
+                if chosen is None or observed>chosen[0]:
+                    chosen=(observed,meta,bars);ambiguous=False
+                elif observed==chosen[0] and digest!=chosen[1]["receipt_sha256"]:
+                    ambiguous=True
         except (OSError,UnicodeError,TypeError,ValueError,IndexError,OverflowError):invalid+=1
-    return {"status":"local_market_archive_observed" if valid and not invalid else "market_archive_missing_or_incomplete",
+    if service._scope(common)!=scope:raise ValueError("market archive scope changed during review")
+    summary={"status":"local_market_archive_observed" if valid and not invalid else "market_archive_missing_or_incomplete",
             "validated_receipts":valid,"invalid_receipts":invalid,"other_scope_ignored":other,
             "series":list(latest[key] for key in sorted(latest)),"archive_completeness_verified":False,
             "current_quote_verified":False,"time_mapping_verified":False,"execution_authorized":False}
+    return summary,chosen,ambiguous
+
+def review_market_archive(common,*,now=None):
+    """Review consumed receipts; summary never returns raw bars or account identity."""
+    return _scan_market_archive(common,now=now)[0]
+
+def archived_chart(common,*,symbol,tf,now=None):
+    """Return only the exact selected native series, with raw server-time labels.
+
+    The archive is local and unattested; historical receipt freshness cannot
+    establish current quotes, strategy eligibility, or an exchange-volume feed.
+    """
+    now=int(time.time() if now is None else now)
+    summary,chosen,ambiguous=_scan_market_archive(common,now=now,chart_key=(symbol,tf))
+    if summary["invalid_receipts"] or ambiguous:raise ValueError("market archive invalid or ambiguous")
+    if chosen is None:raise LookupError("selected market series unavailable")
+    observed,meta,bars=chosen
+    if not bars:raise LookupError("selected market series has no closed bars")
+    if observed>now:raise ValueError("market archive observation in future")
+    return {"symbol":symbol,"timeframe":tf,"source":"Local MT5 demo archive (unattested)",
+            "source_type":"local_native_unattested","venue":"MT5 demo broker (configured local scope)",
+            "digest":meta["receipt_sha256"],"total_rows":len(bars),"requested_bars":meta["requested_bars"],
+            "series_status":meta["series_status"],"nonuniform_bar_intervals":meta["nonuniform_bar_intervals"],
+            "observed_at_utc":meta["local_observed_utc"],"observation_age_seconds":now-observed,
+            "quote_status_at_observation":meta["quote_status"],"current_quote_verified":False,
+            "server_time_mapping_verified":False,"strategy_data_eligible":False,
+            "time_basis":"BROKER_SERVER_RAW_UNVERIFIED","volume_type":"MT5_TICK_VOLUME",
+            "live":False,"execution_authorized":False,"premium_discount":{"status":"unavailable"},
+            "bars":[{"timestamp":str(b["server_open_raw"]),"open":b["open"],"high":b["high"],
+                     "low":b["low"],"close":b["close"],"volume":b["tick_volume"]} for b in bars[-192:]]}
 
 def _prior(common,token,now):
     queue=_safe_path(common/QUEUE)

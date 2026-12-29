@@ -10,7 +10,7 @@ controls is authorized by this ledger. No martingale.
 |---|---|---|
 | D0 — baseline | Reproducible package, required hosted Windows installer/APEX/research CI, local prerequisites and actual build. | Verified v0.3.1 at `274d15a3938e76bbd77cb507cac3f8dde2d3e952`: 837 passed, four optional skipped, three required hosted workflows passed; optional media remains quarantined. Owner's isolated local build passed; local integration still blocked by occupied port 8766. |
 | D1 — backend correctness | Account/server-scoped history and identity, finite strict JSON, unambiguous performance states, concurrency and restart tests. | Engineering passed: D1.1 and D1.2 strict performance contract; exact follow-up f1f3a2e all three required hosted checks passed. |
-| D2 — frontend/backend coherence | Coherent deadlines and busy/stale status, validated portfolio baseline and account performance, native chart/coverage, port conflict preflight, real HTTP and browser tests. | D2.1 exact v0.3.4 hosted required checks passed. D2.2 exact c595f4f required hosted checks passed. D2.3 port preflight and supervised frontend identity locally passed; exact hosted verification pending. Native chart and actual owner-side smoke remain open. |
+| D2 — frontend/backend coherence | Coherent deadlines and busy/stale status, validated portfolio baseline and account performance, native chart/coverage, port conflict preflight, real HTTP and browser tests. | D2.1 exact v0.3.4 hosted required checks passed. D2.2 exact c595f4f required hosted checks passed. D2.3 exact 664447d required hosted checks passed. D2.4 native archive chart implemented, locally verified; hosted verification and actual owner-side smoke remain open. |
 | D3 — source and broker readiness | Exact instrument/venue, six closed timeframes, UTC and gaps, quote freshness, cross-source discrepancies, news and session gates; native market service must actually return verified read-only evidence. | Partial; owner-side market service not yet observed running. |
 | D4 — optimization and efficacy | Independently preregistered staged evaluation with purging/embargo, untouched final holdout, realistic costs, stress, adequate trade samples across regimes and robust risk metrics. | Not qualified; do not promote an unprofitable or unvalidated strategy. |
 | D5 — lifecycle and reconciliation | End-to-end simulated decision/risk/reservation/entry/protection/exit/recovery tests, immutable receipts and attributable actual demo evidence; zero unauthorized exposure. | Partial; supported fixture and read-only paths are not actual system-generated broker fills or proven forward profits. |
@@ -272,3 +272,50 @@ Local result: 32 installer/port tests passed; full regression 899 passed,
 four optional skipped; compile, pip check and wheel build passed. Existing
 exact production source browser/build evidence retained; hosted verification
 of these stronger fixtures pending. Optional media remains quarantined.
+
+
+## D2.4 — exact native market archive chart
+
+D2.3 follow-up exact `664447dc5623af87ce70358ebe857f51d06a9442` passed
+[Windows installer](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52536134529),
+[APEX](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52536134275),
+and [research CI](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52536134215).
+Optional media is still excluded. No owner-side startup inferred.
+
+The old chart always returned bundled BTCUSDT, even with an explicit native
+symbol or timeframe request. Ten baseline HTTP regressions reproduced this
+false fallback. The chart now exposes the existing bounded, read-only
+consumed-receipt validator for the exact selected native symbol and timeframe,
+sharing the validation path with the redacted archive summary. It checks
+receipt hash, server/login scope before and after review, historical clock
+and closed OHLC fields; corrupted receipts or conflicting latest timestamps
+fail closed. Missing or other-scope series return 404, malformed requests
+400, invalid/unavailable archives 503. There is no implicit BTC substitution.
+The newest exact observation is used without combining older bars; at most
+192 candles displayed (full receipt coverage counts retained). Archive reads
+do not write challenges, contact the broker, or expose raw account identity,
+quote values, path, token or nonce.
+
+The APEX selector explicitly separates bundled historical BTCUSDT from local
+MT5 demo archive and offers only recorded native series. The Next proxy
+validates and projects requested symbol/timeframe, finite OHLC, bounds,
+chronology and evidence semantics; no unknown fields are forwarded. Changing
+source or selection clears the previous chart, and late responses cannot
+overwrite the new selection. Selected native candles show receipt digest,
+archived observation UTC, age at review, requested/observed count, gaps and
+historical quote status. Raw broker candle timestamps are explicitly **not
+UTC**; native volume is tick volume, not exchange-traded volume. No current
+quote freshness, UTC mapping, strategy eligibility, derived premium/discount
+zones, or order authority is asserted. The original bundled chart retains
+its clearly historical BTCUSDT/timeframe and existing confirmed PD ranges.
+
+Local evidence: full suite 912 passed, four optional skipped; newest-receipt
+selection added afterward and independently passed (14 new chart regressions
+in total). Compile, pip check, wheel v0.3.7 and production Next build passed.
+Real built Next proxy and isolated native receipt fixture returned a three-bar
+partial XAUUSD H1 chart, exact receipt and raw timestamps, 192 bundled BTCUSDT
+bars, and rejected absent series, duplicate parameters, client path and unknown
+source. Hosted browser test now exercises native selection, partial coverage,
+no BTC fallback, outage clearing and recovery. Exact hosted CI pending.
+Owner's new MT5 market service is not observed running; this adds a working
+view of eligible archive receipts, not a live feed or deployment approval.

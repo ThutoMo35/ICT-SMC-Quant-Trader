@@ -1,6 +1,8 @@
 """Bounded read-only workstation evidence; never an order or quote route."""
 from datetime import datetime, timezone
 from functools import lru_cache
+import os
+from pathlib import Path
 from .replay import _bundled_rows, parse_binance_usdm_klines
 from .execution_diagnostic import run
 from .risk_metrics import ClosedTrade, probability_of_ruin
@@ -13,10 +15,20 @@ def historical_chart():
     from .structure_context import structure
     pd=structure(bars,as_of=bars[-1].received_at).get("premium_discount",{})
     return {"symbol":"BTCUSDT","timeframe":"M15","source":"Bundled historical Binance USDT-M fixture",
+            "source_type":"bundled_historical","venue":"Binance USDT-M","time_basis":"UTC","volume_type":"TRADED_BASE_VOLUME",
             "digest":batch.content_sha256,"total_rows":len(batch.bars),"live":False,
             "execution_authorized":False,"premium_discount":pd,"pd_as_of":bars[-1].received_at.isoformat(),"bars":[{"timestamp":b.timestamp.isoformat(),
             "open":b.open,"high":b.high,"low":b.low,"close":b.close,"volume":b.volume}
             for b in bars]}
+
+def native_chart(symbol, timeframe):
+    from .native_mt5_probe import common_directory
+    from .native_market_snapshot import archived_chart
+    override=os.environ.get("ICTSMC_NATIVE_COMMON_DIR")
+    if not override and os.name!="nt":raise FileNotFoundError("native archive not configured")
+    common=Path(override) if override else common_directory()
+    if not common.is_absolute():raise ValueError("invalid archive location")
+    return archived_chart(common,symbol=symbol,tf=timeframe)
 
 def synthetic_monte_carlo():
     diagnostic = run()
