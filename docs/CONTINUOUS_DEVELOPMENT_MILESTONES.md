@@ -86,3 +86,28 @@ forward and hybrid tests. Prioritize market-structure/session, trade/exit risk v
 cost-aware evaluation and adaptive calibration. No duplicated engines or model promotion
 without independent evidence. Repository content and licenses must be reviewed before reuse.
 This is queued follow-on work, not a claim of operational skill integration.
+
+### D1.2 hosted check follow-up — risk browser fixture timing
+
+Exact commit `2786dc73592411f311b632887929bdd3eac3a272` passed the required
+Windows installer and research workflows and the 19-cockpit command-center
+browser smoke step. A separate browser risk fixture wait timed out; its
+response predicate ignored non-200 responses. Against the unchanged fake
+broker host, six delayed HTTP valuation requests produced five HTTP 200
+responses and one HTTP 400 fail-closed rejection. The fake quote generator
+could advance the tick timestamp after the production code captured its
+validation clock, or change the tick halfway through a receipt.
+
+The positive quiet-market fixture now refreshes a synthetic tick before
+each serialized POST and holds it unchanged during that operation. The browser
+smoke checks the exact requested action and reports non-200 responses rather
+than timing out waiting for success. Production stale, future, changed quote
+and permission checks are unchanged; this is only test infrastructure.
+
+Evidence: 46 targeted risk/fixture tests passed, full Python regression 879
+passed and four optional skipped, compile and dependency check passed, Next.js
+production build passed. Seven actual HTTP requests through the built frontend
+and fake MT5 backend completed successfully (inventory, three spaced valuations,
+account risk, combined blocked decision and check-only receipt). Chromium's
+cloud binary was absent and its download failed; hosted real-browser verification
+of this follow-up is pending. No actual broker connection or order.

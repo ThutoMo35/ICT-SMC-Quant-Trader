@@ -15,45 +15,53 @@ from ict_smc_quant.broker_detection import account_detection
 from http.server import ThreadingHTTPServer
 
 
+def build_fixture(directory):
+    """Construct a fake broker and local HTTP handler with stable per-request quotes."""
+    state=BrokerManagerState(TelemetryStore(Path(directory)/"telemetry.sqlite3"))
+    api=FakeAPI()
+    api.account.trade_allowed=True;api.account.trade_expert=True
+    api.account.leverage=100;api.account.company="Fixture broker"
+    api.POSITION_TYPE_BUY=0;api.POSITION_TYPE_SELL=1
+    api.DEAL_TYPE_BUY=0;api.DEAL_TYPE_SELL=1;api.DEAL_TYPE_BALANCE=2
+    api.account.margin=20.
+    api.TRADE_ACTION_DEAL=1;api.ORDER_TIME_GTC=0
+    api.ORDER_FILLING_FOK=0;api.ORDER_FILLING_IOC=1;api.ORDER_FILLING_RETURN=2
+    api.info.trade_exemode=2;api.info.filling_mode=1
+    def check(request):
+        fields=dict(order=0,position=0,position_by=0,expiration=0,stoplimit=0.,price=0.)
+        fields.update(request)
+        return NS(retcode=0,request=NS(**fields),balance=10000.,equity=9999.,profit=-1.,margin=30.,margin_free=9969.,margin_level=33330.)
+    api.order_check=check
+    api.positions_get=lambda:(NS(ticket=11,symbol="EURUSD.a",type=0,volume=.01,price_open=1.1999,sl=1.199,tp=1.203),)
+    api.orders_get=lambda:()
+    api.history_deals_get=lambda *_:()
+    api.shutdown=lambda:None
+    state.mt5_config=CFG;state.mt5_adapter._connected=True;state.mt5_adapter._mt5=api
+    state.mt5_snapshot={"terminal":"MT5","server":CFG.server_name,"login":CFG.login,
+                        "broker_company":"Fixture broker","currency":"USD","balance":10000.,"equity":10000.,
+                        "free_margin":9980.,"leverage":100,"is_demo":True,"received_epoch":time.time(),
+                        "heartbeat_interval_ms":5000,"observed_at_utc":datetime.now(timezone.utc).isoformat(),
+                        "broker_detection":account_detection(api,api.account,api.terminal_info())}
+    base_handler=make_handler(state)
+
+    class FixtureHandler(base_handler):
+        def do_POST(self):
+            # A positive fixture represents a quiet market during one operation.
+            # Refresh BEFORE the production handler captures its clock; never
+            # change the fake tick mid-receipt or let a status poll mutate it.
+            # The real broker code still checks actual future/stale/changed ticks.
+            with state.mt5_lock:
+                api.tick.time_msc=int(time.time()*1000)-50
+                super().do_POST()
+
+    return state,api,FixtureHandler
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="ict-risk-browser-fixture-") as directory:
         os.environ["ICTSMC_TASK_HISTORY_DB"]=str(Path(directory)/"tasks.sqlite3")
-        state=BrokerManagerState(TelemetryStore(Path(directory)/"telemetry.sqlite3"))
-        api=FakeAPI()
-        api.account.trade_allowed=True;api.account.trade_expert=True
-        api.account.leverage=100;api.account.company="Fixture broker"
-        api.POSITION_TYPE_BUY=0;api.POSITION_TYPE_SELL=1
-        api.DEAL_TYPE_BUY=0;api.DEAL_TYPE_SELL=1;api.DEAL_TYPE_BALANCE=2
-        api.account.margin=20.
-        api.TRADE_ACTION_DEAL=1;api.ORDER_TIME_GTC=0
-        api.ORDER_FILLING_FOK=0;api.ORDER_FILLING_IOC=1;api.ORDER_FILLING_RETURN=2
-        api.info.trade_exemode=2;api.info.filling_mode=1
-        def check(request):
-            fields=dict(order=0,position=0,position_by=0,expiration=0,stoplimit=0.,price=0.)
-            fields.update(request)
-            return NS(retcode=0,request=NS(**fields),balance=10000.,equity=9999.,profit=-1.,margin=30.,margin_free=9969.,margin_level=33330.)
-        api.order_check=check
-        api.positions_get=lambda:(NS(ticket=11,symbol="EURUSD.a",type=0,volume=.01,price_open=1.1999,sl=1.199,tp=1.203),)
-        api.orders_get=lambda:()
-        api.history_deals_get=lambda *_:()
-        def tick(_):
-            now=int(time.time()*1000)
-            if abs(now-api.tick.time_msc)>2000:api.tick.time_msc=now
-            return api.tick
-        api.symbol_info_tick=tick
-        api.shutdown=lambda:None
-        original=state.evaluate_demo_candidate
-        def evaluate(inputs,*,check_only=False):
-            api.tick.time_msc=int(time.time()*1000)
-            return original(inputs,check_only=check_only)
-        state.evaluate_demo_candidate=evaluate
-        state.mt5_config=CFG;state.mt5_adapter._connected=True;state.mt5_adapter._mt5=api
-        state.mt5_snapshot={"terminal":"MT5","server":CFG.server_name,"login":CFG.login,
-                            "broker_company":"Fixture broker","currency":"USD","balance":10000.,"equity":10000.,
-                            "free_margin":9980.,"leverage":100,"is_demo":True,"received_epoch":time.time(),
-                            "heartbeat_interval_ms":5000,"observed_at_utc":datetime.now(timezone.utc).isoformat(),
-                            "broker_detection":account_detection(api,api.account,api.terminal_info())}
-        server=ThreadingHTTPServer(("127.0.0.1",8765),make_handler(state))
+        state,api,handler=build_fixture(directory)
+        server=ThreadingHTTPServer(("127.0.0.1",8765),handler)
         try:server.serve_forever()
         finally:server.server_close();state.tasks.close()
 
