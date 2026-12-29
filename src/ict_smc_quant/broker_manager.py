@@ -534,6 +534,16 @@ def make_handler(state: BrokerManagerState):
                 self._json(200, state.telemetry.summary())
             elif path == "/api/telemetry/accounts":
                 self._json(200, state.telemetry.account_options())
+            elif path == "/api/telemetry/paper-coverage":
+                if urlparse(self.path).query:
+                    return self._json(400, {"error":"Paper coverage accepts no query parameters"})
+                try:
+                    result=state.telemetry.paper_decision_coverage()
+                    if len(result["groups"])>256:
+                        raise ValueError("paper coverage exceeds display bound")
+                except (ValueError,TypeError,OverflowError,sqlite3.Error,OSError):
+                    return self._json(503,{"error":"Paper coverage unavailable or exceeds report bound"})
+                self._json(200,result)
             elif path == "/api/telemetry/paper-performance":
                 if urlparse(self.path).query:
                     return self._json(400, {"error":"Paper performance accepts no query parameters"})

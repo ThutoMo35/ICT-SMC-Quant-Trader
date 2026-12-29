@@ -18,10 +18,16 @@ from ict_smc_quant.unified_runtime import UnifiedRuntime
 from ict_smc_quant.runtime_feed import RuntimeFeed
 from ict_smc_quant.interoperability import EventEnvelope
 from ict_smc_quant.paper_review import explain_decision
+from ict_smc_quant.telemetry import TelemetryStore
 parser=argparse.ArgumentParser(description='Observe a fresh public-data paper decision; no order routing')
 parser.add_argument('--data-dir', type=Path, required=True, help='Authorized local provider JSON snapshots with explicit symbol and timeframe names')
 parser.add_argument('--output',type=Path,required=True,help='Local receipt JSON, not raw market data')
+parser.add_argument('--telemetry-db',type=Path,help='Optional local simulation evidence ledger')
+parser.add_argument('--cohort-id',default='UNSPECIFIED',help='Declared prospective cohort, required when recording coverage')
 args=parser.parse_args()
+if args.telemetry_db is not None and (not args.cohort_id.strip() or args.cohort_id=='UNSPECIFIED'):
+ parser.error('an explicit cohort ID is required for persistent coverage')
+telemetry=TelemetryStore(args.telemetry_db) if args.telemetry_db is not None else None
 P=args.data_dir.resolve()
 def load(sym,tf):return json.loads((P/f'{sym}_{tf}.json').read_text())
 def ms(x):return datetime.fromtimestamp(int(x)/1000,timezone.utc)
@@ -81,13 +87,13 @@ def observation(sym):
  qty=min((start*.005)/(volatility+entry*.0006),start/entry)
  reserve=entry*.0006*qty;book=book_usdt if crypto else book_usd;acc='PAPER_USDT' if crypto else 'PAPER_USD';currency='USDT' if crypto else 'USD'
  proposal=Proposal(acc,side,entry,stop,qty,1.,1.,reserve,entry*qty)
- runtime=UnifiedRuntime(book,sym,venue,quote_currency=currency,account_currency=currency,max_spread=max(spread,mid*.0001),round_trip_cost=reserve)
+ runtime=UnifiedRuntime(book,sym,venue,quote_currency=currency,account_currency=currency,max_spread=max(spread,mid*.0001),round_trip_cost=reserve,evidence_mode="PROSPECTIVE_PAPER",cohort_id=args.cohort_id,telemetry=telemetry)
  ev=EventEnvelope('market_data_receipt','public_provider',sym,venue,'15m',now,{'data_hashes':digest,'quote_hash':sha(q)})
  feed=RuntimeFeed(runtime)
  # There is no independently promoted model for these series. Forecast deliberately
  # abstains, rather than constructing a bullish number to force a fill.
  result=feed.closed_bars(FeedEvent(ev),bar,now=now,forecast=lambda *_:[],rates=[],proposal=proposal,target=target,require_top_down=True,higher_timeframes=htf,horizon_bars=4)
- return dict(out,status=result['status'],reason=result['trace']['reason'],trade_validation=result['trade_validation'],trace=result['trace'],paper_review=explain_decision(result),orders=len([e for e in runtime.engine.events if e.state=='pending']),forecast_qualified=False)
+ return dict(out,status=result['status'],reason=result['trace']['reason'],trade_validation=result['trade_validation'],trace=result['trace'],paper_review=explain_decision(result),orders=len([e for e in runtime.engine.events if e.state=='pending']),forecast_qualified=False,paper_cycle_persistence=result['paper_cycle_persistence'],paper_cycle_receipt_id=result.get('paper_cycle_receipt',{}).get('receipt_id'))
 observed=[]
 for sym in ['BTCUSDT','ETHUSDT','XRPUSDT','EURUSD','XAUUSD']:
  try:observed.append(observation(sym))

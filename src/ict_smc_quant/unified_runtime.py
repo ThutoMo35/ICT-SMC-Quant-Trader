@@ -29,6 +29,7 @@ from .scanner import scan_bars
 from .structure_context import safe_top_down_context, precision_entry_context
 from .risk_metrics import pretrade_validation_metrics, simulated_trade_validation_metrics
 from . import paper_attribution as attribution
+from . import paper_coverage as coverage
 
 STEP = timedelta(minutes=15)
 MAX_MODELS = 8
@@ -124,7 +125,9 @@ class UnifiedRuntime:
                   "session_profile":session_profile(now,crypto=self.venue=="BINANCE_FUTURES_USDM"),
                   "event_ids": [], "weights": {}}
         trace = {"as_of": now.isoformat(), "bar_open": last.timestamp.isoformat(),
-                 "regime": shock["regime"], "setup_ids": [], "scan_ran": False, "model_count": 0,
+                 "regime": shock["regime"], "session": result["session_profile"]["session"],
+                 "setup_ids": [], "scan_ran": False, "model_count": 0,
+                 "forecast_called":False,"forecast_member_count":None,
                  "execution_authorized": False}
 
         def finish(status, reason):
@@ -134,6 +137,47 @@ class UnifiedRuntime:
                 result.update(assess(bars, as_of=now, outcomes=self.outcomes, cost_bps=cost_bps, higher_timeframes=higher_timeframes))
             self.last = now
             result.update(status=status, trace=dict(trace, status=status, reason=reason))
+            if self._telemetry is not None:
+                try:
+                    profile=dict(runtime_version=version,python_source_sha256=attribution.python_source_sha256(),
+                        strategy="ict_smc" if strategy_rule is None else "ict_smc+"+strategy_rule,
+                        cost_bps=cost_bps,side=proposal.side,horizon_bars=horizon_bars,
+                        risk_limits=asdict(self.book._limits),max_spread=self.engine._max_spread,
+                        simulator_fixed_round_trip_cost=self.engine._cost,quote_currency=self.quote_currency,
+                        account_currency=self.account_currency,
+                        protection=dict(trailing_distance=trailing_distance,breakeven_after=breakeven_after,
+                            trailing_activation=trailing_activation,trailing_step=trailing_step),
+                        required_gates=dict(top_down=require_top_down,valid_zone=require_valid_zone,session=require_session_affinity,
+                            crosscheck=require_crosscheck,footprint=require_footprint,precision=require_precision_entry,
+                            macro=require_macro_evidence,weekday=require_day_affinity,pd=require_pd_array,ote=require_ote,
+                            fx_model=require_fx_model_review,entropy=require_entropy_review),
+                        optional_context=dict(directional=directional_context is not None,h4=h4_reference is not None,
+                            higher_timeframes=higher_timeframes is not None,macro=macro_calendar is not None,
+                            footprint=footprint_window is not None,model_pool=model_pool_history is not None,
+                            fx_friction=fx_friction is not None),
+                        crosscheck_tolerance_bps=crosscheck_tolerance_bps,max_normalized_entropy=max_normalized_entropy,
+                        max_normalized_disagreement=max_normalized_disagreement)
+                    if type(cost_bps) not in (int,float) or not isfinite(cost_bps) or cost_bps<0:
+                        raise ValueError("invalid coverage cost")
+                    cycle=coverage.make_receipt(runtime=self,bars=bars,now=now,trace=result["trace"],
+                        policy=profile,decision_id=trace.get("decision_receipt_id") if status=="paper_pending" else None)
+                    inserted=self._telemetry.record_paper_cycle(cycle)
+                    result["paper_cycle_receipt"]=cycle
+                    result["paper_cycle_persistence"]="recorded" if inserted else "already_recorded"
+                    if not inserted and status=="paper_pending":
+                        raise ValueError("duplicate accepted cycle")
+                except (ValueError,TypeError,sqlite3.Error,OSError,OverflowError,AttributeError,KeyError):
+                    result["paper_cycle_persistence"]="unavailable"
+                    result.pop("paper_cycle_receipt",None)
+                    if status=="paper_pending":
+                        # Only the newly created local simulation intent is
+                        # withdrawn; its durable decision remains unresolved.
+                        oid=trace["selected_id"]
+                        self.engine.cancel(oid,now)
+                        self.issued.pop(oid,None)
+                        result.update(status="abstain",trace=dict(trace,status="abstain",reason="paper_cycle_persistence_failed"))
+            else:
+                result["paper_cycle_persistence"]="not_configured"
             result["trade_validation"]=pretrade_validation_metrics(result,proposal,target,last,now)
             return result
 
@@ -293,8 +337,10 @@ class UnifiedRuntime:
         vector = market_vector(shock)
 
         # Trusted local numeric adapter only. An invalid member invalidates the whole ensemble.
+        trace["forecast_called"]=True
         try:
             estimates = list(islice(forecast(bars, now), MAX_MODELS + 1))
+            trace["forecast_member_count"]=len(estimates)
         except Exception:
             return finish("abstain", "forecast_error")
         try:
@@ -306,6 +352,7 @@ class UnifiedRuntime:
         trace["model_count"] = len(estimates)
         try:
             model_version,members=attribution.models(estimates)
+            trace["validated_model_version"]=model_version
             strategy="ict_smc" if strategy_rule is None else "ict_smc+"+strategy_rule
             policy=dict(runtime_version=version,scanner_rule_version=candidate.rule_version,
                 python_source_sha256=attribution.python_source_sha256(),strategy=strategy,cost_bps=cost_bps,

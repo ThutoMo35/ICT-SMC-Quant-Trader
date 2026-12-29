@@ -140,3 +140,42 @@ does not imply independent or comparable chronological periods merely because
 a label matches. The operator must still verify data provenance, independence,
 costs and out-of-sample validity before evaluating a strategy. No broker
 authority, automated trade, portfolio return or deployment approval is implied.
+
+### Completed paper decision coverage (v0.3.13)
+
+With an explicitly configured `TelemetryStore`, the serialized runtime records
+each completed evaluation: safety-blocked, abstained, rejected or accepted.
+It seals the exact primary input digest, observation clock, declared policy,
+forecast and scanner availability, mode, cohort, account scope and market
+context. A skipped scan has `candidate_count=null` (not zero); a skipped or
+failed forecast has no member count. Only an observed empty scan or returned
+empty forecast is counted as such. A validated model identity is recorded
+only after its inputs pass scope and timing checks.
+
+`TelemetryStore.paper_decision_coverage()` reports attempts by exact declared
+policy and context, scanner and forecast attempts/skips, observed empty
+results, accepted intents, risk-rejections, status and reason counts.
+It refuses inconsistent or oversized histories. Identical retries cannot
+inflate coverage, and inconsistent retries are rejected. Accepted attempts
+link to an existing canonical paper decision, never create a fill or a P&L
+label. If coverage cannot persist for a newly reserved simulated intent, that
+intent is withdrawn; its durable decision receipt remains unresolved. The
+report explicitly counts decisions without linked coverage (including older
+versions). Other failed coverage writes remain visible in the runtime result
+but cannot be retrospectively inferred from the database. Invalid inputs
+rejected before a runtime evaluation completes are also outside this
+denominator. This is not complete opportunity coverage, an abstention
+accuracy estimate, or a counterfactual missed-profit calculation.
+
+`scripts/prospective_paper_observation.py --telemetry-db PATH --cohort-id ID ...`
+can record future genuine completed decision observations in a separately
+chosen local ledger; it identifies them as `PROSPECTIVE_PAPER`. An explicit
+cohort ID is required when persisting. Earlier sealed observations are not
+backfilled, and this does not change the separate frozen prospective benchmark
+protocol or promote any model. No simulated entry is forced to obtain a result.
+
+The Python loopback backend also exposes read-only GET
+`/api/telemetry/paper-coverage` (no query parameters); it returns only aggregate
+coverage, explicitly rejects more than 256 groups, and returns 503 for
+corruption/unavailability rather than a misleading empty report. APEX
+coverage display is a subsequent integration step.

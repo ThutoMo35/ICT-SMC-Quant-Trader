@@ -19,6 +19,7 @@ from typing import Any
 
 from .risk_metrics import ClosedTrade, performance_metrics, validate_starting_equity
 from . import paper_attribution as paper
+from . import paper_coverage as coverage
 
 
 def _known_currency(value: str) -> bool:
@@ -144,6 +145,12 @@ class TelemetryStore:
                     decision_receipt_id TEXT NOT NULL UNIQUE REFERENCES paper_decisions(receipt_id),
                     receipt_json TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS paper_cycles (
+                    receipt_id TEXT PRIMARY KEY,
+                    attempt_key TEXT NOT NULL UNIQUE,
+                    decision_receipt_id TEXT UNIQUE REFERENCES paper_decisions(receipt_id),
+                    receipt_json TEXT NOT NULL
+                );
             """)
 
     @contextmanager
@@ -193,6 +200,53 @@ class TelemetryStore:
             db.execute("INSERT INTO paper_outcomes VALUES (?,?,?)",
                        (receipt["receipt_id"],receipt["decision_receipt_id"],raw))
             return True
+
+    def record_paper_cycle(self,receipt: dict) -> bool:
+        """Append completed runtime coverage; exact repeated attempts are idempotent."""
+        raw=coverage.verify(receipt);key=coverage.attempt_key(receipt)
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            linked=receipt["decision_receipt_id"]
+            if linked is not None:
+                row=db.execute("SELECT receipt_json FROM paper_decisions WHERE receipt_id=?",(linked,)).fetchone()
+                if row is None:
+                    raise ValueError("missing linked paper decision")
+                d=json.loads(row["receipt_json"]);paper.verify_decision(d);coverage.verify_link(receipt,d)
+            row=db.execute("SELECT receipt_json FROM paper_cycles WHERE attempt_key=?",(key,)).fetchone()
+            if row is not None:
+                if row["receipt_json"]!=raw:
+                    raise ValueError("conflicting paper cycle attempt")
+                return False
+            db.execute("INSERT INTO paper_cycles VALUES (?,?,?,?)",(receipt["receipt_id"],key,linked,raw))
+            return True
+
+    def paper_decision_coverage(self, *, max_attempts=20000) -> dict:
+        """Report completed cycles, not opportunity counts or inferred trade outcomes."""
+        if type(max_attempts) is not int or not 1<=max_attempts<=20000:
+            raise ValueError("invalid cycle report bound")
+        with self._connect() as db:
+            db.execute("BEGIN")
+            rows=db.execute("""SELECT c.*,d.receipt_json AS decision FROM paper_cycles c
+                LEFT JOIN paper_decisions d ON d.receipt_id=c.decision_receipt_id
+                ORDER BY c.attempt_key LIMIT ?""",(max_attempts+1,)).fetchall()
+            uncovered=db.execute("""SELECT COUNT(*) FROM paper_decisions d LEFT JOIN paper_cycles c
+                ON d.receipt_id=c.decision_receipt_id WHERE c.receipt_id IS NULL""").fetchone()[0]
+        if len(rows)>max_attempts:
+            raise ValueError("paper cycle report exceeds bound")
+        verified=[]
+        for row in rows:
+            r=json.loads(row["receipt_json"]);coverage.verify(r)
+            if (r["receipt_id"]!=row["receipt_id"] or coverage.attempt_key(r)!=row["attempt_key"]
+                or r["decision_receipt_id"]!=row["decision_receipt_id"]):
+                raise ValueError("paper cycle index integrity failure")
+            if r["decision_receipt_id"] is not None:
+                if row["decision"] is None:
+                    raise ValueError("paper cycle link unavailable")
+                d=json.loads(row["decision"]);paper.verify_decision(d);coverage.verify_link(r,d)
+            verified.append(r)
+        result=coverage.summarize(verified)
+        result["accepted_decisions_without_cycle_receipt"]=uncovered
+        return result
 
     def paper_performance(self, *, max_decisions=20000) -> dict:
         """Read separate exact-scope scorecards, never an assumed equity curve."""
