@@ -9,7 +9,7 @@ controls is authorized by this ledger. No martingale.
 | Step | Engineering and evidence gate | Current status (2026-12-29) |
 |---|---|---|
 | D0 — baseline | Reproducible package, required hosted Windows installer/APEX/research CI, local prerequisites and actual build. | Verified v0.3.1 at `274d15a3938e76bbd77cb507cac3f8dde2d3e952`: 837 passed, four optional skipped, three required hosted workflows passed; optional media remains quarantined. Owner's isolated local build passed; local integration still blocked by occupied port 8766. |
-| D1 — backend correctness | Account/server-scoped history and identity, finite strict JSON, unambiguous performance states, concurrency and restart tests. | Active. Scoped MT5 history regression implemented; local tests passed; exact-head hosted CI pending. Strict performance JSON/finite baselines remain open. |
+| D1 — backend correctness | Account/server-scoped history and identity, finite strict JSON, unambiguous performance states, concurrency and restart tests. | Active. D1.1 exact v0.3.2 hosted required checks passed. D1.2 strict performance validation implemented; hosted confirmation pending. |
 | D2 — frontend/backend coherence | Coherent deadlines and busy/stale status, validated portfolio baseline and account performance, native chart/coverage, port conflict preflight, real HTTP and browser tests. | Partial. Actual local smoke test not yet passed. |
 | D3 — source and broker readiness | Exact instrument/venue, six closed timeframes, UTC and gaps, quote freshness, cross-source discrepancies, news and session gates; native market service must actually return verified read-only evidence. | Partial; owner-side market service not yet observed running. |
 | D4 — optimization and efficacy | Independently preregistered staged evaluation with purging/embargo, untouched final holdout, realistic costs, stress, adequate trade samples across regimes and robust risk metrics. | Not qualified; do not promote an unprofitable or unvalidated strategy. |
@@ -38,8 +38,8 @@ Local D1.1 evidence: six failing targeted regressions reproduced on the baseline
 all eleven new scoped-history regression cases passed after the fix, including
 the already-passing restart control. Related broker/telemetry tests: 25 passed.
 Full Python suite: 848 passed, four optional skips; compile and pip check passed.
-Hosted Windows installer, APEX browser and research-engine checks are pending
-for the new draft commit. These are fixture tests, not actual MT5 commissioning.
+Hosted Windows installer, APEX browser and research-engine checks passed
+for exact v0.3.2 commit 076056fdb05add12eafbae659c0bac207cabdd5a. These are fixture tests, not actual MT5 commissioning.
 
 ## Continuous testing and comparison (cross-cutting D4/D5)
 
@@ -61,3 +61,28 @@ for the new draft commit. These are fixture tests, not actual MT5 commissioning.
 
 Local and hosted evidence must be appended as verified; an implementation or a
 commit alone does not pass a milestone.
+
+
+## D1.2 — strict performance scorecard contract
+
+Finite positive caller baseline, strict JSON, null with explicit profit-factor status,
+known-empty versus unknown account, finite cost and P&L arithmetic and a single read
+snapshot for account-scoped trade metrics. Report incomplete costs as incomplete.
+No-trade metrics must not suggest demonstrated zero risk or profitability.
+Baseline: 19 failing and 8 passing targeted cases. After the fix, 30 new cases passed; full suite 878 passed, four optional skips. Compile, dependency consistency and wheel build passed. Hosted exact-head checks pending; no broker fills or profitability proof.
+
+## Trading skills workstream (owner direction, 2026-12-29)
+
+Review these references as sources of design ideas, not executable instructions:
+[wshobson/agents quantitative trading](https://github.com/wshobson/agents/tree/main/plugins/quantitative-trading/skills),
+[HKUDS/Vibe-Trading strategy generation](https://github.com/HKUDS/Vibe-Trading/blob/main/agent/src/skills/strategy-generate/SKILL.md),
+[CaseMark quant-model skills](https://github.com/CaseMark/skills/tree/main/skills/finance/building-quantitative-trading-models),
+[SKE-Labs trading skill template](https://github.com/SKE-Labs/agent-trading-skills/blob/main/template/SKILL.md),
+[Microsoft Qlib](https://github.com/microsoft/qlib).
+Existing modules are the source of truth. Inventory and map each proposed skill to
+canonical inputs, validated market context, decision/evidence output, dependence and explicit
+abstention. Use immutable versions and measurable skill-level comparison across historical,
+forward and hybrid tests. Prioritize market-structure/session, trade/exit risk validation,
+cost-aware evaluation and adaptive calibration. No duplicated engines or model promotion
+without independent evidence. Repository content and licenses must be reviewed before reuse.
+This is queued follow-on work, not a claim of operational skill integration.

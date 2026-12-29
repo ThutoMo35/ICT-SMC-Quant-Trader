@@ -172,9 +172,10 @@ class SelfReengineeringPipeline:
                       if item["account_id"] == account_id and item["strategy_id"] == (strategy_id or "all")), None)
         if prior:
             old_expectancy = prior["performance"]["expectancy"]
-            if old_expectancy > 0 and perf["expectancy"] < old_expectancy * 0.8:
+            if old_expectancy is not None and old_expectancy > 0 and perf["expectancy"] is not None and perf["expectancy"] < old_expectancy * 0.8:
                 flags.append("realized_expectancy_deterioration")
-            if perf["max_drawdown_pct"] > prior["performance"]["max_drawdown_pct"] + 0.05:
+            if (perf["max_drawdown_pct"] is not None and prior["performance"]["max_drawdown_pct"] is not None
+                    and perf["max_drawdown_pct"] > prior["performance"]["max_drawdown_pct"] + 0.05):
                 flags.append("drawdown_expansion")
         captured_at = datetime.now(timezone.utc).isoformat()
         observation_id = "obs-" + sha256(

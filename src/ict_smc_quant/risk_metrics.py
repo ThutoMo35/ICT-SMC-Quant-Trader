@@ -4,10 +4,11 @@ No order API is exposed. All prices, costs and probabilities are estimates
 whose quality depends on the supplied history and instrument contract data.
 """
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from math import sqrt, isfinite
 from random import Random
 from statistics import mean, pstdev, median
+from numbers import Real
 from typing import Iterable
 
 
@@ -32,46 +33,75 @@ class PerformanceMetrics:
     trade_count: int
     wins: int
     losses: int
-    win_rate: float
+    win_rate: float | None
     gross_pnl: float
     net_pnl: float
     total_costs: float
     profit_factor: float | None
-    expectancy: float
-    average_win: float
-    average_loss: float
-    max_drawdown: float
-    max_drawdown_pct: float
+    expectancy: float | None
+    average_win: float | None
+    average_loss: float | None
+    max_drawdown: float | None
+    max_drawdown_pct: float | None
     sharpe_per_trade: float | None
+    profit_factor_status: str
+
+
+def validate_starting_equity(value: float) -> None:
+    """Require a finite positive numeric baseline, never a bool or string."""
+    try:
+        valid = isinstance(value, Real) and not isinstance(value, bool) and isfinite(value) and value > 0
+    except (TypeError, OverflowError):
+        valid = False
+    if not valid:
+        raise ValueError("starting_equity must be finite and positive")
 
 
 def performance_metrics(trades: Iterable[ClosedTrade], starting_equity: float) -> PerformanceMetrics:
-    if starting_equity <= 0:
-        raise ValueError("starting_equity must be positive")
+    validate_starting_equity(starting_equity)
     data = list(trades)
-    net = [t.pnl_net for t in data]
-    wins = [x for x in net if x > 0]
-    losses = [x for x in net if x < 0]
-    gross_profit, gross_loss = sum(wins), abs(sum(losses))
-    equity = peak = starting_equity
-    max_dd = max_dd_pct = 0.0
-    for pnl in net:
-        equity += pnl
-        peak = max(peak, equity)
-        dd = peak - equity
-        max_dd = max(max_dd, dd)
-        if peak > 0:
+    try:
+        if any(not all(isinstance(v, Real) and not isinstance(v, bool) and isfinite(v)
+                       for v in (t.pnl_gross, t.commission, t.swap, t.funding, t.spread_cost, t.slippage))
+               for t in data):
+            raise ValueError("Trade P&L and cost components must be finite numeric values")
+        net = [t.pnl_net for t in data]
+        if not all(isfinite(v) for v in net):
+            raise ValueError("Non-finite net trade P&L")
+        wins = [x for x in net if x > 0]
+        losses = [x for x in net if x < 0]
+        gross_profit, gross_loss = sum(wins), abs(sum(losses))
+        if not all(isfinite(v) for v in (gross_profit, gross_loss)):
+            raise ValueError("Non-finite aggregate trade P&L")
+        equity = peak = float(starting_equity)
+        max_dd = max_dd_pct = 0.0
+        for pnl in net:
+            equity += pnl
+            if not isfinite(equity):
+                raise ValueError("Non-finite equity path")
+            peak = max(peak, equity)
+            dd = peak - equity
+            max_dd = max(max_dd, dd)
             max_dd_pct = max(max_dd_pct, dd / peak)
-    sd = pstdev(net) if len(net) > 1 else 0.0
-    return PerformanceMetrics(
-        len(data), len(wins), len(losses), len(wins) / len(data) if data else 0.0,
-        sum(t.pnl_gross for t in data), sum(net),
-        sum(t.pnl_gross - t.pnl_net for t in data),
-        gross_profit / gross_loss if gross_loss else (float("inf") if gross_profit else None),
-        mean(net) if net else 0.0, mean(wins) if wins else 0.0,
-        mean(losses) if losses else 0.0, max_dd, max_dd_pct,
-        (mean(net) / sd * sqrt(len(net))) if sd > 0 else None,
-    )
+        sd = pstdev(net) if len(net) > 1 else 0.0
+        result = PerformanceMetrics(
+            len(data), len(wins), len(losses), len(wins) / len(data) if data else None,
+            sum(t.pnl_gross for t in data), sum(net),
+            sum(t.pnl_gross - t.pnl_net for t in data),
+            gross_profit / gross_loss if gross_loss else None,
+            mean(net) if net else None, mean(wins) if wins else None,
+            mean(losses) if losses else None, max_dd if data else None,
+            max_dd_pct if data else None,
+            mean(net) / sd * sqrt(len(net)) if sd > 0 else None,
+            "FINITE" if gross_loss else ("NO_LOSSES" if wins else
+                ("NO_WINS_OR_LOSSES" if data else "NO_TRADES")),
+        )
+        if not isfinite(sd) or not all(v is None or isinstance(v, str) or isfinite(v)
+                for v in (getattr(result, field.name) for field in fields(result))):
+            raise ValueError("Non-finite aggregate performance metrics")
+        return result
+    except (OverflowError, TypeError) as exc:
+        raise ValueError("Invalid or non-finite performance inputs") from exc
 
 
 def probability_of_ruin(trades: Iterable[ClosedTrade], starting_equity: float,

@@ -56,3 +56,21 @@ CI can validate schema, deduplication, metric normalization and mocked ingestion
 3. Test partial closes, commissions, swap, fees, duplicate polling, reconnect and terminal clock behavior.
 4. Reconcile broker history totals against statement exports.
 5. Implement explicit MT4 broker-timezone configuration and strategy-ID mapping before enabling MT4 trade-history performance analytics.
+
+### Strict account performance contract
+
+The account endpoint requires one known account and a finite, positive caller-supplied equity
+baseline; the baseline is explicitly unverified. An unknown account returns HTTP 404,
+whereas a known account with no matching trades returns HTTP 200 with NO_TRADE_DATA.
+Metrics and cost coverage use the same SQLite read snapshot; mixed account currencies are
+rejected. No broker or strategy attribution is inferred from these metrics.
+
+Profit factor is the sum of positive net closed-trade P&L divided by the absolute sum
+of negative net closed-trade P&L. It is a finite number with FINITE status when there
+are losses (including zero for losses only). Otherwise it is JSON null with status
+NO_LOSSES, NO_WINS_OR_LOSSES, or NO_TRADES. Undefined win rate, expectancy, conditional
+averages, drawdown and Sharpe are null where observations are absent or insufficient.
+Net P&L based on partial reported costs retains PARTIAL_COSTS_NOT_FINAL.
+Non-finite trade inputs, overflow and invalid equity are rejected; the HTTP response
+serializer never publishes NaN or Infinity. Closed-trade drawdown is not intraday
+marked-to-market drawdown. Sharpe per trade uses net cash outcomes, not annualized returns.

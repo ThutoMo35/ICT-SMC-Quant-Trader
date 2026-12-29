@@ -430,7 +430,11 @@ def make_handler(state: BrokerManagerState):
     class Handler(BaseHTTPRequestHandler):
         server_version = "ICTSMC-BrokerManager/0.1"
         def _json(self, code: int, data: dict):
-            raw = json.dumps(data).encode()
+            try:
+                raw = json.dumps(data, allow_nan=False).encode()
+            except (ValueError, TypeError, OverflowError):
+                code = 503
+                raw = b'{"error":"Response contains unavailable or invalid numeric data"}'
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(raw)))
@@ -490,7 +494,9 @@ def make_handler(state: BrokerManagerState):
                     result = state.telemetry.performance_for_account(
                         account_id, float(equity_text), query.get("strategy_id", [None])[0]
                     )
-                except (TypeError, ValueError) as exc:
+                except LookupError:
+                    return self._json(404, {"error": "Account telemetry not found"})
+                except (TypeError, ValueError, OverflowError) as exc:
                     return self._json(400, {"error": str(exc)})
                 self._json(200, result)
             else:

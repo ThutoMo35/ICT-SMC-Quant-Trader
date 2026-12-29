@@ -16,7 +16,7 @@ from pathlib import Path
 import sqlite3
 from typing import Any
 
-from .risk_metrics import ClosedTrade, performance_metrics
+from .risk_metrics import ClosedTrade, performance_metrics, validate_starting_equity
 
 
 def utc_now() -> str:
@@ -176,6 +176,8 @@ class TelemetryStore:
             raise ValueError("Closed-trade telemetry contains invalid numeric values")
         spread = trade.get("spread_cost")
         slippage = trade.get("slippage_cost")
+        if any(v is not None and not isfinite(float(v)) for v in (spread, slippage)):
+            raise ValueError("Closed-trade telemetry contains invalid spread/slippage")
         costs_complete = bool(trade.get("costs_complete", False))
         strategy_id = str(trade.get("strategy_id") or "unattributed")
         attribution = "attributed" if strategy_id != "unattributed" else "unattributed"
@@ -239,6 +241,10 @@ class TelemetryStore:
         with self._connect() as db:
             rows = db.execute("SELECT * FROM closed_trades" + where +
                               " ORDER BY closed_at_utc, id", args).fetchall()
+        return self._rows_to_trades(rows)
+
+    @staticmethod
+    def _rows_to_trades(rows):
         return [ClosedTrade(
             pnl_gross=row["gross_pnl"], commission=row["commission_cost"],
             swap=row["swap_cost"], funding=row["funding_cost"],
@@ -270,24 +276,27 @@ class TelemetryStore:
 
     def performance_for_account(self, account_id: str, starting_equity: float,
                                 strategy_id: str | None = None) -> dict:
-        if not account_id or starting_equity <= 0:
-            raise ValueError("account_id and positive starting_equity are required")
-        trades = self.closed_trades(account_id=account_id, strategy_id=strategy_id)
+        validate_starting_equity(starting_equity)
+        if not isinstance(account_id, str) or not account_id.strip():
+            raise ValueError("account_id is required")
         with self._connect() as db:
+            # All counts, currencies and trade values come from one read snapshot.
+            db.execute("BEGIN")
             rows = db.execute(
-                "SELECT DISTINCT currency FROM closed_trades WHERE account_id=?",
-                (account_id,),
+                "SELECT currency FROM closed_trades WHERE account_id=? "
+                "UNION SELECT currency FROM account_snapshots WHERE account_id=?",
+                (account_id, account_id),
             ).fetchall()
+            if not rows:
+                raise LookupError("Account telemetry not found")
+            query = "SELECT * FROM closed_trades WHERE account_id=?"
+            args = [account_id]
             if strategy_id:
-                incomplete = db.execute(
-                    "SELECT COUNT(*) FROM closed_trades WHERE account_id=? AND strategy_id=? AND costs_complete=0",
-                    (account_id, strategy_id),
-                ).fetchone()[0]
-            else:
-                incomplete = db.execute(
-                    "SELECT COUNT(*) FROM closed_trades WHERE account_id=? AND costs_complete=0",
-                    (account_id,),
-                ).fetchone()[0]
+                query += " AND strategy_id=?"
+                args.append(strategy_id)
+            scoped = db.execute(query + " ORDER BY closed_at_utc, id", args).fetchall()
+        trades = self._rows_to_trades(scoped)
+        incomplete = sum(not row["costs_complete"] for row in scoped)
         currencies = {str(row[0]) for row in rows}
         if len(currencies) > 1:
             raise ValueError("Account history contains multiple currencies; refusing mixed-currency metrics")
@@ -295,6 +304,8 @@ class TelemetryStore:
             "account_id": account_id,
             "strategy_id": strategy_id or "all",
             "currency": next(iter(currencies), None),
+            "starting_equity": float(starting_equity),
+            "starting_equity_source": "CALLER_SUPPLIED_UNVERIFIED",
             "performance": asdict(performance_metrics(trades, starting_equity)),
             "trades_with_incomplete_costs": incomplete,
             "net_pnl_status": "PARTIAL_COSTS_NOT_FINAL" if incomplete else ("COMPLETE_REPORTED_COMPONENTS" if trades else "NO_TRADE_DATA"),
