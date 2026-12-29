@@ -380,6 +380,15 @@ def make_handler(state: BrokerManagerState):
                     self._json(400, {"error":str(exc)})
             elif path == "/api/status":
                 self._json(200, state.status())
+            elif path == "/api/native-evidence":
+                from .native_evidence_status import native_evidence_summary
+                self._json(200, native_evidence_summary())
+            elif path == "/api/validation-evidence":
+                from .validation_status import validation_summary
+                try:
+                    self._json(200, validation_summary())
+                except (OSError, ValueError, TypeError):
+                    self._json(503, {"error":"Packaged validation evidence unavailable"})
             elif path == "/api/telemetry/summary":
                 self._json(200, state.telemetry.summary())
             elif path == "/api/telemetry/performance":

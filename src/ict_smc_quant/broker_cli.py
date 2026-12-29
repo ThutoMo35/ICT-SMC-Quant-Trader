@@ -149,7 +149,7 @@ def check_interactive(adapter,config,state_dir):
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="ict-smc-broker")
-    parser.add_argument("command", choices=("connect","check","diagnose","diagnose-mcp","native-prepare","native-verify","native-risk-prepare","native-risk-verify","native-check-prepare","native-check-verify","native-service-install","native-service-status","native-service-run","native-service-evidence"), nargs="?", default="connect")
+    parser.add_argument("command", choices=("connect","check","diagnose","diagnose-mcp","native-prepare","native-verify","native-risk-prepare","native-risk-verify","native-check-prepare","native-check-verify","native-service-install","native-service-status","native-service-run","native-service-evidence","native-market-install","native-market-status","native-market-run","native-market-verify"), nargs="?", default="connect")
     parser.add_argument("--state-dir",type=Path,help="Local persistent check evidence directory (required for check)")
     parser.add_argument("--terminal-path", help="Exact MT5 executable path for credential-free IPC diagnosis")
     parser.add_argument("--timeout-ms", type=int, default=15000, help="IPC diagnostic timeout (1000–60000 ms)")
@@ -160,7 +160,30 @@ def main() -> None:
     parser.add_argument("--challenge", help="One-shot native probe challenge")
     parser.add_argument("--symbol",default="XAUUSD",help="Hypothetical service check symbol")
     parser.add_argument("--side",choices=("buy","sell"),default="buy",help="Hypothetical service check direction")
+    parser.add_argument("--timeframe",choices=("D1","H4","H1","M30","M15","M1","all"),default="all",help="Native closed-candle timeframe")
     args = parser.parse_args()
+    if args.command.startswith("native-market-"):
+        from .native_mt5_probe import common_directory
+        from . import native_market_snapshot as market
+        try:
+            common=args.common_dir or common_directory()
+            if args.command=="native-market-install":
+                if args.mt5_data_dir is None:parser.error("native-market-install requires --mt5-data-dir")
+                result=market.install(common,args.mt5_data_dir)
+            elif args.command=="native-market-status":result=market.status(common)
+            elif args.command=="native-market-verify":
+                result=market.verify(common,args.challenge or input("Market challenge: ").strip(),state_dir=args.state_dir)
+            else:
+                results=[]
+                for tf in (market.PERIODS if args.timeframe=="all" else (args.timeframe,)):
+                    row=market.run(common,symbol=args.symbol,tf=tf,state_dir=args.state_dir);results.append(row)
+                    if row["status"] in {"market_snapshot_timeout","market_service_not_ready"}:break
+                result={"snapshots":results,"order_authority":False}
+            print(json.dumps(result,indent=2))
+        except (ValueError,UnicodeError,OSError) as exc:
+            print(f"Native market snapshot unavailable: {exc}. No trade authority.")
+            raise SystemExit(4)
+        raise SystemExit(0)
     if args.command in {"native-service-install","native-service-status","native-service-run","native-service-evidence"}:
         from .native_mt5_probe import common_directory
         from .native_adaptive_service import install,status,run

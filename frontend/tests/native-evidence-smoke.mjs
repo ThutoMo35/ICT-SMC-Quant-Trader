@@ -1,0 +1,33 @@
+import {chromium} from 'playwright';
+const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
+try{
+ const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+ await page.goto('http://127.0.0.1:8766/',{waitUntil:'domcontentloaded'});
+ const network=page.getByRole('navigation',{name:'Workstation controls'});
+ await network.getByRole('button',{name:/^Execution/}).click();
+ const panel=page.getByRole('region',{name:'Native check evidence'});
+ await panel.getByRole('heading',{name:'Native MT5 check evidence (read-only)'}).waitFor();
+ await panel.getByText('Local archived checks reviewed.',{exact:true}).waitFor();
+ await panel.getByText('Historical check receipts',{exact:true}).waitFor();
+ await panel.locator('dl').getByText('1',{exact:true}).first().waitFor();
+ await panel.getByText(/Service at review: Not ready/).waitFor();
+ await panel.getByText(/XAUUSD · H1 · Closed bars 3 \/ 160/).waitFor();
+ await panel.getByText(/This panel cannot submit or authorize orders/).waitFor();
+ const r=await page.request.get('http://127.0.0.1:8766/api/native-evidence');
+ const j=await r.json();
+ if(j.market_validated_receipts!==1||j.market_series?.[0]?.closed_bars!==3||'bid' in j.market_series[0]||j.historical_checks!==1||j.historical_check_passed!==1||j.execution_authorized!==false||'history' in j||'login' in j||'equity' in j)throw Error('Unexpected or exposed archive fields');
+ await page.route('**/api/native-evidence',r=>r.fulfill({status:503,contentType:'application/json',body:'{"error":"outage"}'}));
+ await panel.getByRole('button',{name:'Refresh native check evidence'}).click();
+ await panel.getByRole('alert').getByText(/Native evidence backend unavailable/).waitFor();
+ if(await panel.getByText('Historical check receipts',{exact:true}).count())throw Error('Stale receipt remained visible');
+ await page.unroute('**/api/native-evidence');
+ await panel.getByRole('button',{name:'Refresh native check evidence'}).click();
+ await panel.getByText('Local archived checks reviewed.',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Close menu'}).click();
+ await network.getByRole('button',{name:/^Optimisation/}).click();
+ const validation=page.getByRole('region',{name:'Historical validation evidence'});
+ await validation.getByText('Qualified strategy combinations',{exact:true}).waitFor();
+ await validation.getByText('0 / 22',{exact:true}).waitFor();
+ await validation.getByText(/No model promotion; no execution authority/).waitFor();
+ console.log('native evidence and validation actual loopback -> APEX, redaction, mobile, outage and recovery passed');
+}finally{await browser.close();}

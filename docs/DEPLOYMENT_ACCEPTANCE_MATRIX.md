@@ -245,3 +245,13 @@ desktop files or missing/inconsistent audit receipts before persistent-state
 mutation, and refuses redirected paths. Actual Windows signed-install and
 rollback tests remain separate from fixture and hosted CI. The latest
 prior 0.2.6 exact-head required CI passed (optional media still quarantined).
+
+## Native market data submilestone
+
+The native market snapshot extension reuses the observed check-only demo
+service's scope and guards; bounded exact-symbol closed D1/H4/H1/M30/M15/M1
+observations and terminal quote/contract fields are separate from order
+preflights. Its read-only archive review projects validated coverage into
+local backend status without claiming UTC mapping or execution eligibility.
+Actual MetaEditor compile and native snapshot results are still required.
+No actual strategy orders or performance acceptance are inferred.
