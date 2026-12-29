@@ -129,3 +129,87 @@ def test_windows_frontend_audit_failure_prevents_build_and_activation(tmp_path, 
     assert audit[0][1] is False
     assert not any("build" in args for args, _ in invocations)
     assert not any(",media," in arg or "[media]" in arg for args, _ in invocations for arg in args)
+
+
+def windows_launch_fixture(tmp_path, monkeypatch):
+    import types
+    m = load()
+    monkeypatch.setattr(m, "os", types.SimpleNamespace(name="nt", environ={}, fsync=m.os.fsync, replace=m.os.replace))
+    base = tmp_path / "ICT-SMC-Brain"
+    release = base / "release-fixture"
+    state = {"release": release.name, "dependency_audit": "passed",
+             "frontend_dependency_audit": "passed_high_threshold",
+             "data": str(tmp_path), "models": str(tmp_path)}
+    def save():
+        m.atomic_json(base / "active.json", state)
+        m.atomic_json(release / "validated.json", state)
+    save()
+    files = {
+        "python": release / "env" / "Scripts" / "python.exe",
+        "host": release / "source" / "scripts" / "desktop_host.py",
+        "build": release / "source" / "frontend" / ".next" / "BUILD_ID",
+        "next": release / "source" / "frontend" / "node_modules" / "next" / "dist" / "bin" / "next",
+    }
+    for path in files.values():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("fixture")
+    calls = []
+    monkeypatch.setattr(m, "launch_environment", lambda *a: calls.append("environment") or {})
+    monkeypatch.setattr(m.subprocess, "run", lambda args, **kwargs: calls.append((args, kwargs)))
+    monkeypatch.setattr(m.subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200, raising=False)
+    monkeypatch.setattr(m.subprocess, "DETACHED_PROCESS", 8, raising=False)
+    monkeypatch.setattr(m.subprocess, "Popen", lambda *a, **k: pytest.fail("detached fallback must not launch on Windows"))
+    return m, base, release, state, files, save, calls
+
+
+@pytest.mark.parametrize("missing", ["python", "host", "build", "next"])
+def test_windows_incomplete_release_fails_before_state_or_fallback(tmp_path, monkeypatch, missing):
+    m, _, _, _, files, _, calls = windows_launch_fixture(tmp_path, monkeypatch)
+    files[missing].unlink()
+    with pytest.raises(ValueError, match="repair before launch"):
+        m.launch(tmp_path)
+    assert calls == []
+
+
+@pytest.mark.parametrize("field", ["dependency_audit", "frontend_dependency_audit"])
+def test_windows_missing_audit_receipt_fails_before_state(tmp_path, monkeypatch, field):
+    m, _, _, state, _, save, calls = windows_launch_fixture(tmp_path, monkeypatch)
+    state.pop(field)
+    save()
+    with pytest.raises(ValueError, match="audit required"):
+        m.launch(tmp_path)
+    assert calls == []
+
+
+def test_windows_valid_receipt_starts_only_supervised_desktop(tmp_path, monkeypatch):
+    m, _, _, _, files, _, calls = windows_launch_fixture(tmp_path, monkeypatch)
+    m.launch(tmp_path)
+    assert calls == ["environment", ([str(files["python"]), str(files["host"])], {"env": {}, "check": True})]
+
+
+def test_windows_empty_build_and_mismatched_receipt_fail_before_state(tmp_path, monkeypatch):
+    m, base, _, state, files, _, calls = windows_launch_fixture(tmp_path, monkeypatch)
+    files["build"].write_text(" ")
+    with pytest.raises(ValueError, match="ID empty"):
+        m.launch(tmp_path)
+    files["build"].write_text("fixture")
+    m.atomic_json(base / "active.json", dict(state, frontend_dependency_audit="other"))
+    with pytest.raises(ValueError, match="differs"):
+        m.launch(tmp_path)
+    assert calls == []
+
+
+@pytest.mark.parametrize("target", ["build", "host", "python", "next", "manifest"])
+def test_windows_redirected_file_fails_before_state(tmp_path, monkeypatch, target):
+    m, base, _, _, files, _, calls = windows_launch_fixture(tmp_path, monkeypatch)
+    path = base / "active.json" if target == "manifest" else files[target]
+    outside = tmp_path / "outside"
+    outside.write_bytes(path.read_bytes())
+    path.unlink()
+    try:
+        path.symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("symbolic links unavailable on this host")
+    with pytest.raises(ValueError, match="redirected"):
+        m.launch(tmp_path)
+    assert calls == []

@@ -49,10 +49,7 @@ def prepare(common:Path,data_dir:Path,*,server:str,login:str,symbol:str,side:str
     return {"status":"native_check_prepared","challenge":nonce,"script_path":str(path),"script_sha256":hashlib.sha256(raw).hexdigest(),
             "expires_in_seconds":TTL_SECONDS,"order_authority":False,"order_submitted":False}
 
-def verify(common:Path,nonce:str,*,now=None):
-    common=_safe_path(common,directory=True);req,reply,used=_names(common,nonce)
-    if used.exists():raise ValueError("challenge already consumed")
-    request,_=_read(req);res,digest=_read(reply)
+def _parse_receipt(request,res,digest,nonce,*,now):
     if len(request)!=7 or len(res)!=12 or res[-1]!="END" or res[7]!="demo":raise ValueError("invalid check response")
     version,rnonce,server,login,symbol,side,issue=request
     _validate_scope(server,login,symbol)
@@ -110,5 +107,12 @@ def verify(common:Path,nonce:str,*,now=None):
             "policy_day_verified":False,"official_baseline_verified":False,"evidence_type":"local_file_unattested",
             "receipt_sha256":digest,"broker_risk_authorized":False,"execution_authorized":False,
             "persistent_risk_reservation_created":False,"order_submitted":False,"fill_verified":False,"order_authority":False}
+    return result
+
+def verify(common:Path,nonce:str,*,now=None):
+    common=_safe_path(common,directory=True);req,reply,used=_names(common,nonce)
+    if used.exists():raise ValueError("challenge already consumed")
+    request,_=_read(req);res,digest=_read(reply)
+    result=_parse_receipt(request,res,digest,nonce,now=now)
     with used.open("x",encoding="ascii") as f:json.dump({"challenge":nonce,"receipt_sha256":digest,"order_authority":False},f)
     return result

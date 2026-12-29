@@ -235,23 +235,52 @@ def install(parent, data, models, token=None, historical_data=False):
             shutil.rmtree(release)
         lock.rmdir()
 
+def release_file(path, label):
+    """Reject missing or redirected files in the local release layout."""
+    if not path.is_file() or path.is_symlink() or path.resolve() != path:
+        raise ValueError(f"{label} missing or redirected; repair before launch")
+    return path
+
+
 def launch(parent):
     base = parent / "ICT-SMC-Brain"
-    state = json.loads((base / "active.json").read_text())
-    name = state["release"]
-    if not name.startswith("release-") or Path(name).name != name:
+    if not base.is_dir() or base.is_symlink() or base.resolve() != base:
+        raise ValueError("Installation root missing or redirected")
+    state = json.loads(release_file(base / "active.json", "Active release manifest").read_text())
+    if not isinstance(state, dict):
+        raise ValueError("Invalid active release manifest")
+    name = state.get("release")
+    if not isinstance(name, str) or not name.startswith("release-") or Path(name).name != name:
         raise ValueError("Invalid release")
     release = base / name
-    if release.is_symlink() or release.resolve()!=release or not (release / "validated.json").is_file():
+    if not release.is_dir() or release.is_symlink() or release.resolve() != release:
         raise ValueError("Release not validated")
-    if json.loads((release/"validated.json").read_text())!=state:
+    receipt = release_file(release / "validated.json", "Validated release manifest")
+    if json.loads(receipt.read_text()) != state:
         raise ValueError("Active release manifest differs from validated manifest")
+    if state.get("dependency_audit") != "passed":
+        raise ValueError("Validated dependency audit required; repair before launch")
+    # POSIX venv interpreters are legitimately symlinks to the system Python.
+    # The Windows installation uses a copied interpreter inside the release.
     py = release / "env" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    if not py.is_file():raise ValueError("Installed Python environment missing; repair before launch")
+    if os.name == "nt":
+        # Do not degrade an incomplete audited Windows release into the
+        # detached diagnostic server. Validate before touching persistent state.
+        if state.get("frontend_dependency_audit") != "passed_high_threshold":
+            raise ValueError("Validated APEX dependency audit required; repair before launch")
+        release_file(py, "Installed Python environment")
+        host = release_file(release / "source" / "scripts" / "desktop_host.py", "APEX desktop host")
+        frontend = release / "source" / "frontend"
+        build = release_file(frontend / ".next" / "BUILD_ID", "Validated APEX build")
+        if not build.read_text(encoding="utf-8").strip():
+            raise ValueError("Validated APEX build ID empty; repair before launch")
+        release_file(frontend / "node_modules" / "next" / "dist" / "bin" / "next", "Installed APEX launcher")
+    elif not py.is_file():
+        raise ValueError("Installed Python environment missing; repair before launch")
     env = launch_environment(state, release)
-    if os.name == "nt" and (release / "source" / "frontend" / ".next" / "BUILD_ID").is_file():
+    if os.name == "nt":
         progress(90, "Starting supervised APEX desktop application")
-        subprocess.run([str(py), str(release / "source" / "scripts" / "desktop_host.py")], env=env, check=True)
+        subprocess.run([str(py), str(host)], env=env, check=True)
         progress(100, "Desktop application closed")
         return
     # A unique readiness marker proves this child bound the loopback port.

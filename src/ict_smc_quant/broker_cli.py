@@ -149,7 +149,7 @@ def check_interactive(adapter,config,state_dir):
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="ict-smc-broker")
-    parser.add_argument("command", choices=("connect","check","diagnose","diagnose-mcp","native-prepare","native-verify","native-risk-prepare","native-risk-verify","native-check-prepare","native-check-verify","native-service-install","native-service-status","native-service-run"), nargs="?", default="connect")
+    parser.add_argument("command", choices=("connect","check","diagnose","diagnose-mcp","native-prepare","native-verify","native-risk-prepare","native-risk-verify","native-check-prepare","native-check-verify","native-service-install","native-service-status","native-service-run","native-service-evidence"), nargs="?", default="connect")
     parser.add_argument("--state-dir",type=Path,help="Local persistent check evidence directory (required for check)")
     parser.add_argument("--terminal-path", help="Exact MT5 executable path for credential-free IPC diagnosis")
     parser.add_argument("--timeout-ms", type=int, default=15000, help="IPC diagnostic timeout (1000–60000 ms)")
@@ -161,7 +161,7 @@ def main() -> None:
     parser.add_argument("--symbol",default="XAUUSD",help="Hypothetical service check symbol")
     parser.add_argument("--side",choices=("buy","sell"),default="buy",help="Hypothetical service check direction")
     args = parser.parse_args()
-    if args.command in {"native-service-install","native-service-status","native-service-run"}:
+    if args.command in {"native-service-install","native-service-status","native-service-run","native-service-evidence"}:
         from .native_mt5_probe import common_directory
         from .native_adaptive_service import install,status,run
         try:
@@ -172,6 +172,9 @@ def main() -> None:
                                login=input("Demo account login: ").strip())
             elif args.command=="native-service-status":
                 result=status(common)
+            elif args.command=="native-service-evidence":
+                from .native_forward_evidence import review
+                result=review(common)
             else:
                 result=run(common,symbol=args.symbol,side=args.side)
             print(json.dumps(result,indent=2))

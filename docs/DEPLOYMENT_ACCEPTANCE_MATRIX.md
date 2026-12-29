@@ -221,3 +221,27 @@ local export evidence without inferring a broker defect or placing trades.
 See [reference bot audit](research/2026-12-29-reference-forex-bot-audit.md)
 for comparative findings; no candidate is promoted. Work packages 7–9
 remain subject to their acceptance gates.
+
+## Three-gate follow-through: conservative reference and release recheck
+
+The independently reproduced reference replay processed 94,564 eligible
+historical daily bars across 11 instruments. At two declared friction
+levels and with adverse gap-stop handling, both controls lost on every major
+FX series after 2016, and zero of 22 asset/control combinations met the
+two-era qualification screen. See [locked reference replay](research/2026-12-29-locked-daily-reference.md).
+No independent prospective performance has elapsed and no strategy qualifies.
+
+The native service archive evidence command revalidates previously consumed
+demo preflight receipts without new requests or native reinstallation.
+A flat, stable check may anchor diagnostic account observations, but is
+not a verified day opening, complete deal ledger, system trade or profit
+attribution. Live service readiness and historical archive continuity are
+distinct. Actual proposal/dispatch/fill reconciliation and forward evidence
+remain required.
+
+A reproduced Windows release defect allowed a missing APEX build to
+degrade into the detached HTTP diagnostic server. Launch now rejects missing
+desktop files or missing/inconsistent audit receipts before persistent-state
+mutation, and refuses redirected paths. Actual Windows signed-install and
+rollback tests remain separate from fixture and hosted CI. The latest
+prior 0.2.6 exact-head required CI passed (optional media still quarantined).

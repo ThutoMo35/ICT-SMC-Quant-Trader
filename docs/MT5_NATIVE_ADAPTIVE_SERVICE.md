@@ -52,3 +52,26 @@ evidence; hosted tests exercise generation, scope binding and file roundtrip.
 
 Reference: [MQL5 OnStart](https://www.mql5.com/en/docs/event_handlers/onstart)
 and [MQL5 Programming for Traders, scripts and services](https://www.mql5.com/files/book/mql5book.pdf#page=632).
+
+## Local archive evidence and prospective diagnostic reference
+
+After upgrading the Python package, without replacing or restarting the
+compiled native service, use:
+
+```powershell
+& $python -m ict_smc_quant.broker_cli native-service-evidence
+```
+
+This is a read-only review of previously consumed check receipts under the
+current configured demo scope, not another native check. It reuses the exact
+risk/geometry parser and verifies the archived response hash against its
+one-use marker. It rejects corrupt, future or inconsistent receipts and
+ignores other accounts or unconsumed requests. The first valid flat, stable
+passing check can serve as a local observation reference only; the current
+service heartbeat is reported separately. The historical observation time
+comes from the native response and remains unattested. Existing markers
+do not independently attest the original verification time or archive
+completeness. Neither account equity change nor an isolated check is system
+profit, verified broker execution, policy-day equity baseline or forward
+performance. No request files are created or modified by this command;
+no order authority. Keep receipts local.
