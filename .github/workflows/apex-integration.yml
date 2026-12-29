@@ -31,6 +31,9 @@ jobs:
       - name: Loopback API and command-center smoke test
         shell: pwsh
         run: |
+          python -m ict_smc_quant.desktop_ports
+          if ($LASTEXITCODE -ne 0) { throw 'Port preflight failed' }
+          $env:ICTSMC_DESKTOP_INSTANCE = [Guid]::NewGuid().ToString('N')
           $backend = Start-Process python -ArgumentList '-m','ict_smc_quant.broker_manager' -PassThru -RedirectStandardOutput backend.log -RedirectStandardError backend.err
           $frontend = Start-Process node -ArgumentList 'frontend/node_modules/next/dist/bin/next','start','frontend','--hostname','127.0.0.1','--port','8766' -PassThru -RedirectStandardOutput frontend.log -RedirectStandardError frontend.err
           try {
@@ -40,6 +43,8 @@ jobs:
               try { $s = Invoke-RestMethod http://127.0.0.1:8766/api/tasks -TimeoutSec 2; $ready=$true; break } catch { Start-Sleep -Seconds 1 }
             }
             if (-not $ready) { throw 'Task API not ready' }
+            $identity = Invoke-WebRequest http://127.0.0.1:8766/api/status -TimeoutSec 15
+            if ([string]$identity.Headers['X-ICTSMC-Desktop-Instance'] -ne $env:ICTSMC_DESKTOP_INSTANCE) { throw 'Frontend instance not verified' }
             $job = Invoke-RestMethod http://127.0.0.1:8766/api/tasks -Method Post -Headers @{Origin='http://127.0.0.1:8766'} -ContentType 'application/json' -Body '{"kind":"synthetic_execution"}'
             $done = $false
             for ($i=0; $i -lt 60; $i++) {
@@ -54,6 +59,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Browser command-center smoke test failed' }
           } finally {
             Stop-Process -Id $frontend.Id,$backend.Id -ErrorAction SilentlyContinue
+            Remove-Item Env:ICTSMC_DESKTOP_INSTANCE -ErrorAction SilentlyContinue
             Get-Content backend.err,frontend.err
           }
       - name: Demo risk preview browser fixture (no broker)

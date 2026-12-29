@@ -1,40 +1,91 @@
 """Native desktop host for the built APEX frontend. Read-only broker integration."""
 import os
 from pathlib import Path
+import secrets
 import shutil
+import socket
 import subprocess
 import threading
 import time
-import urllib.request
+from http.client import HTTPConnection, HTTPException
+
+from ict_smc_quant.desktop_ports import HOST, BACKEND_PORT, FRONTEND_PORT, require_desktop_ports
+
+
+def wait_for_frontend(child, instance, log_path, timeout=45):
+    deadline = time.monotonic() + timeout
+    # Use a direct loopback socket, with no proxy or redirect handling.
+    while time.monotonic() < deadline:
+        if child.poll() is not None:
+            break
+        conn = HTTPConnection(HOST, FRONTEND_PORT, timeout=2)
+        try:
+            conn.request("GET", "/api/status")
+            with conn.getresponse() as response:
+                if (response.status == 200
+                        and response.getheader("X-ICTSMC-Desktop-Instance") == instance
+                        and child.poll() is None):
+                    return
+        except (OSError, HTTPException):
+            pass
+        finally:
+            conn.close()
+        time.sleep(.25)
+    raise RuntimeError(
+        f"APEX startup could not verify its own frontend on {HOST}:{FRONTEND_PORT}; "
+        f"inspect {log_path}. No existing listener will be reused or stopped."
+    )
+
 
 def main():
-    import webview
-    from ict_smc_quant.broker_manager import BrokerManagerState, make_handler, ThreadingHTTPServer
     frontend = Path(__file__).resolve().parents[1] / "frontend"
     node = shutil.which("node")
     if not node or not (frontend / ".next" / "BUILD_ID").is_file():
         raise RuntimeError("Validated APEX build and Node.js are required")
-    state = BrokerManagerState()
-    server = ThreadingHTTPServer(("127.0.0.1", 8765), make_handler(state))
-    worker = threading.Thread(target=server.serve_forever, name="broker-http")
-    child = None
-    worker.start()
+    require_desktop_ports()
+
+    import webview
+    from http.server import BaseHTTPRequestHandler
+    from ict_smc_quant.broker_manager import BrokerManagerState, make_handler, ThreadingHTTPServer
+
+    class DesktopHTTPServer(ThreadingHTTPServer):
+        # On Windows SO_REUSEADDR can steal an occupied listener. Bind exclusively.
+        allow_reuse_address = os.name != "nt"
+
+        def server_bind(self):
+            if os.name == "nt":
+                self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            super().server_bind()
+
     try:
+        # Claim our backend before creating state, in case a competing process
+        # bound it after preflight. No requests served before the handler is set.
+        server = DesktopHTTPServer((HOST, BACKEND_PORT), BaseHTTPRequestHandler)
+    except OSError as exc:
+        raise RuntimeError(f"Local launch blocked: cannot bind {HOST}:{BACKEND_PORT}; "
+                           "inspect the existing listener and retry. No process stopped.") from exc
+    state = None
+    worker = None
+    child = None
+    try:
+        state = BrokerManagerState()
+        server.RequestHandlerClass = make_handler(state)
+        worker = threading.Thread(target=server.serve_forever, name="broker-http")
+        worker.start()
         log_path = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "ICT-SMC-Brain" / "apex.log"
         log_path.parent.mkdir(parents=True, exist_ok=True)
+        # This is an instance marker, not a credential or an authentication gate.
+        # An old server returning a generic HTTP 200 cannot satisfy readiness.
+        instance = secrets.token_hex(16)
+        env = dict(os.environ, ICTSMC_DESKTOP_INSTANCE=instance)
         with log_path.open("ab") as log:
-            child = subprocess.Popen([node, str(frontend / "node_modules/next/dist/bin/next"), "start", "--hostname", "127.0.0.1", "--port", "8766"], cwd=frontend, stdout=log, stderr=log, stdin=subprocess.DEVNULL, creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
-            deadline = time.monotonic() + 45
-            while True:
-                if child.poll() is not None or time.monotonic() >= deadline:
-                    raise RuntimeError("APEX startup failed; inspect apex.log")
-                try:
-                    with urllib.request.urlopen("http://127.0.0.1:8766/api/status", timeout=2) as response:
-                        if response.status == 200:
-                            break
-                except OSError:
-                    time.sleep(.25)
-            webview.create_window("ICT-SMC Quant Trader", "http://127.0.0.1:8766/", width=1280, height=800, min_size=(800,600))
+            child = subprocess.Popen([node, str(frontend / "node_modules/next/dist/bin/next"),
+                                      "start", "--hostname", HOST, "--port", str(FRONTEND_PORT)],
+                                     cwd=frontend, stdout=log, stderr=log, stdin=subprocess.DEVNULL,
+                                     env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            wait_for_frontend(child, instance, log_path)
+            webview.create_window("ICT-SMC Quant Trader", f"http://{HOST}:{FRONTEND_PORT}/",
+                                  width=1280, height=800, min_size=(800,600))
             webview.start(gui="edgechromium")
     finally:
         try:
@@ -46,11 +97,18 @@ def main():
                     child.kill()
                     child.wait(timeout=5)
         finally:
-            server.shutdown()
+            if worker is not None and worker.is_alive():
+                server.shutdown()
+                worker.join(timeout=10)
             server.server_close()
-            worker.join(timeout=10)
-            state.tasks.close()
-            state.mt5_adapter.disconnect()
+            if state is not None:
+                state.tasks.close()
+                state.mt5_adapter.disconnect()
+
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except RuntimeError as exc:
+        print("LAUNCH_ERROR " + " ".join(str(exc).split()), flush=True)
+        raise SystemExit(1)

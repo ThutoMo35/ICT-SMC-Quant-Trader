@@ -9,8 +9,8 @@ controls is authorized by this ledger. No martingale.
 | Step | Engineering and evidence gate | Current status (2026-12-29) |
 |---|---|---|
 | D0 — baseline | Reproducible package, required hosted Windows installer/APEX/research CI, local prerequisites and actual build. | Verified v0.3.1 at `274d15a3938e76bbd77cb507cac3f8dde2d3e952`: 837 passed, four optional skipped, three required hosted workflows passed; optional media remains quarantined. Owner's isolated local build passed; local integration still blocked by occupied port 8766. |
-| D1 — backend correctness | Account/server-scoped history and identity, finite strict JSON, unambiguous performance states, concurrency and restart tests. | Active. Engineering passed: D1.1 and D1.2 strict performance contract; exact follow-up f1f3a2e all three required hosted checks passed. |
-| D2 — frontend/backend coherence | Coherent deadlines and busy/stale status, validated portfolio baseline and account performance, native chart/coverage, port conflict preflight, real HTTP and browser tests. | D2.1 exact v0.3.4 hosted required checks passed. D2.2 account performance Portfolio locally tested; hosted verification pending. Native chart, port preflight and actual owner-side smoke remain open. |
+| D1 — backend correctness | Account/server-scoped history and identity, finite strict JSON, unambiguous performance states, concurrency and restart tests. | Engineering passed: D1.1 and D1.2 strict performance contract; exact follow-up f1f3a2e all three required hosted checks passed. |
+| D2 — frontend/backend coherence | Coherent deadlines and busy/stale status, validated portfolio baseline and account performance, native chart/coverage, port conflict preflight, real HTTP and browser tests. | D2.1 exact v0.3.4 hosted required checks passed. D2.2 exact c595f4f required hosted checks passed. D2.3 port preflight and supervised frontend identity locally passed; exact hosted verification pending. Native chart and actual owner-side smoke remain open. |
 | D3 — source and broker readiness | Exact instrument/venue, six closed timeframes, UTC and gaps, quote freshness, cross-source discrepancies, news and session gates; native market service must actually return verified read-only evidence. | Partial; owner-side market service not yet observed running. |
 | D4 — optimization and efficacy | Independently preregistered staged evaluation with purging/embargo, untouched final holdout, realistic costs, stress, adequate trade samples across regimes and robust risk metrics. | Not qualified; do not promote an unprofitable or unvalidated strategy. |
 | D5 — lifecycle and reconciliation | End-to-end simulated decision/risk/reservation/entry/protection/exit/recovery tests, immutable receipts and attributable actual demo evidence; zero unauthorized exposure. | Partial; supported fixture and read-only paths are not actual system-generated broker fills or proven forward profits. |
@@ -198,3 +198,55 @@ account/filter switching, zero/undefined/mixed evidence; exact CI pending.
 This fixture is not actual demo strategy P&L. Continuous matched historical,
 forward/hybrid and attributable broker scorecard work remains ongoing. No live
 orders or deployment authorized.
+
+
+## D2.3 — fixed loopback launch preflight and instance readiness
+
+The old desktop path constructed broker state before checking port availability,
+and a competing listener on 8766 could respond HTTP 200 while the new frontend
+was still starting. Three baseline fixtures reproduced attempted state creation
+when either or both ports were already occupied. The new read-only port
+diagnostic checks both fixed IPv4 loopback bind addresses before creating
+state or starting a child. Windows uses exclusive binding and a best-effort,
+five-second local PID/process inspection when a port is unavailable. No existing
+process is terminated, reused or reconfigured. The desktop backend independently
+claims its own port before state creation; if the frontend loses a bind race,
+the supervised launch cannot accept a generic old HTTP 200. Its own randomly
+generated instance marker must be returned by the actual status proxy while
+the child is running. The marker is a readiness correlation mechanism, not
+authentication. The GUI retains a meaningful launch error instead of discarding
+it on failure.
+
+Evidence: seven new regression cases, including three real collision tests
+(backend alone, frontend alone, both), three real HTTP readiness cases and
+the diagnostic free/conflict control; 28 related installer/port tests passed.
+Full Python suite 895 passed, four optional skips; compile and pip check,
+wheel build and Next production build passed. Real isolated backend and built
+Next started through the actual desktop host, returned HTTP 200 with the
+matching marker, and shut down both ports cleanly with a simulated WebView
+window. Hosted Windows regression and APEX marker/browser verification
+remain pending. This does not replace the owner's actual Windows/MT5 smoke
+test, is not a deployment approval and does not authorize orders.
+
+D2.2 hosted results for exact c595f4f8df5151ba2b07d19ee521adc61c20b972:
+[APEX](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52516832555),
+[Windows installer](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52516832496)
+and [research CI](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52516832477)
+passed. Separate quarantined media audit failed its dependency gate and remains
+excluded. The owner's original local build passed but its smoke test was
+blocked by 8766. The new code does not change the owner's installation.
+
+### D4/D5 skill backlog — closed trade episode reconciliation
+
+Implement in the existing canonical telemetry/attribution path. Preserve
+closing-deal metrics as such; a position partially exited at +30 and -10
+with total complete commissions of -4 is one +16 completed episode, not
+two independent trades. MT5 netting reversals may reuse a position ID; do not
+merge the closed episode and new opening exposure or guess ambiguous cost
+allocation. Missing opening history, missing costs, manual or unknown
+activity and absent decision-order-deal linkage must remain incomplete or
+unmatched. Compare frozen matched historical, forward and broker evidence
+without training from the sealed cohorts. See [MetaQuotes position
+properties](https://www.mql5.com/en/docs/constants/tradingconstants/positionproperties)
+and [deal properties](https://www.mql5.com/en/docs/constants/tradingconstants/dealproperties).
+This is a queued original skill, not already integrated.
