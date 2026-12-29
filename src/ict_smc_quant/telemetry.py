@@ -12,12 +12,13 @@ from datetime import datetime, timezone, timedelta
 import hashlib
 import json
 import re
-from math import isfinite
+from math import isfinite, fsum
 from pathlib import Path
 import sqlite3
 from typing import Any
 
 from .risk_metrics import ClosedTrade, performance_metrics, validate_starting_equity
+from . import paper_attribution as paper
 
 
 def _known_currency(value: str) -> bool:
@@ -131,6 +132,18 @@ class TelemetryStore:
                 );
                 CREATE INDEX IF NOT EXISTS idx_mt5_episode_account
                     ON mt5_episode_reviews(account_id, currency, id);
+                CREATE TABLE IF NOT EXISTS paper_decisions (
+                    receipt_id TEXT PRIMARY KEY,
+                    scope_id TEXT NOT NULL,
+                    issued_at_utc TEXT NOT NULL,
+                    receipt_json TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_paper_scope ON paper_decisions(scope_id, issued_at_utc);
+                CREATE TABLE IF NOT EXISTS paper_outcomes (
+                    receipt_id TEXT PRIMARY KEY,
+                    decision_receipt_id TEXT NOT NULL UNIQUE REFERENCES paper_decisions(receipt_id),
+                    receipt_json TEXT NOT NULL
+                );
             """)
 
     @contextmanager
@@ -138,6 +151,7 @@ class TelemetryStore:
         db = sqlite3.connect(self.path, timeout=10)
         try:
             db.row_factory = sqlite3.Row
+            db.execute("PRAGMA foreign_keys=ON")
             with db:
                 yield db
         finally:
@@ -146,6 +160,93 @@ class TelemetryStore:
     @staticmethod
     def _json(value: Any) -> str:
         return json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
+
+    def record_paper_decision(self, receipt: dict) -> bool:
+        """Append a canonical local simulation decision. Exact repeats are idempotent."""
+        raw=paper.verify_decision(receipt)
+        scope={k:receipt[k] for k in paper.SCOPE_FIELDS}
+        scope.update({k:receipt["policy"][k] for k in ("account_currency","quote_currency")})
+        with self._connect() as db:
+            cur=db.execute("INSERT INTO paper_decisions VALUES (?,?,?,?) ON CONFLICT(receipt_id) DO NOTHING",
+                           (receipt["receipt_id"],paper.digest(scope),receipt["issued_at"],raw))
+            if cur.rowcount==0:
+                stored=db.execute("SELECT receipt_json FROM paper_decisions WHERE receipt_id=?",(receipt["receipt_id"],)).fetchone()
+                if stored["receipt_json"]!=raw:
+                    raise ValueError("conflicting paper decision")
+            return cur.rowcount==1
+
+    def record_paper_outcome(self, receipt: dict) -> bool:
+        """One immutable settled simulation outcome per recorded decision."""
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            parent=db.execute("SELECT receipt_json FROM paper_decisions WHERE receipt_id=?",
+                              (receipt.get("decision_receipt_id"),)).fetchone()
+            if parent is None:
+                raise ValueError("unknown paper decision")
+            raw=paper.verify_outcome(receipt,json.loads(parent["receipt_json"]))
+            old=db.execute("SELECT receipt_json FROM paper_outcomes WHERE decision_receipt_id=?",
+                           (receipt["decision_receipt_id"],)).fetchone()
+            if old is not None:
+                if old["receipt_json"]!=raw:
+                    raise ValueError("conflicting paper outcome")
+                return False
+            db.execute("INSERT INTO paper_outcomes VALUES (?,?,?)",
+                       (receipt["receipt_id"],receipt["decision_receipt_id"],raw))
+            return True
+
+    def paper_performance(self, *, max_decisions=20000) -> dict:
+        """Read separate exact-scope scorecards, never an assumed equity curve."""
+        if type(max_decisions) is not int or not 1<=max_decisions<=20000:
+            raise ValueError("invalid paper report bound")
+        with self._connect() as db:
+            rows=db.execute("""SELECT d.receipt_json AS decision,o.receipt_json AS outcome,d.scope_id,
+                d.receipt_id AS decision_id,o.receipt_id AS outcome_id,d.issued_at_utc
+                FROM paper_decisions d LEFT JOIN paper_outcomes o ON o.decision_receipt_id=d.receipt_id
+                ORDER BY d.issued_at_utc,d.receipt_id LIMIT ?""",(max_decisions+1,)).fetchall()
+        if len(rows)>max_decisions:
+            raise ValueError("paper report exceeds decision bound; no partial score")
+        groups={}
+        for row in rows:
+            d=json.loads(row["decision"]);paper.verify_decision(d)
+            if d["receipt_id"]!=row["decision_id"] or d["issued_at"]!=row["issued_at_utc"]:
+                raise ValueError("paper decision index integrity failure")
+            scope={k:d[k] for k in paper.SCOPE_FIELDS}
+            scope.update({k:d["policy"][k] for k in ("account_currency","quote_currency")})
+            if paper.digest(scope)!=row["scope_id"]:
+                raise ValueError("paper scope integrity failure")
+            group=groups.setdefault(row["scope_id"],{"scope":scope,"decision_count":0,"outcomes":[]})
+            group["decision_count"]+=1
+            if row["outcome"] is not None:
+                o=json.loads(row["outcome"]);paper.verify_outcome(o,d)
+                if o["receipt_id"]!=row["outcome_id"]:
+                    raise ValueError("paper outcome index integrity failure")
+                group["outcomes"].append(o)
+        reports=[]
+        for group in groups.values():
+            outcomes=group.pop("outcomes")
+            # Cash sums and per-episode statistics only: separate episodes may
+            # overlap, and account resets/cash flows are not in this ledger.
+            values=[o["net_pnl"] for o in outcomes]
+            wins=[x for x in values if x>0];losses=[x for x in values if x<0]
+            n=len(values)
+            try:
+                total=fsum(values);gross=fsum(o["gross_pnl"] for o in outcomes)
+                cost=fsum(o["reported_round_trip_cost"] for o in outcomes)
+                pf=fsum(wins)/abs(fsum(losses)) if losses else None
+                if not all(v is None or isfinite(v) for v in (total,gross,cost,pf)):
+                    raise ValueError("non-finite paper aggregates")
+            except OverflowError as exc:
+                raise ValueError("non-finite paper aggregates") from exc
+            reports.append(dict(group,closed_count=n,unresolved_count=group["decision_count"]-n,
+                wins=len(wins),losses=len(losses),breakeven=n-len(wins)-len(losses),
+                net_pnl=total if n else None,gross_pnl=gross if n else None,
+                fixed_cost=cost if n else None,win_rate=len(wins)/n if n else None,profit_factor=pf,
+                profit_factor_status="FINITE" if losses else ("NO_LOSSES" if wins else
+                    ("NO_WINS_OR_LOSSES" if n else "NO_TRADES")),expectancy=total/n if n else None,
+                max_drawdown=None,sharpe=None,sortino=None,calmar=None,
+                path_metrics_reason="continuous reconciled equity path unavailable"))
+        return {"groups":reports,"decision_count":len(rows),"actual_broker_fill_verified":False,
+                "execution_authorized":False,"evidence_type":"local_simulation_unattested"}
 
     def record_account_snapshot(self, snapshot: dict, latency: dict) -> bool:
         terminal = str(snapshot.get("terminal", "unknown"))

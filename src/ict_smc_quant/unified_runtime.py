@@ -1,6 +1,7 @@
 """Single-process paper runtime. No broker or live execution interface."""
 from dataclasses import replace, asdict
 import json
+import sqlite3
 from datetime import timedelta
 from decimal import Decimal
 from itertools import islice
@@ -75,7 +76,7 @@ class UnifiedRuntime:
     """One serialized decision and quote stream. Only the risk book may reserve a trade."""
 
     def __init__(self, book, instrument, venue, *, quote_currency, account_currency,
-                 max_spread, round_trip_cost, evidence_mode="PAPER_SIMULATION", cohort_id="UNSPECIFIED"):
+                 max_spread, round_trip_cost, evidence_mode="PAPER_SIMULATION", cohort_id="UNSPECIFIED", telemetry=None):
         if evidence_mode not in attribution.MODES or not isinstance(cohort_id,str) or not cohort_id.strip() or len(cohort_id)>128:
             raise ValueError("invalid simulated evidence scope")
         self.evidence_mode=evidence_mode
@@ -83,6 +84,11 @@ class UnifiedRuntime:
         self._paper_decisions=[]
         self._paper_outcomes=[]
         self._paper_fills={}
+        self._telemetry=telemetry
+        if telemetry is not None:
+            from .telemetry import TelemetryStore
+            if not isinstance(telemetry,TelemetryStore):
+                raise TypeError("telemetry must be a TelemetryStore")
         self.book = book
         self.instrument, self.venue = instrument, venue
         self.quote_currency, self.account_currency = quote_currency, account_currency
@@ -370,6 +376,16 @@ class UnifiedRuntime:
         result["reasons"] = list(reasons)
         if reasons:
             return finish("risk_rejected", "reservation_rejected")
+        if self._telemetry is not None:
+            try:
+                inserted=self._telemetry.record_paper_decision(json.loads(receipt))
+            except (ValueError,sqlite3.Error,OSError,OverflowError):
+                self.engine.cancel(oid,now)
+                return finish("abstain","paper_decision_persistence_failed")
+            if not inserted:
+                self.engine.cancel(oid,now)
+                return finish("abstain","duplicate_paper_decision")
+        result["paper_decision_durable"]=self._telemetry is not None
         self.seen.add(oid)
         self.issued[oid] = (now, equity, key, vector, receipt)
         self._paper_decisions.append(receipt)
@@ -387,7 +403,7 @@ class UnifiedRuntime:
         start = len(self.engine.events)
         self.engine.on_quote(quote, instrument=self.instrument, venue=self.venue)
         self._last_quote = quote.at
-        new_receipts=[];unmatched=0
+        new_receipts=[];unmatched=0;persistence_failures=[];duplicate_outcomes=0
         for e in self.engine.events[start:]:
             if e.state=="hypothetical_fill":
                 self._paper_fills[e.order_id]=e
@@ -404,20 +420,34 @@ class UnifiedRuntime:
                     # Protection and settlement already occurred. Do not invent a
                     # learning label for an unmatched or inconsistent event.
                     unmatched+=1;continue
+                self._paper_outcomes.append(encoded)
+                new_receipts.append(receipt)
+                if self._telemetry is not None:
+                    try:
+                        inserted=self._telemetry.record_paper_outcome(receipt)
+                    except (ValueError,sqlite3.Error,OSError,OverflowError):
+                        # Settlement already happened. Keep exact receipt for
+                        # explicit recovery but never learn from an unpersisted label.
+                        persistence_failures.append(receipt["receipt_id"])
+                        continue
+                    if not inserted:
+                        duplicate_outcomes+=1
+                        continue
                 outcome=Outcome(receipt["receipt_id"],key.strategy,self.instrument,key.regime,issued,
                     e.at,receipt["net_return_on_entry_equity"],self.venue,"15m",key.version,key.setup_type,key.side,key.horizon_bars,
                     key.strategy_version,key.configuration_id,key.evidence_mode,key.session,key.cohort_id,key.account_scope,
                     receipt["decision_receipt_id"])
                 self._memory.remember(key,vector,outcome)
                 self.outcomes.append(outcome)
-                self._paper_outcomes.append(encoded)
-                new_receipts.append(receipt)
             elif e.state in ("cancelled", "expired"):
                 self.issued.pop(e.order_id,None)
                 self._paper_fills.pop(e.order_id,None)
         result=learn(self.outcomes,quote.at)
         result["paper_outcome_receipts"]=new_receipts
         result["unmatched_paper_outcome_events"]=unmatched
+        result["paper_outcome_persistence_failures"]=persistence_failures
+        result["duplicate_paper_outcome_events"]=duplicate_outcomes
+        result["paper_ledger_configured"]=self._telemetry is not None
         result["trade_validation"]=simulated_trade_validation_metrics(self.engine.events)
         return result
 

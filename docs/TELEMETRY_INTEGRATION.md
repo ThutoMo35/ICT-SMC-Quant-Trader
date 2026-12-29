@@ -94,3 +94,29 @@ history, mixed/unknown currency, incomplete costs and undefined profit factor
 are distinct. UTC-offset timestamps are normalized for chronological metrics;
 timezone-missing records are rejected. No current or annualized return,
 intraday drawdown or verified strategy return is inferred from incomplete data.
+
+### Local paper attribution ledger (v0.3.11)
+
+Pass an existing `TelemetryStore(path)` explicitly as `telemetry=` when
+constructing the non-routing `UnifiedRuntime`. The runtime reserves through
+the independent simulation risk book first, then appends the canonical decision
+before accepting quotes. An unavailable ledger or exact previously recorded
+decision cancels only that newly reserved simulated intent. Outcome receipts are
+appended after genuine simulator settlement; a failed append does not interfere
+with stops or targets, and the runtime excludes the label from learning while
+returning its exact receipt and persistence-failure ID. Explicit recovery can
+append the original receipt using `record_paper_outcome`, idempotently; it never
+recreates an execution or retrospectively trains a model.
+
+`TelemetryStore.paper_performance()` reads the local ledger after restart.
+It groups by exact mode, cohort, account scope, strategy/version, configuration,
+source fingerprint, model version, instrument/venue/timeframe, side, session,
+regime, setup, horizon and currencies. It reports counts, unresolved decisions,
+net/gross P&L, reported fixed cost, wins/losses/breakevens, expectancy and profit
+factor (including explicit undefined status). Missing outcomes are **unresolved**,
+not failed trades or open positions. A bounded report rejects oversize or
+inconsistent evidence instead of silently scoring a partial sample. No annualized
+or equity-path ratios are inferred from independent or overlapping episodes.
+Reopening the database does not restore positions, reservations or case memory.
+The local receipt hashes detect inconsistent evidence but do not attest origin
+or verify broker fills. No broker order authority is added.
