@@ -1,6 +1,6 @@
 """Closed-bar shadow structure context; liquidity levels are proxies, not observed stops."""
 from math import isfinite
-from datetime import timedelta
+from datetime import datetime, timedelta
 from .scanner import scan_bars
 from .entry_context import entry_context, premium_discount_context
 from .data_pipeline import timeframe_seconds, completed_at, aggregate_closed_utc
@@ -132,7 +132,7 @@ def top_down_context(m15, *, as_of, higher_timeframes=None, utc_continuous=None)
         raise ValueError("mixed or nonmonotonic M15 series")
     if utc_continuous is None:utc_continuous=key[1] in CONTINUOUS_UTC_VENUES
     supplied=higher_timeframes or {}
-    result=dict(rule_version="top-down-shadow-v1",as_of=as_of.isoformat(),instrument=key[0],venue=key[1],
+    result=dict(rule_version="top-down-shadow-v2",as_of=as_of.isoformat(),instrument=key[0],venue=key[1],
                 status="abstain",reason="missing_or_neutral_context",direction=None,timeframes={},
                 execution_authorized=False,broker_calendar_verified=False)
     def observation(data,tf,source):
@@ -145,7 +145,8 @@ def top_down_context(m15, *, as_of, higher_timeframes=None, utc_continuous=None)
         if not eligible:return dict(status="unavailable",source=source)
         latest=eligible[-1]
         base=dict(source=source,closed_bars=len(eligible),last_open=latest.timestamp.isoformat(),
-                  available_at=latest.received_at.isoformat(), candle_high=latest.high, candle_low=latest.low,
+                  available_at=latest.received_at.isoformat(), last_receipt_at=latest.received_at.isoformat(),
+                  candle_high=latest.high, candle_low=latest.low,
                   candle_open=latest.open, candle_close=latest.close)
         if completed_at(latest)+step<=as_of:return dict(base,status="stale")
         # Require a contiguous trailing structure window, never bridge a gap.
@@ -153,6 +154,9 @@ def top_down_context(m15, *, as_of, higher_timeframes=None, utc_continuous=None)
         if len(tail)<41:return dict(base,status="warmup")
         if any(b.timestamp-a.timestamp!=step for a,b in zip(tail,tail[1:])):return dict(base,status="discontinuous")
         x=structure(tail,as_of=as_of,timeframe=tf)
+        # A structure observation depends on the whole trailing window,
+        # not only the last candle by event time.
+        base["available_at"]=x["available_at"]
         trend=x.get("trend",0)
         shift=x.get("structure_shift")
         conflicting_shift=bool(trend and shift and ((trend>0 and shift.startswith("bearish")) or (trend<0 and shift.startswith("bullish"))))
@@ -224,13 +228,14 @@ def safe_top_down_context(bars, *, as_of, higher_timeframes=None):
     try:
         return top_down_context(bars,as_of=as_of,higher_timeframes=higher_timeframes)
     except (ValueError,TypeError,AttributeError,OverflowError):
-        return {"status":"abstain","reason":"invalid_top_down_inputs","direction":None,
+        return {"rule_version":"top-down-shadow-v2","status":"abstain","reason":"invalid_top_down_inputs","direction":None,
                 "timeframes":{},"execution_authorized":False}
 
 
 def precision_entry_context(m15, m1, *, as_of, higher_timeframes=None):
     """D1/H4/H1/M30/M15/M1 shadow precision path; no order authorization."""
-    result={"status":"abstain","reason":"invalid_precision_context","execution_authorized":False}
+    result={"skill_id":"ict_smc.precision_entry","rule_version":"precision-entry-shadow-v2",
+            "status":"abstain","reason":"invalid_precision_context","execution_authorized":False}
     try:
         top=top_down_context(m15,as_of=as_of,higher_timeframes=higher_timeframes)
         result["top_down"]=top
@@ -251,6 +256,7 @@ def precision_entry_context(m15, m1, *, as_of, higher_timeframes=None):
         latest=tail[-1]; setups=[c for c in scan_bars(tail) if c.detected_at==latest.timestamp]
         dirs={c.direction for c in setups}
         result["m1"]=dict(high=latest.high,low=latest.low,open_utc=latest.timestamp.isoformat(),
+                          available_at=max(b.received_at for b in tail).isoformat(),
                           trigger_ids=[c.setup_id for c in setups],trigger_directions=sorted(dirs))
         if top["status"]!="shadow_aligned":
             return dict(result,reason="higher_timeframe_bias_unqualified")
@@ -260,14 +266,35 @@ def precision_entry_context(m15, m1, *, as_of, higher_timeframes=None):
             return dict(result,reason="m30_unqualified")
         # Opening-range acceptance or sweep rejection is a structural hypothesis,
         # not a calibrated forecast. Require at least one and no opposing bias.
-        active={r["bias"] for r in top["opening_ranges"] if r["bias"]!="neutral"}
-        if active!={top["direction"]}:
+        active_ranges=[r for r in top["opening_ranges"] if r["bias"]!="neutral"]
+        if {r["bias"] for r in active_ranges}!={top["direction"]}:
             return dict(result,reason="opening_range_unqualified")
-        m15_open=top["timeframes"]["M15"]["last_open"]
-        from datetime import datetime
-        if (latest.timestamp<datetime.fromisoformat(m15_open)+timedelta(minutes=15)
-                or latest.received_at<datetime.fromisoformat(top["timeframes"]["M15"]["available_at"])):
+        def stamp(value):
+            instant=datetime.fromisoformat(value)
+            if instant.utcoffset()!=timedelta(0) or instant>as_of:
+                raise ValueError("dependency receipt unavailable at decision")
+            return instant
+        m15_open=stamp(top["timeframes"]["M15"]["last_open"])
+        if latest.timestamp<m15_open+timedelta(minutes=15):
             return dict(result,reason="m1_trigger_precedes_m15_confirmation")
+        # All five higher/trigger timeframes AND the directional opening
+        # observations must already be known at the start of the M1 trigger.
+        # Merely receiving the M15 candle before the M1 *receipt* is too late.
+        dependencies={}
+        for tf in ("D1","H4","H1","M30","M15"):
+            context=top["timeframes"][tf]
+            if context.get("status")!="shadow":
+                return dict(result,reason="context_dependency_unqualified")
+            dependencies[tf]=stamp(context["available_at"])
+        for row in active_ranges:
+            name="opening:"+row["session"]
+            if name in dependencies:raise ValueError("duplicate session dependency")
+            dependencies[name]=stamp(row["bias_available_at"])
+        context_at=max(dependencies.values())
+        result["dependency_available_at"]={k:v.isoformat() for k,v in dependencies.items()}
+        result["context_available_at"]=context_at.isoformat()
+        if latest.timestamp<context_at:
+            return dict(result,reason="m1_trigger_precedes_context_confirmation")
         if dirs!={top["direction"]}:
             return dict(result,reason="m1_trigger_unqualified")
         return dict(result,status="shadow_aligned",reason="all_frames_and_opening_bias_aligned",direction=top["direction"])

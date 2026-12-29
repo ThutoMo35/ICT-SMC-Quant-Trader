@@ -10,8 +10,8 @@ controls is authorized by this ledger. No martingale.
 |---|---|---|
 | D0 — baseline | Reproducible package, required hosted Windows installer/APEX/research CI, local prerequisites and actual build. | Verified v0.3.1 at `274d15a3938e76bbd77cb507cac3f8dde2d3e952`: 837 passed, four optional skipped, three required hosted workflows passed; optional media remains quarantined. Owner's isolated local build passed; local integration still blocked by occupied port 8766. |
 | D1 — backend correctness | Account/server-scoped history and identity, finite strict JSON, unambiguous performance states, concurrency and restart tests. | Engineering passed: D1.1 and D1.2 strict performance contract; exact follow-up f1f3a2e all three required hosted checks passed. |
-| D2 — frontend/backend coherence | Coherent deadlines and busy/stale status, validated portfolio baseline and account performance, native chart/coverage, port conflict preflight, real HTTP and browser tests. | D2.1 exact v0.3.4 hosted required checks passed. D2.2 exact c595f4f required hosted checks passed. D2.3 exact 664447d required hosted checks passed. D2.4 native archive chart implemented, locally verified; hosted verification and actual owner-side smoke remain open. |
-| D3 — source and broker readiness | Exact instrument/venue, six closed timeframes, UTC and gaps, quote freshness, cross-source discrepancies, news and session gates; native market service must actually return verified read-only evidence. | Partial; owner-side market service not yet observed running. |
+| D2 — frontend/backend coherence | Coherent deadlines and busy/stale status, validated portfolio baseline and account performance, native chart/coverage, port conflict preflight, real HTTP and browser tests. | D2.1 exact v0.3.4 hosted required checks passed. D2.2 exact c595f4f required hosted checks passed. D2.3 exact 664447d required hosted checks passed. D2.4 exact 968380b required hosted checks passed. Owner-side live runtime smoke remains open. |
+| D3 — source and broker readiness | Exact instrument/venue, six closed timeframes, UTC and gaps, quote freshness, cross-source discrepancies, news and session gates; native market service must actually return verified read-only evidence. | D3.1 causal precision-entry/session skill locally tested; hosted CI pending. Owner-side market service not yet observed running. |
 | D4 — optimization and efficacy | Independently preregistered staged evaluation with purging/embargo, untouched final holdout, realistic costs, stress, adequate trade samples across regimes and robust risk metrics. | Not qualified; do not promote an unprofitable or unvalidated strategy. |
 | D5 — lifecycle and reconciliation | End-to-end simulated decision/risk/reservation/entry/protection/exit/recovery tests, immutable receipts and attributable actual demo evidence; zero unauthorized exposure. | Partial; supported fixture and read-only paths are not actual system-generated broker fills or proven forward profits. |
 | D6 — deployment approval | Signed installer/update, local authentication, authorized remote TLS, recovery, actual demo and forward results, independent approval. | **On hold at owner direction; do not deploy.** |
@@ -319,3 +319,61 @@ source. Hosted browser test now exercises native selection, partial coverage,
 no BTC fallback, outage clearing and recovery. Exact hosted CI pending.
 Owner's new MT5 market service is not observed running; this adds a working
 view of eligible archive receipts, not a live feed or deployment approval.
+
+
+## D3.1 — causal precision-entry and opening-range skill
+
+D2.4 exact `968380b7a22bb94c00dc1fd3fa6200a3abec91e5` passed
+[APEX Windows integration](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52547570274),
+[Windows installer](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52547570202)
+and [research CI](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52547570279).
+Separate media dependency audit remains quarantined. Owner-side smoke and
+native feed commissioning are still blocked by unavailable local evidence.
+
+**Executable original skill:** `ict_smc.precision_entry`, version
+`precision-entry-shadow-v2`, in the existing canonical
+`structure_context.precision_entry_context` (no duplicate scanner).
+The skill consumes matching closed D1/H4/H1/M30/M15 and M1 bars,
+actual UTC receipt times, confirmed structural alignment and the active
+opening-range bias. Returns version, status, reason, M1 detected candidates,
+each higher-frame/session dependency's receipt time, the maximum context
+availability, actual trigger availability, and no execution authority.
+`UnifiedRuntime.cycle(require_precision_entry=True)` already invokes this
+skill before any forecast or reservation. Other hard risk and model gates
+remain independent. The baseline ICT/SMC scanner and frozen
+`forward-daily-controls-v1` protocol are unchanged.
+
+Defect: the top-down observation previously used the last candle by event
+time as the evidence receipt, although the structure used a full 41-bar
+window. The opening-range output used the opening candles' receipt to
+timestamp later sweeps or acceptance. The precision gate only compared
+the latest M1 receipt with the latest M15 receipt. That could retroactively
+qualify a trigger candle that had already opened before higher-frame
+context arrived. The new version timestamps the actual dependencies; range
+formation and a directional bias have distinct receipt times. Require
+all D1/H4/H1/M30/M15 structural dependencies AND directional session
+observations by the M1 candle's open. Record the M1 trigger's actual latest
+dependency receipt separately. Missing or future receipt metadata and
+conflicts abstain. A single bulk history retrieved now cannot establish
+earlier real-time confirmations; an ongoing point-in-time feed must observe
+the dependencies before a later M1 trigger. This is conservative and is not
+evidence of a profitable strategy.
+
+Test inspiration: causal sliced-input verification described by
+[Freqtrade lookahead analysis](https://www.freqtrade.io/en/stable/lookahead-analysis/),
+adapted to original closed-bar contracts rather than importing an engine.
+Actual isolated synthetic baseline versus fixed comparison: six delayed
+receipt scenarios (D1, H4, H1, M30, prior M15 and latest M15) falsely passed
+shadow alignment before; all six now abstain. A valid ordered multi-frame
+fixture still aligns, late M1 history is dated honestly, and appended future
+candles do not change the decision. Runtime integration fixture verifies no
+adapter call, forecast, reservation or hypothetical order on late evidence.
+Eleven new causal tests passed, nine baseline regressions reproduced with
+the future-suffix control already passing. Full regression: 924 passed,
+four optional skips. Compile, dependency consistency and v0.3.8 wheel
+build passed. UI source unchanged; exact hosted checks pending.
+
+Remaining skill enhancements: validate source/bar identity and receipt
+lineage without silently blending conventions, reconcile complete trade
+episodes and attributable costs in canonical telemetry, then evaluate
+independent held-out performance, not a red/green count as trading efficacy.

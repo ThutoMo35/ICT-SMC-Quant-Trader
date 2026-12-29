@@ -304,8 +304,9 @@ def session_opening_context(bars, *, as_of):
         if any(b is None for b in opening):
             results.append(dict(row,state="missing_opening_bars"));continue
         hi=max(b.high for b in opening);lo=min(b.low for b in opening)
+        range_at=max(b.received_at for b in opening)
         row.update(high=hi,low=lo,mid=(hi+lo)/2,state="range_complete",
-                   available_at=max(b.received_at for b in opening).isoformat(),
+                   available_at=range_at.isoformat(),range_available_at=range_at.isoformat(),
                    opening_candles=[dict(open_utc=b.timestamp.isoformat(),high=b.high,low=b.low) for b in opening])
         if as_of>=start+timedelta(hours=3):
             results.append(dict(row,state="window_complete"));continue
@@ -314,6 +315,11 @@ def session_opening_context(bars, *, as_of):
             results.append(dict(row,state="discontinuous"));continue
         if not later:
             results.append(dict(row,state="range_complete" if as_of<end+step else "missing_followthrough"));continue
+        # The opening range was knowable earlier than a subsequent sweep or
+        # acceptance. Delayed receipts may also make an earlier candle the
+        # last dependency to become visible. Do not backdate the bias.
+        observation_at=max(range_at,*(b.received_at for b in later))
+        row["available_at"]=observation_at.isoformat()
         last=later[-1]; compare=later[-2:]
         up=last.high>hi and lo<=last.close<=hi
         down=last.low<lo and lo<=last.close<=hi
@@ -325,5 +331,6 @@ def session_opening_context(bars, *, as_of):
         elif last.close>hi:row.update(state="breakout_above_unconfirmed")
         elif last.close<lo:row.update(state="breakout_below_unconfirmed")
         else:row.update(state="inside_range")
+        if row["bias"]!="neutral":row["bias_available_at"]=observation_at.isoformat()
         results.append(row)
     return results

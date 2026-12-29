@@ -55,9 +55,11 @@ def test_m1_confirmation_must_follow_m15_and_match_bias(monkeypatch):
     at=T+timedelta(hours=2)
     center=[MarketBar("EURUSD","SIM","M1",at-timedelta(minutes=i),at-timedelta(minutes=i-1),100,101,99,100) for i in range(41,0,-1)]
     center[-1]=replace(center[-1],low=98)
+    confirmation=(at-timedelta(minutes=5)).isoformat()
     top=dict(instrument="EURUSD",venue="SIM",status="shadow_aligned",direction="bullish",
-             timeframes={"M30":{"status":"shadow","trend":1},"M15":{"last_open":(at-timedelta(minutes=20)).isoformat(),"available_at":(at-timedelta(minutes=5)).isoformat()}},
-             opening_ranges=[{"bias":"bullish"}])
+             timeframes={**{tf:{"status":"shadow","trend":1,"available_at":confirmation} for tf in ("D1","H4","H1","M30")},
+                         "M15":{"status":"shadow","last_open":(at-timedelta(minutes=20)).isoformat(),"available_at":confirmation}},
+             opening_ranges=[{"session":"london","bias":"bullish","bias_available_at":confirmation}])
     monkeypatch.setattr(module,"top_down_context",lambda *args,**kwargs:top)
     result=module.precision_entry_context([],center,as_of=at)
     assert result["status"]=="shadow_aligned" and result["direction"]=="bullish"
