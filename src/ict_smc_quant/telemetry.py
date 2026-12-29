@@ -214,7 +214,10 @@ class TelemetryStore:
             scope.update({k:d["policy"][k] for k in ("account_currency","quote_currency")})
             if paper.digest(scope)!=row["scope_id"]:
                 raise ValueError("paper scope integrity failure")
-            group=groups.setdefault(row["scope_id"],{"scope":scope,"decision_count":0,"outcomes":[]})
+            group=groups.setdefault(row["scope_id"],{"scope":scope,"scope_id":row["scope_id"],
+                "comparison_id":paper.digest({k:v for k,v in scope.items() if k!="evidence_mode"}),
+                "decision_count":0,"outcomes":[],"first_decision_utc":d["issued_at"],"last_decision_utc":d["issued_at"]})
+            group["last_decision_utc"]=d["issued_at"]
             group["decision_count"]+=1
             if row["outcome"] is not None:
                 o=json.loads(row["outcome"]);paper.verify_outcome(o,d)
@@ -238,6 +241,8 @@ class TelemetryStore:
             except OverflowError as exc:
                 raise ValueError("non-finite paper aggregates") from exc
             reports.append(dict(group,closed_count=n,unresolved_count=group["decision_count"]-n,
+                first_exit_utc=min((o["simulated_exit_at"] for o in outcomes),default=None),
+                last_exit_utc=max((o["simulated_exit_at"] for o in outcomes),default=None),
                 wins=len(wins),losses=len(losses),breakeven=n-len(wins)-len(losses),
                 net_pnl=total if n else None,gross_pnl=gross if n else None,
                 fixed_cost=cost if n else None,win_rate=len(wins)/n if n else None,profit_factor=pf,

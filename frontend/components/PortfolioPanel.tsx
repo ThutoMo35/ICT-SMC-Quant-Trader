@@ -1,5 +1,6 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
+import PaperPerformancePanel from "./PaperPerformancePanel";
 import type {EpisodeReview} from "@/lib/episode-review";
 
 type Account={account_id:string;currencies:string[];platforms:string[];closed_records:number;last_observed_utc:string|null};
@@ -51,6 +52,7 @@ export default function PortfolioPanel({telemetry,summaryOnly=false}:{telemetry?
  return <section>
  {telemetry?<dl>{fields.map(([key,label])=><div key={key}><dt>{label}</dt><dd>{String(telemetry[key]??"Unavailable")}</dd></div>)}</dl>:<p>Broker telemetry unavailable.</p>}
  {!summaryOnly&&<>
+ <PaperPerformancePanel/>
  <h3>Account performance (read-only history)</h3>
  <p>Choose one observed account. Account references are pseudonymous, ordered by latest observation. A latest snapshot is not necessarily an active connection. A reported strategy tag is not verified system attribution. Closed records may be partial closing deals rather than complete trades.</p>
  <button type="button" disabled={loading} onClick={()=>void loadAccounts()}>Refresh observed accounts</button>

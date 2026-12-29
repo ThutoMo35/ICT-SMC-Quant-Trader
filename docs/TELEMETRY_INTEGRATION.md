@@ -120,3 +120,23 @@ or equity-path ratios are inferred from independent or overlapping episodes.
 Reopening the database does not restore positions, reservations or case memory.
 The local receipt hashes detect inconsistent evidence but do not attest origin
 or verify broker fills. No broker order authority is added.
+
+### APEX paper scorecards (v0.3.12)
+
+Portfolio now includes an independent, read-only paper ledger view. The
+loopback Python and Next.js GET `/api/telemetry/paper-performance` routes
+serve only validated aggregate evidence (not raw receipts or credentials).
+A missing/corrupt report, more than 20,000 decisions or more than 256 distinct
+scopes produces an explicit unavailable response, not a partial or stale
+scorecard. A known empty ledger reports zero decisions and no profitability.
+Rates and undefined ratios are checked again in the frontend before display.
+
+Matching across historical, prospective paper, hybrid and simulation modes
+requires *every* other scope dimension (including declared cohort, account and
+currencies, strategy/model/configuration/source fingerprint, instrument, session,
+regime and forecast horizon) to be identical. The view shows separate sample
+counts and decision/exit time intervals, never combines P&L across modes and
+does not imply independent or comparable chronological periods merely because
+a label matches. The operator must still verify data provenance, independence,
+costs and out-of-sample validity before evaluating a strategy. No broker
+authority, automated trade, portfolio return or deployment approval is implied.

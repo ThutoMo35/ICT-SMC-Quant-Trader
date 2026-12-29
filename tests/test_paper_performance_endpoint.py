@@ -1,0 +1,96 @@
+"""Read-only HTTP scorecards use actual simulation receipts, no broker connection."""
+from http.server import ThreadingHTTPServer
+from threading import Thread
+from urllib.request import urlopen
+from urllib.error import HTTPError
+from types import SimpleNamespace
+import sqlite3,json
+
+import pytest
+
+from ict_smc_quant.broker_manager import make_handler
+from ict_smc_quant.telemetry import TelemetryStore
+from test_paper_ledger import with_store
+from test_paper_receipt_attribution import model,resolve
+from test_unified_runtime import T,cycle
+
+PATH="/api/telemetry/paper-performance"
+
+
+def seed(store):
+    for mode in ("HISTORICAL_REPLAY","PROSPECTIVE_PAPER","HYBRID_FORWARD"):
+        rt=with_store(store,mode,"matched-fixture")
+        result=cycle(rt,forecast=model("v1"))
+        assert result["status"]=="paper_pending"
+        resolve(rt,T)
+    rt=with_store(store,"PAPER_SIMULATION","unresolved-fixture")
+    assert cycle(rt,forecast=model("v1"))["status"]=="paper_pending"
+
+
+@pytest.fixture
+def endpoint(tmp_path):
+    store=TelemetryStore(tmp_path/"paper.db")
+    server=ThreadingHTTPServer(("127.0.0.1",0),make_handler(SimpleNamespace(telemetry=store)))
+    thread=Thread(target=server.serve_forever,daemon=True);thread.start()
+    def get(path=PATH):
+        try:r=urlopen(f"http://127.0.0.1:{server.server_port}"+path,timeout=4)
+        except HTTPError as e:r=e
+        with r:return r.status,json.loads(r.read())
+    try:yield store,get
+    finally:server.shutdown();server.server_close();thread.join(timeout=5)
+
+
+def test_empty_and_invalid_query(endpoint):
+    store,get=endpoint
+    status,result=get()
+    assert status==200 and result["groups"]==[] and result["decision_count"]==0
+    assert result["execution_authorized"] is False
+    assert get(PATH+"?account_id=bogus")[0]==400
+
+
+def test_read_only_projection_matches_modes_without_pooling(endpoint):
+    store,get=endpoint
+    seed(store)
+    status,result=get()
+    assert status==200 and result["decision_count"]==4
+    groups=result["groups"]
+    assert len(groups)==4
+    closed=[g for g in groups if g["closed_count"]]
+    assert len(closed)==3 and len({g["comparison_id"] for g in closed})==1
+    assert len({g["scope_id"] for g in closed})==3
+    assert all(g["net_pnl"]==39 and g["profit_factor"] is None for g in closed)
+    assert all(g["first_decision_utc"]==T.isoformat() and g["first_exit_utc"]>g["first_decision_utc"] for g in closed)
+    other=[g for g in groups if not g["closed_count"]][0]
+    assert other["unresolved_count"]==1 and other["net_pnl"] is None and other["first_exit_utc"] is None
+    assert other["comparison_id"]!=closed[0]["comparison_id"]
+    assert result["actual_broker_fill_verified"] is False and result["execution_authorized"] is False
+    for g in groups:
+        assert not {"receipt_json","proposal","model_members","setup_id","advisory_event_ids","receipt_id"} & g.keys()
+
+
+def test_corruption_returns_error_not_empty_performance(endpoint):
+    store,get=endpoint
+    seed(store)
+    with sqlite3.connect(store.path) as db:
+        db.execute("UPDATE paper_outcomes SET receipt_json='{}'")
+    status,result=get()
+    assert status==503 and "groups" not in result
+
+
+def test_report_limit_is_explicit(endpoint,monkeypatch):
+    store,get=endpoint
+    monkeypatch.setattr(store,"paper_performance",lambda:{"groups":[{}]*257})
+    assert get()[0]==503
+
+
+def test_different_model_or_policy_is_not_a_matching_cohort(endpoint):
+    store,get=endpoint
+    rt=with_store(store,"HISTORICAL_REPLAY","same")
+    cycle(rt,forecast=model("v1"));resolve(rt,T)
+    rt=with_store(store,"PROSPECTIVE_PAPER","same")
+    cycle(rt,forecast=model("v2"));resolve(rt,T)
+    rt=with_store(store,"HYBRID_FORWARD","same")
+    cycle(rt,forecast=model("v1"),cost_bps=7);resolve(rt,T)
+    status,result=get()
+    assert status==200 and len(result["groups"])==3
+    assert len({g["comparison_id"] for g in result["groups"]})==3

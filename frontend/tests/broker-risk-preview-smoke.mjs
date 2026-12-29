@@ -67,6 +67,30 @@ try{
  console.log('Fixture MT5 browser inventory, valuation, account-risk, decision and check-only receipts passed; no order authorization');
  await dialog.getByRole('button',{name:'Close menu'}).click();
  await nav.getByRole('button',{name:/^Portfolio/}).click();
+ const paper=dialog.getByRole('region',{name:'Persistent paper performance'});
+ await paper.getByText('4 recorded decisions across 4 exact scopes.',{exact:false}).waitFor();
+ const matched=paper.getByRole('region',{name:'Paper cohort matched-fixture'});
+ await matched.getByText(/Matched declared scope across modes/).waitFor();
+ for(const mode of ['Historical replay','Prospective paper','Hybrid forward']){
+  const modeRegion=matched.getByRole('region',{name:mode,exact:true});
+  await modeRegion.getByText('39.00 USD',{exact:true}).first().waitFor();
+  await modeRegion.getByText('Undefined: no losing episodes').waitFor();
+ }
+ const unresolved=paper.getByRole('region',{name:'Paper cohort unresolved-fixture'});
+ await unresolved.getByText('1 / 0 / 1',{exact:true}).waitFor();
+ const paperResponse=await page.request.get('http://127.0.0.1:8766/api/telemetry/paper-performance');
+ const paperData=await paperResponse.json();
+ if(!paperResponse.ok()||paperData.decision_count!==4||paperData.execution_authorized!==false||paperData.groups.some(g=>'proposal' in g||'receipt_json' in g))throw Error('Paper scorecard projection invalid');
+ if((await page.request.get('http://127.0.0.1:8766/api/telemetry/paper-performance?unexpected=1')).status()!==400)throw Error('Unexpected paper filter accepted');
+ await page.route('**/api/telemetry/paper-performance',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({...paperData,decision_count:99})}));
+ await paper.getByRole('button',{name:'Refresh paper scorecards'}).click();
+ await paper.getByRole('alert').waitFor();
+ if(await matched.count())throw Error('Stale paper results shown after invalid report');
+ await page.unroute('**/api/telemetry/paper-performance');
+ await paper.getByRole('button',{name:'Refresh paper scorecards'}).click();
+ await matched.getByText(/Matched declared scope across modes/).waitFor();
+ console.log('Paper ledger browser projection: matching, undefined metrics, unresolved outcomes and invalid refresh passed.');
+
  const accounts=dialog.getByLabel('Observed account');
  await accounts.getByRole('option',{name:/USD · 2 closed records/}).waitFor({state:'attached'});
  const profitable=await accounts.getByRole('option',{name:/USD · 2 closed records/}).getAttribute('value');

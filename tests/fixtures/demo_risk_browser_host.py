@@ -90,6 +90,8 @@ def main():
         os.environ["ICTSMC_TASK_HISTORY_DB"]=str(Path(directory)/"tasks.sqlite3")
         state,api,handler=build_fixture(directory, account_risk_delay=6.5)
         history=seed_portfolio_fixture(state.telemetry)
+        from test_paper_performance_endpoint import seed
+        seed(state.telemetry)
         api.history_deals_get=lambda start,end:tuple(d for d in history if start.timestamp()<=d.time<=end.timestamp())
         state._sync_mt5_closed_deals(api)
         server=ThreadingHTTPServer(("127.0.0.1",8765),handler)

@@ -5,7 +5,7 @@ The browser UI binds only to 127.0.0.1. MT4 must be a demo account and pair
 using a one-time-displayed token stored in the OS keychain.
 """
 from __future__ import annotations
-import json, re, secrets, threading, time
+import json, re, secrets, threading, time, sqlite3
 from math import isfinite
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -534,6 +534,16 @@ def make_handler(state: BrokerManagerState):
                 self._json(200, state.telemetry.summary())
             elif path == "/api/telemetry/accounts":
                 self._json(200, state.telemetry.account_options())
+            elif path == "/api/telemetry/paper-performance":
+                if urlparse(self.path).query:
+                    return self._json(400, {"error":"Paper performance accepts no query parameters"})
+                try:
+                    result=state.telemetry.paper_performance()
+                    if len(result["groups"])>256:
+                        raise ValueError("paper scorecard exceeds display bound")
+                except (ValueError,TypeError,OverflowError,sqlite3.Error,OSError):
+                    return self._json(503,{"error":"Paper evidence unavailable or exceeds report bound"})
+                self._json(200,result)
             elif path == "/api/telemetry/performance":
                 query = parse_qs(urlparse(self.path).query, keep_blank_values=True)
                 if set(query) - {"account_id", "starting_equity", "strategy_id"} or any(len(v)!=1 for v in query.values()):
