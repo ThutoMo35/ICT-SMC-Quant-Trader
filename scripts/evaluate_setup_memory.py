@@ -157,7 +157,7 @@ def screen(bars, cost_bps=6.0):
             if training_row:
                 memory.remember(key, vector, Outcome(
                     candidate.setup_id, "ict_smc", key.instrument, key.regime, issued,
-                    end.received_at, net / 10000, key.venue, key.timeframe, VERSION))
+                    end.received_at, net / 10000, key.venue, key.timeframe, VERSION,key.setup_type,key.side,key.horizon_bars))
                 training += 1
             else:
                 groups["holdout"].append(net)

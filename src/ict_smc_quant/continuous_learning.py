@@ -19,6 +19,13 @@ class Outcome:
     setup_type: str = 'unspecified'
     side: str = 'unspecified'
     horizon_bars: int = 0
+    strategy_version: str = "unspecified"
+    configuration_id: str = "unspecified"
+    evidence_mode: str = "UNSPECIFIED"
+    session: str = "unspecified"
+    cohort_id: str = "UNSPECIFIED"
+    account_scope: str = "unspecified"
+    decision_receipt_id: str | None = None
 
 def learn(outcomes, as_of, half_life_days=30, minimum=30, shrinkage=20):
     if as_of.utcoffset() is None or not isfinite(half_life_days) or half_life_days<=0 or minimum<2 or not isfinite(shrinkage) or shrinkage<=0:
@@ -31,7 +38,8 @@ def learn(outcomes, as_of, half_life_days=30, minimum=30, shrinkage=20):
         if o.resolved_at>as_of: continue
         if not o.observation_id or o.observation_id in seen: raise ValueError("duplicate or missing observation")
         seen.add(o.observation_id)
-        groups[(o.strategy,o.instrument,o.regime,o.venue,o.timeframe,o.model_version,o.setup_type,o.side,o.horizon_bars)].append(o)
+        groups[(o.strategy,o.instrument,o.regime,o.venue,o.timeframe,o.model_version,o.setup_type,o.side,o.horizon_bars,
+                o.strategy_version,o.configuration_id,o.evidence_mode,o.session,o.cohort_id,o.account_scope)].append(o)
     result=[]
     for key, observations in sorted(groups.items()):
         days=defaultdict(list)
@@ -58,7 +66,9 @@ def learn(outcomes, as_of, half_life_days=30, minimum=30, shrinkage=20):
                 "nonpositive_edge" if score<=0 else
                 "uncertain_edge" if lower<=0 else "shadow_candidate")
         result.append(dict(strategy=key[0],instrument=key[1],regime=key[2],venue=key[3],timeframe=key[4],model_version=key[5],
-            setup_type=key[6],side=key[7],horizon_bars=key[8],n=len(observations),day_blocks=len(rows),effective_n=ess,
+            setup_type=key[6],side=key[7],horizon_bars=key[8],
+            strategy_version=key[9],configuration_id=key[10],evidence_mode=key[11],session=key[12],
+            cohort_id=key[13],account_scope=key[14],n=len(observations),day_blocks=len(rows),effective_n=ess,
             shrunk_net_return=score,conservative_net_return=lower,status=status,
             recent_learning_curve=curve[-30:],execution_authorized=False))
-    return dict(as_of=as_of.isoformat(),version="daily-block-decay-shrinkage-v3",groups=result,execution_authorized=False)
+    return dict(as_of=as_of.isoformat(),version="daily-block-decay-shrinkage-v4",groups=result,execution_authorized=False)

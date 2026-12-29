@@ -17,7 +17,7 @@ VECTOR = (0.2, 0.0, 0.5)
 
 def observation(i, value):
     return Outcome(str(i), "ict_smc", "EURUSD", "range", T+(i-1)*SEC, T+i*SEC, value,
-                   "SIM", "15m", "v1")
+                   "SIM", "15m", "v1",KEY.setup_type,KEY.side,KEY.horizon_bars)
 
 
 def test_ranking_uses_features_only_and_strictly_matured_cases():

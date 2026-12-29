@@ -1,5 +1,6 @@
 """Single-process paper runtime. No broker or live execution interface."""
-from dataclasses import replace
+from dataclasses import replace, asdict
+import json
 from datetime import timedelta
 from decimal import Decimal
 from itertools import islice
@@ -26,6 +27,7 @@ from .regime_shocks import classify
 from .scanner import scan_bars
 from .structure_context import safe_top_down_context, precision_entry_context
 from .risk_metrics import pretrade_validation_metrics, simulated_trade_validation_metrics
+from . import paper_attribution as attribution
 
 STEP = timedelta(minutes=15)
 MAX_MODELS = 8
@@ -73,7 +75,14 @@ class UnifiedRuntime:
     """One serialized decision and quote stream. Only the risk book may reserve a trade."""
 
     def __init__(self, book, instrument, venue, *, quote_currency, account_currency,
-                 max_spread, round_trip_cost):
+                 max_spread, round_trip_cost, evidence_mode="PAPER_SIMULATION", cohort_id="UNSPECIFIED"):
+        if evidence_mode not in attribution.MODES or not isinstance(cohort_id,str) or not cohort_id.strip() or len(cohort_id)>128:
+            raise ValueError("invalid simulated evidence scope")
+        self.evidence_mode=evidence_mode
+        self.cohort_id=cohort_id
+        self._paper_decisions=[]
+        self._paper_outcomes=[]
+        self._paper_fills={}
         self.book = book
         self.instrument, self.venue = instrument, venue
         self.quote_currency, self.account_currency = quote_currency, account_currency
@@ -275,9 +284,7 @@ class UnifiedRuntime:
             return finish("blocked_dynamic_fx_settlement", "dynamic_fx_unavailable")
         fx = float(convert(Decimal(1), self.quote_currency, self.account_currency,
                            rates, now, timedelta(hours=1)))
-        key = SetupContext.from_setup(candidate, shock["regime"], version, horizon_bars)
         vector = market_vector(shock)
-        result["case_memory"] = self._memory.retrieve(key, vector, now)
 
         # Trusted local numeric adapter only. An invalid member invalidates the whole ensemble.
         try:
@@ -291,6 +298,28 @@ class UnifiedRuntime:
         if problem:
             return finish("abstain", problem)
         trace["model_count"] = len(estimates)
+        try:
+            model_version,members=attribution.models(estimates)
+            strategy="ict_smc" if strategy_rule is None else "ict_smc+"+strategy_rule
+            policy=dict(runtime_version=version,scanner_rule_version=candidate.rule_version,
+                python_source_sha256=attribution.python_source_sha256(),strategy=strategy,cost_bps=cost_bps,
+                risk_limits=asdict(self.book._limits),max_spread=self.engine._max_spread,
+                simulator_fixed_round_trip_cost=self.engine._cost,quote_currency=self.quote_currency,
+                account_currency=self.account_currency,protection=dict(trailing_distance=trailing_distance,
+                    breakeven_after=breakeven_after,trailing_activation=trailing_activation,trailing_step=trailing_step),
+                required_gates=dict(top_down=require_top_down,valid_zone=require_valid_zone,session=require_session_affinity,
+                    crosscheck=require_crosscheck,footprint=require_footprint,precision=require_precision_entry,
+                    macro=require_macro_evidence,weekday=require_day_affinity,pd=require_pd_array,ote=require_ote,
+                    fx_model=require_fx_model_review,entropy=require_entropy_review),
+                crosscheck_tolerance_bps=crosscheck_tolerance_bps,max_normalized_entropy=max_normalized_entropy,
+                max_normalized_disagreement=max_normalized_disagreement)
+            key=SetupContext.from_setup(candidate,shock["regime"],model_version,horizon_bars,
+                strategy=strategy,strategy_version=version,configuration_id=attribution.digest(policy),
+                evidence_mode=self.evidence_mode,session=result["session_profile"]["session"],
+                cohort_id=self.cohort_id,account_scope=attribution.account_scope(self.book.snapshot.account))
+            result["case_memory"]=self._memory.retrieve(key,vector,now)
+        except (ValueError,TypeError,AttributeError,OSError,OverflowError):
+            return finish("abstain","paper_provenance_unavailable")
         try:
             result["categorical_uncertainty"] = categorical_uncertainty_review(
                 estimates,max_entropy=max_normalized_entropy,max_disagreement=max_normalized_disagreement)
@@ -331,12 +360,21 @@ class UnifiedRuntime:
                         now, now + timedelta(minutes=1), trailing_distance=trailing_distance,
                         breakeven_after=breakeven_after, trailing_activation=trailing_activation, trailing_step=trailing_step)
         equity = self.book.snapshot.equity
+        try:
+            receipt=attribution.decision_receipt(key=key,candidate=candidate,bars=bars,members=members,now=now,
+                policy=policy,proposal=p,target=target,result=result,equity=equity,actual_cost=self.engine._cost)
+        except (ValueError,TypeError,AttributeError,OSError,OverflowError,KeyError):
+            return finish("abstain","paper_provenance_unavailable")
+        intent=replace(intent,evidence_id=json.loads(receipt)["receipt_id"])
         reasons = self.engine.submit(intent, now)
         result["reasons"] = list(reasons)
         if reasons:
             return finish("risk_rejected", "reservation_rejected")
         self.seen.add(oid)
-        self.issued[oid] = (now, equity, key, vector)
+        self.issued[oid] = (now, equity, key, vector, receipt)
+        self._paper_decisions.append(receipt)
+        result["paper_decision_receipt"]=json.loads(receipt)
+        trace["decision_receipt_id"]=result["paper_decision_receipt"]["receipt_id"]
         return finish("paper_pending", "reserved_in_simulation")
 
     def on_quote(self, quote, *, instrument=None, venue=None):
@@ -349,15 +387,44 @@ class UnifiedRuntime:
         start = len(self.engine.events)
         self.engine.on_quote(quote, instrument=self.instrument, venue=self.venue)
         self._last_quote = quote.at
+        new_receipts=[];unmatched=0
         for e in self.engine.events[start:]:
-            if e.net_pnl is not None:
-                issued, equity, key, vector = self.issued.pop(e.order_id)
-                outcome = Outcome(e.order_id, "ict_smc", self.instrument, key.regime, issued,
-                                  e.at, e.net_pnl / equity, self.venue, "15m", key.version, key.setup_type, key.side, key.horizon_bars)
-                self._memory.remember(key, vector, outcome)
+            if e.state=="hypothetical_fill":
+                self._paper_fills[e.order_id]=e
+            elif e.net_pnl is not None:
+                binding=self.issued.pop(e.order_id,None)
+                fill=self._paper_fills.pop(e.order_id,None)
+                if binding is None or fill is None:
+                    unmatched+=1;continue
+                issued,equity,key,vector,decision=binding
+                try:
+                    encoded=attribution.outcome_receipt(decision,fill,e)
+                    receipt=json.loads(encoded)
+                except (ValueError,TypeError,AttributeError,OverflowError,KeyError,ZeroDivisionError):
+                    # Protection and settlement already occurred. Do not invent a
+                    # learning label for an unmatched or inconsistent event.
+                    unmatched+=1;continue
+                outcome=Outcome(receipt["receipt_id"],key.strategy,self.instrument,key.regime,issued,
+                    e.at,receipt["net_return_on_entry_equity"],self.venue,"15m",key.version,key.setup_type,key.side,key.horizon_bars,
+                    key.strategy_version,key.configuration_id,key.evidence_mode,key.session,key.cohort_id,key.account_scope,
+                    receipt["decision_receipt_id"])
+                self._memory.remember(key,vector,outcome)
                 self.outcomes.append(outcome)
+                self._paper_outcomes.append(encoded)
+                new_receipts.append(receipt)
             elif e.state in ("cancelled", "expired"):
-                self.issued.pop(e.order_id, None)
-        result=learn(self.outcomes, quote.at)
+                self.issued.pop(e.order_id,None)
+                self._paper_fills.pop(e.order_id,None)
+        result=learn(self.outcomes,quote.at)
+        result["paper_outcome_receipts"]=new_receipts
+        result["unmatched_paper_outcome_events"]=unmatched
         result["trade_validation"]=simulated_trade_validation_metrics(self.engine.events)
         return result
+
+    @property
+    def paper_decision_receipts(self):
+        return tuple(json.loads(raw) for raw in self._paper_decisions)
+
+    @property
+    def paper_outcome_receipts(self):
+        return tuple(json.loads(raw) for raw in self._paper_outcomes)

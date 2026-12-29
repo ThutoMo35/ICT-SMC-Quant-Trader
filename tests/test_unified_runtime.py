@@ -51,7 +51,7 @@ def terms(side):
 
 
 def estimate(scope, at=T):
-    return ModelEstimate("numeric-fixture", "X", "SIM", at, at-STEP, 20, 1, "test", scope)
+    return ModelEstimate("numeric-fixture", "X", "SIM", at, T-STEP, 20, 1, "test", scope)
 
 
 def cycle(rt, side="buy", *, bars=None, at=T, forecast=None, **kwargs):
@@ -109,7 +109,9 @@ def test_closed_bar_to_account_and_attribution(side, exit_mode, expected):
     assert len(rt.outcomes) == 1 and rt.outcomes[0].regime == "range"
     assert learned["groups"][0]["regime"] == "range"
     later = cycle(rt, side, at=T+STEP, bars=candles(side, at=T+STEP))
-    assert later["case_memory"]["observation_ids"] == [rt.outcomes[0].observation_id]
+    # Changed exit policy is intentionally a different context.
+    expected_ids=[] if exit_mode in ("trailing","breakeven") else [rt.outcomes[0].observation_id]
+    assert later["case_memory"]["observation_ids"] == expected_ids
     assert later["case_memory"]["mean_return_bps"] is None
 
 

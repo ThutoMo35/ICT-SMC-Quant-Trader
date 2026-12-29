@@ -13,7 +13,7 @@ controls is authorized by this ledger. No martingale.
 | D2 — frontend/backend coherence | Coherent deadlines and busy/stale status, validated portfolio baseline and account performance, native chart/coverage, port conflict preflight, real HTTP and browser tests. | D2.1 exact v0.3.4 hosted required checks passed. D2.2 exact c595f4f required hosted checks passed. D2.3 exact 664447d required hosted checks passed. D2.4 exact 968380b required hosted checks passed. Owner-side live runtime smoke remains open. |
 | D3 — source and broker readiness | Exact instrument/venue, six closed timeframes, UTC and gaps, quote freshness, cross-source discrepancies, news and session gates; native market service must actually return verified read-only evidence. | D3.1 exact f245074 required hosted CI passed. Owner-side market service not yet observed running; continue independent engineering. |
 | D4 — optimization and efficacy | Independently preregistered staged evaluation with purging/embargo, untouched final holdout, realistic costs, stress, adequate trade samples across regimes and robust risk metrics. | Not qualified; do not promote an unprofitable or unvalidated strategy. |
-| D5 — lifecycle and reconciliation | End-to-end simulated decision/risk/reservation/entry/protection/exit/recovery tests, immutable receipts and attributable actual demo evidence; zero unauthorized exposure. | Partial; first observed MT5 episode reconciliation skill locally tested. Actual system-generated broker fills, attribution and forward profitability unverified. |
+| D5 — lifecycle and reconciliation | End-to-end simulated decision/risk/reservation/entry/protection/exit/recovery tests, immutable receipts and attributable actual demo evidence; zero unauthorized exposure. | Partial; observed MT5 episode reconciliation exact 94fb749 hosted passed. Paper receipt mapping locally tested; actual broker attribution and forward profitability unverified. |
 | D6 — deployment approval | Signed installer/update, local authentication, authorized remote TLS, recovery, actual demo and forward results, independent approval. | **On hold at owner direction; do not deploy.** |
 
 ## D1.1 — MT5 account-specific history synchronization
@@ -444,3 +444,67 @@ The frozen forward controls, protected scanner and independent risk governor
 are unchanged. Next: evidence-bound attribution and matching historical,
 hybrid, forward/paper and observed broker outcomes, with complete cost
 coverage. Final deployment remains held.
+
+
+## D4/D5 cross-cutting skill — evidence-bound paper outcome attribution
+
+Exact v0.3.9 `94fb7490330936ce8cb50780bad473fb23911459` passed
+[APEX](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52571495347),
+[Windows installer](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52571495436)
+and [research CI](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52571495372).
+Optional media remains excluded.
+
+Defect: the paper runtime previously used its caller-supplied strategy-version
+string as the model version, always labeled outcomes ICT/SMC, and retrieved
+case history before observing the actual model ensemble. A changed model
+version, training cutoff or cost policy reused old cases and pooled returns
+as if homogeneous. The strengthened canonical `UnifiedRuntime` now
+identifies the actual declared model IDs/versions/training cutoffs and
+scope-specific policy, scanner and Python source-tree fingerprint. It
+retrieves matured history only after valid numeric model evidence is known.
+The existing exact case-memory filter and shadow learning grouping separate
+strategy rule, model identity, configuration, session, regime, side,
+horizon, account scope, simulation mode and cohort. Historical OHLC screening
+still functions; no past receipt is relabeled or regenerated.
+
+A successfully reserved **paper** decision now carries a canonical
+SHA-256 receipt bound to its actual simulator intent. The receipt includes
+setup, strategy/version, declared model members and timestamps, expected
+conservative net bound, asset/venue/timeframe/session, primary input
+candles hash, source-ID coverage, context-evidence hash, advisory event IDs,
+private account pseudonym, input receipt time, proposal terms, risk settings,
+protection and simulator cost assumptions. Full model artifacts and broker
+fills are not independently verified. The Python source-tree fingerprint
+is not a claimed Git commit or complete reproducible model environment.
+Evaluation mode/cohort metadata is caller-declared for non-routing
+simulations; default PAPER_SIMULATION does not claim a prospective cohort.
+
+The resolved outcome receipt is bound to the decision hash and real
+simulator fill/exit events, with recorded entry/exit prices, reason, gross
+and net cash P&L, fixed simulation costs, fill-notional bps and entry-equity
+return, initial cash risk and favorable/adverse excursion. It does not
+assert calibrated expected-realized forecast error: a protective exit
+need not share the original fixed forecast horizon. Missing/unmatched
+evidence is counted and never becomes a learning label or interrupts
+an already settled protective exit. Independent reservation/risk logic
+and the protected scanner remain unchanged.
+
+Evidence: three failing baseline attribution regressions, with unchanged
+identity positive control passing. New scenarios prove model version and
+training cutoff separation, cost and protection-policy separation,
+standalone CRT rule separation, cohort/mode isolation, immutable receipt
+hashes, actual simulation gross/net linkage, no invented outcome for killed
+or expired orders, and no interference with protection when attribution is
+missing. Full suite 950 passed, four optional skipped; two further targeted
+cases passed separately (13 new cases altogether). Compile, dependency
+consistency and v0.3.10 wheel passed. UI source unchanged; exact hosted
+verification pending. No actual broker orders or genuine profitable
+forward evidence.
+
+Current receipts are immutable **in-memory** runtime outputs, not a
+restart-surviving experiment ledger. Next bounded step is to persist them
+in canonical telemetry with idempotent linkage, then implement matched
+historical/forward/hybrid comparison using compatible version, time,
+currency, costs, horizon and evidence mode. Do not convert manual or
+unattributed MT5 episode receipts to strategy evidence. Do not use sealed
+forward controls for training. Final deployment remains on hold.
