@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from math import isfinite
 from statistics import mean
+from .timezone_preferences import DEFAULT_DISPLAY_ZONE, normalize_display_zone
 
 def value_area(counts, fraction=0.7):
     """Contiguous expansion from POC, ties toward lower bin."""
@@ -102,7 +103,7 @@ def balance_of_power(bars, window=20):
 DEFAULT_WATCHLIST=('BTCUSDT','ETHUSDT','XRPUSDT','EURUSD','XAUUSD')
 
 
-def daily_trading_plan(as_of, observations=(), *, macro_calendar_verified=False, macro_events=(), risk_limits=None, macro_calendar_snapshot=None):
+def daily_trading_plan(as_of, observations=(), *, macro_calendar_verified=False, macro_events=(), risk_limits=None, macro_calendar_snapshot=None, display_zone=DEFAULT_DISPLAY_ZONE):
     """Daily evidence-readiness plan, not orders or an account allocation.
 
     Only fresh prior-observed receipts can be reviewed. Even an aligned chart is
@@ -113,7 +114,8 @@ def daily_trading_plan(as_of, observations=(), *, macro_calendar_verified=False,
     from zoneinfo import ZoneInfo
     from .temporal import session_schedule, OPENING_WINDOWS
     if as_of.utcoffset()!=timedelta(0):raise ValueError("UTC planning time required")
-    zone=ZoneInfo('Africa/Gaborone');local=as_of.astimezone(zone)
+    display_zone=normalize_display_zone(display_zone)
+    zone=ZoneInfo(display_zone);local=as_of.astimezone(zone)
     windows=[]
     for name,tz_name,opening,closing in OPENING_WINDOWS:
         tz=ZoneInfo(tz_name);day=as_of.astimezone(tz).date()
@@ -157,8 +159,8 @@ def daily_trading_plan(as_of, observations=(), *, macro_calendar_verified=False,
         if macro_calendar_snapshot is not None and not macro['paper_review_clear']:reasons.append('macro_snapshot_unqualified')
         assets.append(dict(symbol=sym,macro_context=macro,bias=bias,receipt_at=stamp.isoformat() if stamp else None,
                            state='abstain' if reasons else 'shadow_review',reasons=reasons,execution_authorized=False))
-    return dict(date_local=local.date().isoformat(),generated_at=as_of.isoformat(),display_zone='Africa/Gaborone',
-                sessions=session_schedule(as_of),opening_windows=windows,watchlist=assets,news_calendar_verified=macro_calendar_verified is True,
+    return dict(date_local=local.date().isoformat(),generated_at=as_of.isoformat(),display_zone=display_zone,
+                sessions=session_schedule(as_of,display_zone),opening_windows=windows,watchlist=assets,news_calendar_verified=macro_calendar_verified is True,
                 news_blackout=blackout,paper_risk_limits=limits,account_limits_verified=False,
                 plan_steps=['Before each opening: refresh market bars and validated news, review D1/H4/H1/M30 bias, opening range and risk ledger.',
                             'During opening: require a closed M15 trigger and subsequent M1 precision confirmation for the guarded precision profile, positive lower net expectancy, acceptable spread and independent risk approval; otherwise abstain.',
@@ -167,7 +169,7 @@ def daily_trading_plan(as_of, observations=(), *, macro_calendar_verified=False,
                 status='shadow_review' if any(a['state']=='shadow_review' for a in assets) else 'no_trade_plan',execution_authorized=False)
 
 
-def daily_plan_from_local_receipt():
+def daily_plan_from_local_receipt(*, display_zone=DEFAULT_DISPLAY_ZONE):
     """Read only the explicitly named receipt in the configured data folder."""
     import os,json
     from pathlib import Path
@@ -190,4 +192,4 @@ def daily_plan_from_local_receipt():
                 macro_snapshot=data if isinstance(data,dict) else None
             except (ValueError,OSError,AttributeError):pass
     # Provider observation is not an authenticated broker calendar or account snapshot.
-    return daily_trading_plan(datetime.now(timezone.utc),observations,macro_calendar_snapshot=macro_snapshot)
+    return daily_trading_plan(datetime.now(timezone.utc),observations,macro_calendar_snapshot=macro_snapshot,display_zone=display_zone)

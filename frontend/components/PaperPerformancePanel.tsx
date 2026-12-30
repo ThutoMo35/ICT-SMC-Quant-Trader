@@ -38,7 +38,7 @@ export default function PaperPerformancePanel(){
      <p>{groups.length>1?"Matched declared scope across modes; different observed time windows are shown separately.":"No matching declared scope in another testing mode."}</p>
      {groups.map(g=><section key={g.scope_id} aria-label={labels[g.scope.evidence_mode]}>
       <h5>{labels[g.scope.evidence_mode]}</h5>
-      <p>Decisions: {g.first_decision_utc} to {g.last_decision_utc} · Exits: {g.first_exit_utc??"Unavailable"} to {g.last_exit_utc??"Unavailable"}</p>
+      <p>Decisions (UTC receipts): {g.first_decision_utc} to {g.last_decision_utc} · Exits: {g.first_exit_utc??"Unavailable"} to {g.last_exit_utc??"Unavailable"}</p>
       <dl><dt>Recorded decisions / closed / unresolved</dt><dd>{g.decision_count} / {g.closed_count} / {g.unresolved_count}</dd>
        <dt>Wins / losses / breakeven</dt><dd>{g.wins} / {g.losses} / {g.breakeven}</dd>
        {g.exit_reason_counts&&<><dt>Stop / target / time exits</dt><dd>{g.exit_reason_counts.stop_exit} / {g.exit_reason_counts.target_exit} / {g.exit_reason_counts.time_exit}</dd>

@@ -10,6 +10,7 @@ from .execution_diagnostic import run
 from .workstation import synthetic_monte_carlo
 from .mt5_history_feed import audit_history
 from .market_context import daily_plan_from_local_receipt
+from .timezone_preferences import DEFAULT_DISPLAY_ZONE, normalize_display_zone
 from .internal_intelligence import optimization_needs_check
 from .replay import run_bundled_scanner_diagnostic, run_bundled_sniper_diagnostic, run_bundled_guarded_expectancy_diagnostic, run_bundled_top_down_diagnostic, run_bundled_backprop_diagnostic, run_bundled_session_matrix, run_bundled_session_feature_ablation
 
@@ -47,9 +48,10 @@ class TaskManager:
                            (job["id"],job["created_at"],raw))
                 db.execute("DELETE FROM diagnostic_jobs WHERE id NOT IN (SELECT id FROM diagnostic_jobs ORDER BY created_at DESC LIMIT 100)")
 
-    def start(self, kind):
+    def start(self, kind, *, display_zone=DEFAULT_DISPLAY_ZONE):
         if kind not in KINDS:
             raise ValueError("Unsupported task")
+        zone=normalize_display_zone(display_zone) if kind=="daily_plan" else None
         with self.lock:
             if self.closed or any(j["state"] in ("queued","running","paused","stopping") for j in self.jobs.values()):
                 raise ValueError("Task service busy or closed")
@@ -57,6 +59,7 @@ class TaskManager:
                 self.jobs.pop(next(iter(self.jobs)))
             key = uuid4().hex
             self.jobs[key] = {"id":key,"kind":kind,"state":"queued","created_at":datetime.now(timezone.utc).isoformat()}
+            if zone is not None:self.jobs[key]["display_zone"]=zone
             try:self._save(self.jobs[key])
             except Exception:
                 self.jobs.pop(key,None)
@@ -88,7 +91,7 @@ class TaskManager:
             elif kind=="top_down_analysis":
                 result=run_bundled_top_down_diagnostic()
             elif kind=="daily_plan":
-                result=daily_plan_from_local_receipt()
+                result=daily_plan_from_local_receipt(display_zone=self.jobs[key].get("display_zone",DEFAULT_DISPLAY_ZONE))
             else:
                 result=audit_history(lambda **kw: self.checkpoint(key, **kw))
             update = {"state":"completed","result":result}

@@ -27,6 +27,7 @@ from .task_manager import TaskManager
 from .workstation import historical_chart, native_chart
 from .demo_readiness import readiness
 from .temporal import session_schedule
+from .timezone_preferences import timezone_view
 
 UI_PATH = Path(__file__).with_name("broker_manager.html")
 PAIRING_REF = "mt4-readonly-bridge-pairing-token"
@@ -464,13 +465,21 @@ class BrokerManagerState:
             reconciliation = {**reconciliation, "fresh": False}
             account_risk = {**account_risk, "fresh": False}
             order_check = {**order_check, "fresh": False}
+        now=datetime.now(timezone.utc)
+        try:
+            timezone_preference=timezone_view(self.telemetry.display_timezone(),now=now)
+            session_context=session_schedule(now,timezone_preference["display_zone"])
+        except (ValueError,TypeError,OverflowError,sqlite3.Error,OSError):
+            timezone_preference=None
+            session_context=None
         return {
             "mt4": mt4, "mt4_latency": latency_status(mt4),
             "mt5": mt5, "mt5_latency": mt5_latency,
             "broker_matches": [m.profile.display_name for m in locate_broker(
                 (mt4 or {}).get("broker_company", (mt5 or {}).get("broker_company", "")))],
             "execution_mode": "READ_ONLY_DEMO_VALIDATION",
-            "session_context": session_schedule(datetime.now(timezone.utc)),
+            "session_context": session_context,
+            "timezone_preference": timezone_preference,
             "telemetry": self.telemetry.summary(),
             "storage": {"diagnostic_history_persistent": self.tasks.history_path is not None,
                         "telemetry_persistent": True},
@@ -546,6 +555,13 @@ def make_handler(state: BrokerManagerState):
                 if urlparse(self.path).query:
                     return self._json(400, {"error":"Terminal inventory accepts no parameters"})
                 self._json(200, state.terminal_inventory())
+            elif path == "/api/timezone":
+                if urlparse(self.path).query:
+                    return self._json(400, {"error":"Timezone preference accepts no query parameters"})
+                try:
+                    return self._json(200,timezone_view(state.telemetry.display_timezone()))
+                except (ValueError,TypeError,OverflowError,sqlite3.Error,OSError):
+                    return self._json(503,{"error":"Saved display timezone unavailable; no automatic change"})
             elif path == "/api/status":
                 self._json(200, state.status())
             elif path == "/api/native-evidence":
@@ -625,10 +641,20 @@ def make_handler(state: BrokerManagerState):
                         return self._json(409, {"code": "broker_busy",
                             "error": "Broker operation in progress; check status before requesting another.",
                             "execution_authorized": False})
+                if path == "/api/timezone":
+                    if urlparse(self.path).query or not isinstance(payload,dict) or set(payload)!={"display_zone"}:
+                        return self._json(400,{"error":"Explicit display_zone required"})
+                    try:
+                        return self._json(200,timezone_view(state.telemetry.set_display_timezone(payload["display_zone"])))
+                    except (sqlite3.Error,OSError,OverflowError):
+                        return self._json(503,{"error":"Timezone preference could not be saved"})
                 if path == "/api/tasks":
                     if payload.get("action") in ("pause","resume","stop"):
                         return self._json(200, state.tasks.control(payload.get("id"),payload["action"]))
-                    return self._json(202, state.tasks.start(payload.get("kind")))
+                    kind=payload.get("kind")
+                    if kind=="daily_plan":
+                        return self._json(202,state.tasks.start(kind,display_zone=state.telemetry.display_timezone()["display_zone"]))
+                    return self._json(202, state.tasks.start(kind))
                 if path == "/api/mt4/pair":
                     token = state.pair_mt4()
                     return self._json(200, {"pairing_token": token,

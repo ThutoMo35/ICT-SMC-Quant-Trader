@@ -2,7 +2,7 @@
 import {chromium} from 'playwright';
 const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{} )});
 try {
-  const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+  const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce',timezoneId:'America/New_York'});
   const errors=[];page.on('pageerror',err=>errors.push(String(err)));
   await page.goto('http://127.0.0.1:8766/',{waitUntil:'domcontentloaded'});
   await page.getByRole('heading',{name:'ICT-SMC Quant Trader'}).waitFor();
@@ -29,6 +29,24 @@ try {
   }
   await page.locator('svg [aria-label="Market data"]').first().click();
   await page.getByText(/Indicative FX session clock/).waitFor();
+  const timezone=page.getByRole('region',{name:'Display timezone settings'});
+  await timezone.getByText(/Active timezone: Africa\/Gaborone \(\+02:00\)/).waitFor();
+  await timezone.getByText(/Detected device timezone: America\/New_York/).waitFor();
+  await timezone.getByRole('button',{name:'Use detected timezone'}).click();
+  if(await timezone.getByLabel('Display timezone identifier').inputValue()!=='America/New_York')throw Error('Device suggestion not selected');
+  const tzURL='http://127.0.0.1:8766/api/timezone';
+  if((await (await page.request.get(tzURL)).json()).display_zone!=='Africa/Gaborone')throw Error('Detection overwrote GMT+2');
+  await timezone.getByRole('button',{name:'Save timezone'}).click();
+  await timezone.getByText('Saved: America/New_York',{exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Indicative FX session clock (America/New_York)'}).waitFor();
+  await timezone.getByRole('button',{name:'Refresh timezone'}).click();
+  await timezone.getByText(/Active timezone: America\/New_York/).waitFor();
+  await timezone.getByRole('button',{name:'Reset to GMT+2'}).click();
+  await timezone.getByText('Saved: Africa/Gaborone',{exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Indicative FX session clock (Africa/Gaborone)'}).waitFor();
+  if((await (await page.request.get(tzURL)).json()).risk_policy_timezone!=='Africa/Gaborone')throw Error('Preference changed hard risk policy');
+  console.log('Timezone: detection suggestion, explicit save, refresh persistence and GMT+2 reset passed');
+
   await page.getByLabel('Footprint instrument').selectOption('ETHUSDT');
   await page.getByText(/Delta 317.628/).waitFor();
   const auditReceipt=page.waitForResponse(r=>r.url().endsWith('/api/tasks')&&r.request().method()==='POST'&&r.status()===202);

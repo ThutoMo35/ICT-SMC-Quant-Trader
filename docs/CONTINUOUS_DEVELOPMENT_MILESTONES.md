@@ -872,3 +872,21 @@ Compile, dependency check, offline wheel, locked frontend production
 build and npm audit green. Actual loopback API/Next Portfolio timing
 projection passed, including strict malformed-field rejection. Exact
 required hosted CI pending.
+
+## D3.9 — persistent GMT+2 display timezone
+
+D5.2 exact fa5f539631e4fd754a49f197dada3e76d7490b13 all three required
+hosted checks passed. Default Africa/Gaborone fixed GMT/UTC+2 until
+explicit saved user choice. Browser IANA device detection and host
+offset are suggestions only. SQLite persists selected zone; exact
+same-origin local API, APEX and legacy manager explicit save/reset.
+Session clock, daily-plan snapshot and verified UTC chart labels
+use preference, without changing UTC receipts, market DST clocks,
+broker CAT risk day or simulator UTC day. Corrupt preference unavailable
+rather than silently overwritten. [Temporal contract](TEMPORAL_INTELLIGENCE.md).
+Actual PC remains uncommissioned; no OS timezone/account change.
+v0.3.36 local: 39 focused, 1,165 full tests passed, five skipped.
+Compile, dependencies, offline wheel and locked production frontend
+build/audit passed. Actual HTTP API and saved-zone daily task passed;
+three repeats of corrected sequential fixture clock test passed.
+Exact required hosted CI pending.

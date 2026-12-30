@@ -30,7 +30,11 @@ def test_fixture_refreshes_stale_tick_before_readonly_request(tmp_path, monkeypa
         code, result = post("/api/mt5/reconcile", {})
         assert code == 200
         assert result["reconciliation"]["receipt_id"]
-        read = api.symbol_info_tick
+        # Reading the HTTP body can finish just before the server's
+        # finally releases the management lock. This test models
+        # sequential requests, not concurrent requests (which must 409).
+        with state.mt5_lock:
+            read = api.symbol_info_tick
         stamps = []
 
         def observe(symbol):
@@ -40,9 +44,10 @@ def test_fixture_refreshes_stale_tick_before_readonly_request(tmp_path, monkeypa
 
         api.symbol_info_tick = observe
         for _ in range(3):
-            stale = int(time.time() * 1000) - 10000
-            api.tick.time_msc = stale
-            stamps.clear()
+            with state.mt5_lock:
+                stale = int(time.time() * 1000) - 10000
+                api.tick.time_msc = stale
+                stamps.clear()
             code, result = post("/api/mt5/risk-preview", payload)
             assert code == 200, result
             valuation = result["valuation"]

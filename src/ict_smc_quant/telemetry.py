@@ -52,6 +52,11 @@ class TelemetryStore:
             db.executescript("""
                 PRAGMA journal_mode=WAL;
                 PRAGMA foreign_keys=ON;
+                CREATE TABLE IF NOT EXISTS display_timezone_preferences (
+                    singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+                    display_zone TEXT NOT NULL,
+                    updated_at_utc TEXT NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS account_snapshots (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     event_key TEXT NOT NULL UNIQUE,
@@ -163,6 +168,29 @@ class TelemetryStore:
                 yield db
         finally:
             db.close()
+
+    def display_timezone(self):
+        """Preference is fixed by default; only an explicit write changes it."""
+        from .timezone_preferences import DEFAULT_DISPLAY_ZONE, normalize_display_zone
+        with self._connect() as db:
+            row=db.execute("SELECT display_zone,updated_at_utc FROM display_timezone_preferences WHERE singleton=1").fetchone()
+        if row is None:
+            return {"display_zone":DEFAULT_DISPLAY_ZONE,"source":"default","updated_at_utc":None}
+        # A corrupt persisted preference is unavailable, never silently reset.
+        zone=normalize_display_zone(row["display_zone"])
+        stamp=datetime.fromisoformat(row["updated_at_utc"])
+        if stamp.utcoffset()!=timedelta(0):
+            raise ValueError("Invalid stored timezone preference timestamp")
+        return {"display_zone":zone,"source":"user_selected","updated_at_utc":stamp.isoformat()}
+
+    def set_display_timezone(self,value):
+        from .timezone_preferences import normalize_display_zone
+        zone=normalize_display_zone(value);stamp=utc_now()
+        with self._connect() as db:
+            db.execute("""INSERT INTO display_timezone_preferences(singleton,display_zone,updated_at_utc)
+                VALUES(1,?,?) ON CONFLICT(singleton) DO UPDATE SET display_zone=excluded.display_zone,
+                updated_at_utc=excluded.updated_at_utc""",(zone,stamp))
+        return {"display_zone":zone,"source":"user_selected","updated_at_utc":stamp}
 
     @staticmethod
     def _json(value: Any) -> str:

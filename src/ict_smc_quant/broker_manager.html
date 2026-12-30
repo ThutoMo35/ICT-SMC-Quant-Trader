@@ -10,6 +10,7 @@ body{background:radial-gradient(ellipse at 70% 0%,#132c43 0%,#080e19 48%);font:1
 <header><div><div class="eyebrow">ICT-SMC Quant Trader / Workstation</div><h1>Trading &amp; Research Console</h1><div class="muted">Local terminal discovery · read-only demo pairing</div></div><span class="status">ORDER ROUTES DISABLED</span></header>
 <div class="notice" style="margin-top:18px">This milestone accepts demo accounts only. The manager has no order placement, modification or close endpoints. Do not paste credentials into ChatGPT.</div>
 <nav class="nav" aria-label="Workstation navigation"><a href="#connections">Connections</a><a href="#health">System health</a><a href="#backtesting">Backtesting</a><a href="#forwardtesting">Forward testing</a></nav><section class="grid" id="connections">
+<div class="card"><h2>Display timezone</h2><p class="small">GMT+2 / CAT is the default until you explicitly save a different zone. Event timestamps and risk days are unchanged.</p><p id="tzActive">Saved timezone unavailable</p><p id="tzDetected"></p><label for="tzInput">Display timezone identifier</label><input id="tzInput" maxlength="128" placeholder="Africa/Gaborone"><button onclick="useDetectedZone()">Use detected timezone</button><button onclick="saveTimezone(document.getElementById('tzInput').value)">Save timezone</button><button class="secondary" onclick="saveTimezone('Africa/Gaborone')">Reset to GMT+2</button><p id="tzStatus" role="status"></p></div>
 <div class="card"><h2>Auto-detect MT4 / MT5</h2><p class="small">Installed or running does not mean broker-connected. Account identity requires a fresh paired observation.</p><button id="discoverButton" onclick="discoverTerminals()">Refresh terminal discovery</button><p id="discoverStatus" role="status">Waiting for scan</p><div id="discoverResults"></div></div>
 <div class="card"><h2>MT5 demo account</h2>
 <label>Broker (auto-detected after handshake; editable)</label><input id="broker" placeholder="Broker company">
@@ -64,5 +65,19 @@ async function discoverTerminals(){
   if(d.native_server_hint){paragraph('Native MT5 server hint: '+d.native_server_hint.server_name+' · local heartbeat, broker identity unverified.');const use=document.createElement('button');use.textContent='Use native server hint';use.onclick=()=>{document.getElementById('server').value=d.native_server_hint.server_name;};results.append(use);}
  }catch(e){results.replaceChildren();status.textContent='Terminal discovery unavailable.';}finally{btn.disabled=false;}
 }
-setInterval(refresh,2000);refresh();discoverTerminals();
+let detectedZone=null,tzBusy=false;
+try{detectedZone=Intl.DateTimeFormat().resolvedOptions().timeZone;document.getElementById('tzDetected').textContent='Detected device timezone: '+(detectedZone||'Unavailable')+' (suggestion only)';}catch{document.getElementById('tzDetected').textContent='Device timezone unavailable.'}
+function useDetectedZone(){if(detectedZone)document.getElementById('tzInput').value=detectedZone;}
+async function saveTimezone(zone){
+ if(tzBusy)return;tzBusy=true;
+ const status=document.getElementById('tzStatus'),active=document.getElementById('tzActive');
+ try{
+  const d=await api('/api/timezone',zone===undefined?undefined:{display_zone:zone});
+  if(d.execution_authorized!==false||d.locked_until_user_change!==true||typeof d.display_zone!=='string'||typeof d.utc_offset!=='string')throw Error('Invalid timezone preference');
+  active.textContent='Active timezone: '+d.display_zone+' ('+d.utc_offset+')';
+  document.getElementById('tzInput').value=d.display_zone;
+  status.textContent=zone===undefined?'Saved timezone loaded.':'Saved: '+d.display_zone;
+ }catch(e){active.textContent='Saved timezone unavailable';status.textContent=e.message;}finally{tzBusy=false;}
+}
+setInterval(refresh,2000);refresh();discoverTerminals();saveTimezone();
 </script></body></html>

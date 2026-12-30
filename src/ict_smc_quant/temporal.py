@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from datetime import datetime, time, timezone
 from zoneinfo import ZoneInfo
+from .timezone_preferences import DEFAULT_DISPLAY_ZONE
 
 # Indicative local session windows, not broker trading calendars.
 WINDOWS = (
@@ -55,7 +56,7 @@ def temporal_context(at: datetime, display_zone: str = "UTC") -> TemporalContext
                            (local.month-1)//3+1, sessions, active(KILLZONES),
                            weekend, len(sessions)>1)
 
-def current_context(display_zone: str = "UTC") -> TemporalContext:
+def current_context(display_zone: str = DEFAULT_DISPLAY_ZONE) -> TemporalContext:
     """Wall-clock context for UI only; replay must pass its own event time."""
     return temporal_context(datetime.now(timezone.utc), display_zone)
 
@@ -77,7 +78,7 @@ def opening_session_active(at: datetime) -> bool:
                and begin <= local.time() < finish for _,zone,begin,finish in OPENING_WINDOWS)
 
 
-def session_schedule(at: datetime, display_zone: str = "Africa/Gaborone") -> dict:
+def session_schedule(at: datetime, display_zone: str = DEFAULT_DISPLAY_ZONE) -> dict:
     """Local session open/close boundaries as UTC and display-zone timestamps.
 
     This is an indicative FX liquidity clock, not an exchange holiday calendar,
