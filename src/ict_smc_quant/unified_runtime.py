@@ -30,6 +30,7 @@ from .structure_context import safe_top_down_context, precision_entry_context
 from .risk_metrics import pretrade_validation_metrics, simulated_trade_validation_metrics
 from . import paper_attribution as attribution
 from . import paper_coverage as coverage
+from . import pdca
 
 STEP = timedelta(minutes=15)
 MAX_MODELS = 8
@@ -91,6 +92,14 @@ class UnifiedRuntime:
             from .telemetry import TelemetryStore
             if not isinstance(telemetry,TelemetryStore):
                 raise TypeError("telemetry must be a TelemetryStore")
+        self._pdca_plan = None
+        if pdca.is_pdca(cohort_id):
+            if telemetry is None:
+                raise ValueError("PDCA cohort requires durable telemetry")
+            self._pdca_plan=telemetry.pdca_plan(cohort_id)
+            pdca.validate_runtime(self._pdca_plan,evidence_mode=evidence_mode,
+                instrument=instrument,venue=venue,account_scope=attribution.account_scope(book.snapshot.account),
+                quote_currency=quote_currency,account_currency=account_currency)
         self.book = book
         self.instrument, self.venue = instrument, venue
         self.quote_currency, self.account_currency = quote_currency, account_currency
@@ -109,6 +118,9 @@ class UnifiedRuntime:
         if (now.utcoffset() != timedelta(0) or (self.last is not None and now <= self.last)
                 or (self._last_quote is not None and now < self._last_quote)):
             raise ValueError("nonmonotonic decision clock")
+        if self._pdca_plan is not None:
+            self._pdca_plan=self._telemetry.pdca_plan(self.cohort_id)
+            pdca.validate_window(self._pdca_plan,now,version,proposal.side,horizon_bars)
         if not valid_max_holding_seconds(max_holding_seconds):
             raise ValueError("invalid simulation holding period")
         protection=dict(trailing_distance=trailing_distance,breakeven_after=breakeven_after,
@@ -139,6 +151,29 @@ class UnifiedRuntime:
                  "forecast_called":False,"forecast_member_count":None,
                  "execution_authorized": False}
 
+        def coverage_profile():
+            profile=dict(runtime_version=version,python_source_sha256=attribution.python_source_sha256(),
+                setup_selection_policy=SETUP_SELECTION_POLICY,
+                strategy="ict_smc" if strategy_rule is None else "ict_smc+"+strategy_rule,
+                cost_bps=cost_bps,side=proposal.side,horizon_bars=horizon_bars,
+                risk_limits=asdict(self.book._limits),max_spread=self.engine._max_spread,
+                simulator_fixed_round_trip_cost=self.engine._cost,quote_currency=self.quote_currency,
+                account_currency=self.account_currency,
+                protection=dict(protection),
+                required_gates=dict(top_down=require_top_down,valid_zone=require_valid_zone,session=require_session_affinity,
+                    crosscheck=require_crosscheck,footprint=require_footprint,precision=require_precision_entry,
+                    macro=require_macro_evidence,weekday=require_day_affinity,pd=require_pd_array,ote=require_ote,
+                    fx_model=require_fx_model_review,entropy=require_entropy_review),
+                optional_context=dict(directional=directional_context is not None,h4=h4_reference is not None,
+                    higher_timeframes=higher_timeframes is not None,macro=macro_calendar is not None,
+                    footprint=footprint_window is not None,model_pool=model_pool_history is not None,
+                    fx_friction=fx_friction is not None),
+                crosscheck_tolerance_bps=crosscheck_tolerance_bps,max_normalized_entropy=max_normalized_entropy,
+                max_normalized_disagreement=max_normalized_disagreement)
+            if type(cost_bps) not in (int,float) or not isfinite(cost_bps) or cost_bps<0:
+                raise ValueError("invalid coverage cost")
+            return profile
+
         def finish(status, reason):
             # Preserve the ordinary technical snapshot on abstentions, without
             # calling a forecast for a missing setup or scoring a rejected estimate.
@@ -148,26 +183,7 @@ class UnifiedRuntime:
             result.update(status=status, trace=dict(trace, status=status, reason=reason))
             if self._telemetry is not None:
                 try:
-                    profile=dict(runtime_version=version,python_source_sha256=attribution.python_source_sha256(),
-                        setup_selection_policy=SETUP_SELECTION_POLICY,
-                        strategy="ict_smc" if strategy_rule is None else "ict_smc+"+strategy_rule,
-                        cost_bps=cost_bps,side=proposal.side,horizon_bars=horizon_bars,
-                        risk_limits=asdict(self.book._limits),max_spread=self.engine._max_spread,
-                        simulator_fixed_round_trip_cost=self.engine._cost,quote_currency=self.quote_currency,
-                        account_currency=self.account_currency,
-                        protection=dict(protection),
-                        required_gates=dict(top_down=require_top_down,valid_zone=require_valid_zone,session=require_session_affinity,
-                            crosscheck=require_crosscheck,footprint=require_footprint,precision=require_precision_entry,
-                            macro=require_macro_evidence,weekday=require_day_affinity,pd=require_pd_array,ote=require_ote,
-                            fx_model=require_fx_model_review,entropy=require_entropy_review),
-                        optional_context=dict(directional=directional_context is not None,h4=h4_reference is not None,
-                            higher_timeframes=higher_timeframes is not None,macro=macro_calendar is not None,
-                            footprint=footprint_window is not None,model_pool=model_pool_history is not None,
-                            fx_friction=fx_friction is not None),
-                        crosscheck_tolerance_bps=crosscheck_tolerance_bps,max_normalized_entropy=max_normalized_entropy,
-                        max_normalized_disagreement=max_normalized_disagreement)
-                    if type(cost_bps) not in (int,float) or not isfinite(cost_bps) or cost_bps<0:
-                        raise ValueError("invalid coverage cost")
+                    profile=coverage_profile()
                     cycle=coverage.make_receipt(runtime=self,bars=bars,now=now,trace=result["trace"],
                         policy=profile,decision_id=trace.get("decision_receipt_id") if status=="paper_pending" else None)
                     inserted=self._telemetry.record_paper_cycle(cycle)
@@ -189,6 +205,13 @@ class UnifiedRuntime:
                 result["paper_cycle_persistence"]="not_configured"
             result["trade_validation"]=pretrade_validation_metrics(result,proposal,target,last,now)
             return result
+
+        if self._pdca_plan is not None:
+            try:
+                pdca.validate_profile(self._pdca_plan,coverage_profile(),last.timeframe,
+                                      trace["session"],trace["regime"])
+            except (ValueError,TypeError,OverflowError):
+                return finish("abstain","pdca_plan_mismatch")
 
         # Evaluate safety before invoking even a read-only adapter or a model.
         stale = now >= last.timestamp + 2 * STEP
@@ -432,6 +455,11 @@ class UnifiedRuntime:
                 policy=policy,proposal=p,target=target,result=result,equity=equity,actual_cost=self.engine._cost)
         except (ValueError,TypeError,AttributeError,OSError,OverflowError,KeyError):
             return finish("abstain","paper_provenance_unavailable")
+        if self._pdca_plan is not None:
+            try:
+                pdca.validate_decision(self._pdca_plan,json.loads(receipt))
+            except ValueError:
+                return finish("abstain","pdca_plan_mismatch")
         intent=replace(intent,evidence_id=json.loads(receipt)["receipt_id"])
         reasons = self.engine.submit(intent, now)
         result["reasons"] = list(reasons)

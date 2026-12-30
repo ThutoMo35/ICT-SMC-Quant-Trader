@@ -20,6 +20,7 @@ from typing import Any
 from .risk_metrics import ClosedTrade, performance_metrics, validate_starting_equity
 from . import paper_attribution as paper
 from . import paper_coverage as coverage
+from . import pdca
 
 
 def _known_currency(value: str) -> bool:
@@ -150,6 +151,11 @@ class TelemetryStore:
                     decision_receipt_id TEXT NOT NULL UNIQUE REFERENCES paper_decisions(receipt_id),
                     receipt_json TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS pdca_plans (
+                    plan_id TEXT PRIMARY KEY,
+                    registered_at_utc TEXT NOT NULL,
+                    plan_json TEXT NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS paper_cycles (
                     receipt_id TEXT PRIMARY KEY,
                     attempt_key TEXT NOT NULL UNIQUE,
@@ -196,12 +202,48 @@ class TelemetryStore:
     def _json(value: Any) -> str:
         return json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
 
+    def register_pdca_plan(self, plan: dict) -> bool:
+        """Persist the exact frozen plan; an identical repeat is idempotent."""
+        raw=pdca.verify_plan(plan)
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            existing=db.execute("SELECT 1 FROM pdca_plans WHERE plan_id=?",(plan["plan_id"],)).fetchone()
+            if existing is not None:
+                self._pdca_plan(db,plan["plan_id"])
+                return False
+            stamp=utc_now()
+            if (plan["scope"]["evidence_mode"] in {"PROSPECTIVE_PAPER","HYBRID_FORWARD"}
+                    and paper._time(stamp)>=paper._time(plan["decision_start"])):
+                raise ValueError("prospective PDCA plan must precede its decision window")
+            db.execute("INSERT INTO pdca_plans VALUES (?,?,?)",(plan["plan_id"],stamp,raw))
+            return True
+
+    @staticmethod
+    def _pdca_plan(db, plan_id):
+        row=db.execute("SELECT plan_json,registered_at_utc FROM pdca_plans WHERE plan_id=?",(plan_id,)).fetchone()
+        if row is None:
+            raise ValueError("PDCA plan is not registered")
+        plan=json.loads(row["plan_json"])
+        if pdca.verify_plan(plan)!=row["plan_json"] or plan["plan_id"]!=plan_id:
+            raise ValueError("PDCA plan index integrity failure")
+        registered=paper._time(row["registered_at_utc"])
+        if (plan["scope"]["evidence_mode"] in {"PROSPECTIVE_PAPER","HYBRID_FORWARD"}
+                and registered>=paper._time(plan["decision_start"])):
+            raise ValueError("PDCA prospective registration chronology invalid")
+        return plan
+
+    def pdca_plan(self, plan_id):
+        with self._connect() as db:
+            return self._pdca_plan(db,plan_id)
+
     def record_paper_decision(self, receipt: dict) -> bool:
         """Append a canonical local simulation decision. Exact repeats are idempotent."""
         raw=paper.verify_decision(receipt)
         scope={k:receipt[k] for k in paper.SCOPE_FIELDS}
         scope.update({k:receipt["policy"][k] for k in ("account_currency","quote_currency")})
         with self._connect() as db:
+            if pdca.is_pdca(receipt["cohort_id"]):
+                pdca.validate_decision(self._pdca_plan(db,receipt["cohort_id"]),receipt)
             cur=db.execute("INSERT INTO paper_decisions VALUES (?,?,?,?) ON CONFLICT(receipt_id) DO NOTHING",
                            (receipt["receipt_id"],paper.digest(scope),receipt["issued_at"],raw))
             if cur.rowcount==0:
@@ -234,6 +276,8 @@ class TelemetryStore:
         raw=coverage.verify(receipt);key=coverage.attempt_key(receipt)
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
+            if pdca.is_pdca(receipt["cohort_id"]):
+                pdca.validate_cycle(self._pdca_plan(db,receipt["cohort_id"]),receipt)
             linked=receipt["decision_receipt_id"]
             if linked is not None:
                 row=db.execute("SELECT receipt_json FROM paper_decisions WHERE receipt_id=?",(linked,)).fetchone()
@@ -259,6 +303,17 @@ class TelemetryStore:
                 ORDER BY c.attempt_key LIMIT ?""",(max_attempts+1,)).fetchall()
             uncovered=db.execute("""SELECT COUNT(*) FROM paper_decisions d LEFT JOIN paper_cycles c
                 ON d.receipt_id=c.decision_receipt_id WHERE c.receipt_id IS NULL""").fetchone()[0]
+            if len(rows)<=max_attempts:
+                plans={}
+                for row in rows:
+                    receipt=json.loads(row["receipt_json"])
+                    if not isinstance(receipt,dict):
+                        raise ValueError("invalid paper cycle receipt")
+                    cohort=receipt.get("cohort_id")
+                    if pdca.is_pdca(cohort):
+                        if cohort not in plans:
+                            plans[cohort]=self._pdca_plan(db,cohort)
+                        pdca.validate_cycle(plans[cohort],receipt)
         if len(rows)>max_attempts:
             raise ValueError("paper cycle report exceeds bound")
         verified=[]
@@ -281,10 +336,22 @@ class TelemetryStore:
         if type(max_decisions) is not int or not 1<=max_decisions<=20000:
             raise ValueError("invalid paper report bound")
         with self._connect() as db:
+            db.execute("BEGIN")
             rows=db.execute("""SELECT d.receipt_json AS decision,o.receipt_json AS outcome,d.scope_id,
                 d.receipt_id AS decision_id,o.receipt_id AS outcome_id,d.issued_at_utc
                 FROM paper_decisions d LEFT JOIN paper_outcomes o ON o.decision_receipt_id=d.receipt_id
                 ORDER BY d.issued_at_utc,d.receipt_id LIMIT ?""",(max_decisions+1,)).fetchall()
+            if len(rows)<=max_decisions:
+                plans={}
+                for row in rows:
+                    decision=json.loads(row["decision"])
+                    if not isinstance(decision,dict):
+                        raise ValueError("invalid paper decision receipt")
+                    cohort=decision.get("cohort_id")
+                    if pdca.is_pdca(cohort):
+                        if cohort not in plans:
+                            plans[cohort]=self._pdca_plan(db,cohort)
+                        pdca.validate_decision(plans[cohort],decision)
         if len(rows)>max_decisions:
             raise ValueError("paper report exceeds decision bound; no partial score")
         groups={}

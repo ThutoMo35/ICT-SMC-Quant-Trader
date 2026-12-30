@@ -904,3 +904,26 @@ v0.3.37: 1,165 regressions passed, five skipped; locked production
 build/audit and actual SSR HTTP passed. Rendered cloud preview
 unavailable; exact Windows browser checks pending. Actual local
 performance and future docking remain separate gates.
+
+## M4.1 / D4.17 — integrated PDCA Plan/Do and institutional sprint register
+
+D2.5 exact 683d2398a8ad7d01c3afc263d070c177ae7c0c57 required hosted
+research, APEX Windows and installer checks passed; optional media
+remains quarantined. The frozen PDCA plan is persisted in existing SQLite
+telemetry and its digest is the UnifiedRuntime cohort ID. Exact strategy,
+risk/cost profile, model/source versions, training cutoff, decision
+window and account/market/session/regime scope must match before a new
+simulated reservation. Decision, coverage and settlement receipts use
+the existing ledger and risk book; corrupt plans block readback.
+No authority, promotion, actual broker performance or Check/Act
+qualification. [Plan/Do contract](institutional-programme/PDCA_PLAN_DO.md).
+The [institutional baseline](institutional-programme/DELIVERY_PLAN_2026-12-30.md)
+retains 23 layer-level criteria, 24 unresolved/failed-task recovery entries
+and 131-module static v0.3.37 inventory, with existing gates preserved.
+Next: validated Check, bounded Act proposal/recovery and exact cohort
+baseline comparison; independent P0 data and risk work when feasible.
+v0.3.38 local: 28 focused tests, 1,176 full regression tests passed,
+five explicitly skipped; compile, dependency check and wheel passed.
+Wheel SHA-256 d152ed93cd5021a2da2b5b122c90838a4ab6a2b258f41e2639b2c70d089a57aa.
+All tests are synthetic/engineering evidence, not profitability.
+Exact required hosted CI pending.
