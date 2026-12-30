@@ -83,3 +83,27 @@ fail validation. Short replay windows do not internally extrapolate
 annualized returns that will not be displayed. Existing thresholds,
 protected scanner, order logic and historical receipts are unchanged.
 These diagnostics neither authorize execution nor establish profitability.
+
+### Kelly and ruin diagnostic validation (v0.3.17)
+
+Win rate continues to use all evaluated closed outcomes. The binary
+average-payoff Kelly approximation instead conditions win probability
+on the nonflat wins and losses: an exactly zero return contributes zero
+log growth for every fraction, not the average loss. The scorecard
+records nonflat sample count and conditional probability separately.
+The raw estimate is diagnostic; quarter Kelly stays zero if the nonflat
+sample fails the existing minimum count or either side is missing,
+and remains capped at the existing 0.5% research limit. Nothing here
+changes actual position sizing or the independent risk governor.
+
+The existing IID cash-P&L barrier-crossing simulation now validates
+finite positive starting equity, a finite lower nonnegative barrier,
+every net P&L component, strict integer seed and simulation budgets,
+and every sampled equity update. Invalid or unrepresentable inputs
+raise validation errors rather than reporting false zero ruin risk.
+The explicit bounds are 100,000 sample trades, 10,000 horizon trades,
+20,000 paths and 20 million maximum path steps. Reproducible seeded
+results remain unchanged for valid inputs. This is a fixed-size,
+same-currency cash-P&L diagnostic, not an estimate of broker margin
+risk or a probability guarantee; the workstation demonstration
+remains synthetic. No sealed historical or forward receipt is altered.

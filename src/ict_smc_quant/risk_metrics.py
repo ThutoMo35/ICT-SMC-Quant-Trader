@@ -10,6 +10,7 @@ from random import Random
 from statistics import mean, pstdev, median
 from numbers import Real
 from typing import Iterable
+from itertools import islice
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,9 +58,8 @@ def validate_starting_equity(value: float) -> None:
         raise ValueError("starting_equity must be finite and positive")
 
 
-def performance_metrics(trades: Iterable[ClosedTrade], starting_equity: float) -> PerformanceMetrics:
-    validate_starting_equity(starting_equity)
-    data = list(trades)
+def _validated_net_values(data):
+    """Shared validation: never treat invalid trade costs as zero."""
     try:
         if any(not all(isinstance(v, Real) and not isinstance(v, bool) and isfinite(v)
                        for v in (t.pnl_gross, t.commission, t.swap, t.funding, t.spread_cost, t.slippage))
@@ -68,6 +68,16 @@ def performance_metrics(trades: Iterable[ClosedTrade], starting_equity: float) -
         net = [t.pnl_net for t in data]
         if not all(isfinite(v) for v in net):
             raise ValueError("Non-finite net trade P&L")
+        return net
+    except (AttributeError, OverflowError, TypeError) as exc:
+        raise ValueError("Invalid or non-finite trade inputs") from exc
+
+
+def performance_metrics(trades: Iterable[ClosedTrade], starting_equity: float) -> PerformanceMetrics:
+    validate_starting_equity(starting_equity)
+    data = list(trades)
+    try:
+        net = _validated_net_values(data)
         wins = [x for x in net if x > 0]
         losses = [x for x in net if x < 0]
         gross_profit, gross_loss = sum(wins), abs(sum(losses))
@@ -109,20 +119,36 @@ def probability_of_ruin(trades: Iterable[ClosedTrade], starting_equity: float,
                         simulations: int = 20000, seed: int = 17) -> float:
     """Bootstrap empirical net trade outcomes; returns probability of crossing barrier.
 
-    Requires a representative, sufficiently large, stationary-ish history.
-    It is not a forecast and does not model changing regimes or serial dependence.
+    Requires same-currency, comparable fixed-size net P&L from representative
+    history. IID additive cash bootstrap, not a compounded return model, a
+    forecast, or evidence of safety. It does not model changing regimes or
+    serial dependence. Up to 20 million sampled path steps, 100,000 inputs.
     """
-    sample = [t.pnl_net for t in trades]
-    if starting_equity <= ruin_equity or ruin_equity < 0:
-        raise ValueError("require starting_equity > ruin_equity >= 0")
-    if not sample or horizon_trades < 1 or simulations < 1:
-        raise ValueError("history, horizon_trades and simulations must be positive")
+    validate_starting_equity(starting_equity)
+    try:
+        barrier_valid = (isinstance(ruin_equity, Real) and not isinstance(ruin_equity, bool)
+                         and isfinite(ruin_equity) and 0 <= ruin_equity < starting_equity)
+    except (TypeError, OverflowError):
+        barrier_valid = False
+    if not barrier_valid:
+        raise ValueError("require finite starting_equity > ruin_equity >= 0")
+    if (type(horizon_trades) is not int or not 1 <= horizon_trades <= 10000
+            or type(simulations) is not int or not 1 <= simulations <= 20000
+            or horizon_trades * simulations > 20000000
+            or type(seed) is not int or not 0 <= seed <= 2**32-1):
+        raise ValueError("invalid bootstrap compute budget or seed")
+    data = list(islice(iter(trades), 100001))
+    if not 1 <= len(data) <= 100000:
+        raise ValueError("require 1–100000 net trade observations")
+    sample = [float(v) for v in _validated_net_values(data)]
     rng = Random(seed)
     ruined = 0
     for _ in range(simulations):
-        equity = starting_equity
+        equity = float(starting_equity)
         for _ in range(horizon_trades):
             equity += sample[rng.randrange(len(sample))]
+            if not isfinite(equity):
+                raise ValueError("Non-finite bootstrap equity path")
             if equity <= ruin_equity:
                 ruined += 1
                 break

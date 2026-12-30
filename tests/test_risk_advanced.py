@@ -179,3 +179,34 @@ def test_cdar_does_not_downsample_long_sequence_and_short_extrapolation_is_omitt
     assert short["compounded_return"] > 50.
     assert short["annualized_return"] is None
     assert short["ratio_status"] == "insufficient_sample"
+
+
+def test_kelly_ignores_flat_outcomes_in_binary_payoff_diagnostic():
+    from datetime import datetime, timedelta, timezone
+    from math import log1p
+    import pytest
+    from ict_smc_quant.risk_advanced import closed_replay_metrics
+    t = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    # One +2%, one -1%, two flat returns, repeated.
+    values = [.02, -.01, 0., 0.] * 10
+    outcomes = [(t + timedelta(days=i), log1p(x)) for i, x in enumerate(values)]
+    result = closed_replay_metrics(outcomes, t.date(), outcomes[-1][0].date())
+    assert result["win_rate"] == .25  # all evaluated closures
+    assert result["kelly_nonflat_observations"] == 20
+    assert result["kelly_nonflat_win_probability"] == .5
+    assert result["raw_kelly_fraction"] == pytest.approx(.25)
+    assert result["quarter_kelly_diagnostic"] == 0.  # only 20 nonflat outcomes
+    assert result["execution_authorized"] is False
+    # 40 nonflat outcomes passes the existing minimum sample threshold.
+    more = [(t + timedelta(days=i), log1p(x)) for i, x in enumerate(values * 2)]
+    result = closed_replay_metrics(more, t.date(), more[-1][0].date())
+    assert result["quarter_kelly_diagnostic"] == .005
+    assert result["raw_kelly_fraction"] == pytest.approx(.25)
+
+
+def test_kelly_rejects_boolean_and_unrepresentable_payoff_ratio():
+    import pytest
+    for args in [(True, 2., 1.), (.5, True, 1.), (.5, 1e308, 1e-308),
+                 (.5, 1e-308, 1e308)]:
+        with pytest.raises(ValueError):
+            fractional_kelly(*args)

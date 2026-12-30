@@ -223,12 +223,16 @@ def fractional_kelly(win_probability: float, average_win: float, average_loss: f
     This is highly estimation-sensitive. It is a sizing diagnostic, not an
     execution permission. A zero/negative edge produces zero allocation.
     """
-    if not all(isfinite(x) for x in (win_probability, average_win, average_loss, fraction, max_fraction)) or not 0 <= win_probability <= 1 or average_win <= 0 or average_loss <= 0:
+    if not all(_finite_real(x) for x in (win_probability, average_win, average_loss, fraction, max_fraction)) or not 0 <= win_probability <= 1 or average_win <= 0 or average_loss <= 0:
         raise ValueError("probability must be [0,1] and average win/loss positive")
     if not 0 < fraction <= 1 or not 0 <= max_fraction < 1:
         raise ValueError("fraction must be (0,1] and max_fraction [0,1)")
-    b = average_win / average_loss
-    raw = win_probability - (1 - win_probability) / b
+    b = float(average_win) / float(average_loss)
+    if not isfinite(b) or b <= 0:
+        raise ValueError("unrepresentable win/loss payoff ratio")
+    raw = float(win_probability) - (1 - float(win_probability)) / b
+    if not isfinite(raw):
+        raise ValueError("unrepresentable Kelly estimate")
     applied = min(max_fraction, max(0.0, raw * fraction))
     return KellySizing(win_probability, b, raw, applied, applied < max(0.0, raw * fraction))
 
@@ -286,8 +290,13 @@ def closed_replay_metrics(outcomes, start_day: date, end_day: date, *, minimum_d
     # internally just to discard the result.
     risk=risk_adjusted_metrics(daily, periods_per_year=365 if ratio_ok else 1)
     wins=[x for x in simple if x>0]; losses=[-x for x in simple if x<0]
-    kelly=fractional_kelly(len(wins)/n, mean(wins), mean(losses),
+    nonflat = len(wins)+len(losses)
+    conditional_win_probability = len(wins)/nonflat if nonflat else None
+    # Zero-return closures contribute zero log growth for every fraction.
+    # The two-outcome average-payoff proxy must condition on nonflat results.
+    kelly=fractional_kelly(conditional_win_probability, mean(wins), mean(losses),
                            fraction=.25,max_fraction=kelly_cap) if wins and losses else None
+    kelly_ok = ratio_ok and nonflat >= minimum_trades and kelly is not None
     trade_path=risk_adjusted_metrics(simple,periods_per_year=1) if simple else None
     cdar, cdar_status = None, "insufficient_sample"
     if n > MAX_TRADES:
@@ -317,8 +326,11 @@ def closed_replay_metrics(outcomes, start_day: date, end_day: date, *, minimum_d
                 annualized_volatility=risk.annualized_volatility if ratio_ok else None,
                 ratio_status="calendar_day_extrapolation" if ratio_ok else "insufficient_sample",
                 raw_kelly_fraction=kelly.raw_kelly_fraction if kelly else None,
-                quarter_kelly_diagnostic=kelly.applied_fraction if kelly and ratio_ok else 0.,
-                kelly_status="research_only" if kelly and ratio_ok else "insufficient_sample_or_two_sided_outcomes",
+                quarter_kelly_diagnostic=kelly.applied_fraction if kelly_ok else 0.,
+                kelly_status="research_only" if kelly_ok else "insufficient_sample_or_two_sided_outcomes",
+                kelly_nonflat_observations=nonflat,
+                kelly_nonflat_win_probability=conditional_win_probability,
+                kelly_basis="binary average-payoff proxy conditional on nonflat closures; research only",
                 periods_per_year=365,risk_free_per_period=0.,minimum_acceptable_return=0.,
                 equity_basis="closed-trade unit-notional proxy; no mark-to-market or actual account equity",
                 execution_authorized=False)
