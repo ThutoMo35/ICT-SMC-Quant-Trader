@@ -1,6 +1,7 @@
 """Shadow-only online expert weighting on a probability simplex."""
 from math import exp, log, isfinite, fsum
 from .sequence_intelligence import normalized_entropy
+from .signal_metrics import forecast_error_breadth
 
 def update(weights, losses, *, eta=.1, exploration=.01, clip=1.0):
     w=list(weights); g=list(losses)
@@ -99,10 +100,26 @@ def model_pool_review(rows, current, *, instrument, venue, side, horizon_bars, a
         if set(p)!=set(ids):raise ValueError("model version or member mismatch")
         matrix.append([p[k] for k in ids]);outcomes.append(r.realized_gross_bps)
         previous=r.outcome_available_at
-    base=dict(input_models=len(ids),resolved_rounds=len(rows),execution_authorized=False,promotion_allowed=False)
+    breadth=dict(status="insufficient_resolved_history",selection_all=None,evaluation_all=None,
+                 selection_selected=None,evaluation_selected=None,
+                 sample_basis="same-scope nonoverlapping resolved gross forecast errors, not realized net returns",
+                 model_columns=[dict(model_id=k[0],version=k[1]) for k in ids],
+                 selection_uses_evaluation=False,execution_authorized=False,promotion_allowed=False)
+    base=dict(input_models=len(ids),resolved_rounds=len(rows),execution_authorized=False,promotion_allowed=False,
+              forecast_error_breadth=breadth)
     if len(rows)<60:
         return dict(base,status="insufficient_resolved_history",representatives=[])
     n=len(rows)//2
+    def error_review(start,stop,indices):
+        return forecast_error_breadth([[matrix[t][i]-outcomes[t] for i in indices]
+                                       for t in range(start,stop)])
+    # Report dependence separately on the selection and evaluation segments;
+    # never let evaluation dependence change representative selection.
+    breadth.update(status="descriptive_only",
+        selection_all=error_review(0,n,range(len(ids))),
+        evaluation_all=error_review(n,len(rows),range(len(ids))),
+        selection_last_known_at=rows[n-1].outcome_available_at.isoformat(),
+        evaluation_first_issued_at=rows[n].issued_at.isoformat())
     cols=list(zip(*matrix[:n]));yr=_rank_unit(outcomes[:n])
     norms=[_rank_unit(c) for c in cols]
     if yr is None:
@@ -128,6 +145,9 @@ def model_pool_review(rows, current, *, instrument, venue, side, horizon_bars, a
     reps=sorted(i for i in reps if ic[i]>0)
     if not reps:
         return dict(base,status="no_positive_training_ic",representatives=[],clusters=len(groups))
+    breadth.update(selection_selected=error_review(0,n,reps),
+                   evaluation_selected=error_review(n,len(rows),reps),
+                   representative_columns=[dict(model_id=ids[i][0],version=ids[i][1]) for i in reps])
     w=[1/len(reps)]*len(reps);loss=equal_loss=0.
     for x,y in zip(matrix[n:],outcomes[n:]):
         # Predictor weights fixed before observing this outcome.

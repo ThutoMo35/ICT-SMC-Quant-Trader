@@ -73,3 +73,19 @@ def test_pruning_can_worsen_results_and_is_not_automatically_approved():
     r=review(rows,current)
     assert r["prequential_mae_bps"]>r["equal_pool_mae_bps"]
     assert r["status"]=="advisory_unqualified" and not r["promotion_allowed"]
+
+def test_model_pool_exposes_aligned_error_breadth_without_selection_leakage():
+    rows,current=fixture(crowd_correct=False)
+    original=review(rows,current)
+    b=original["forecast_error_breadth"]
+    assert b["selection_all"]["models"]==120
+    assert 1<=b["selection_all"]["effective_error_breadth"]<2
+    assert b["evaluation_all"]["observations"]==40
+    assert b["evaluation_selected"]["models"]==len(original["representatives"])
+    assert b["evaluation_selected"]["execution_authorized"] is False
+    assert b["selection_all"]["effective_error_breadth"]==pytest.approx(
+        b["selection_all"]["measurable_breadth"])
+    revised=review(rows[:40]+[replace(r,realized_gross_bps=r.realized_gross_bps+40) for r in rows[40:]],current)
+    assert revised["forecast_error_breadth"]["selection_all"]==b["selection_all"]
+    assert revised["forecast_error_breadth"]["selection_selected"]==b["selection_selected"]
+    assert not revised["execution_authorized"] and not revised["promotion_allowed"]

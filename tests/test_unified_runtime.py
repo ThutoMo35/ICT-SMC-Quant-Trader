@@ -499,3 +499,25 @@ def test_entropy_runtime_cannot_sharpen_unverified_temperature():
         return [replace(estimate(terms("buy"),t),class_labels=("nonpositive_net","positive_net"),class_logits=(0.,.01),class_temperature=.001)]
     r=cycle(runtime(),forecast=forecast,require_entropy_review=True)
     assert r["trace"]["reason"]=="invalid_categorical_uncertainty"
+
+def test_runtime_model_error_breadth_remains_advisory_and_cannot_authorize():
+    from ict_smc_quant.mirror_descent import ResolvedForecastRound
+    rows=[]
+    for i in range(60):
+        t=T-timedelta(hours=60-i)
+        prediction=10.+i%10
+        rows.append(ResolvedForecastRound("X","SIM","buy",4,t,t+timedelta(minutes=30),
+             (("numeric-fixture","test",prediction),),prediction+(i%3-1)*.2))
+    rt=runtime()
+    r=cycle(rt,require_fx_model_review=True,model_pool_history=rows)
+    evidence=r["model_pool_review"]["forecast_error_breadth"]
+    assert evidence["selection_all"]["effective_error_breadth"]==1.
+    assert evidence["evaluation_selected"]["observations"]==30
+    assert not evidence["execution_authorized"]
+    assert r["trace"]["reason"]=="fx_model_review_unqualified"
+    assert rt.book.snapshot.reserved_loss==0 and not rt.engine.events
+    bad=rows[:-1]+[replace(rows[-1],realized_gross_bps=1e308)]
+    rt=runtime()
+    r=cycle(rt,require_fx_model_review=True,model_pool_history=bad)
+    assert r["trace"]["reason"]=="invalid_model_pool_evidence"
+    assert not rt.engine.events
