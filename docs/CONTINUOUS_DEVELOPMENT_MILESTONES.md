@@ -818,3 +818,18 @@ dependency consistency, wheel and locked production frontend build
 passed; npm audit zero vulnerabilities. HTTP backend and proxy passed
 on Linux. Browser executable unavailable locally, hosted Windows
 process/real-browser tests pending.
+
+## D4.15 — causal middle FVG displacement challenger
+
+D3.8 exact required CI all passed including Windows and APEX browser.
+Separate versioned middle vs third directional body/ATR14 assessments
+reuse volume-neutral FVG geometry and canonical true ranges; no
+change to protected scanner, risk or trade eligibility. Evaluated
+12,384,823 previously reviewed EUR/USD and gold quotes, 1,036 geometry,
+154 third-aligned and 497 middle-aligned observations. All 12
+fixed-horizon event-study cells negative under both added friction
+scenarios; no holdout or promotion. [Protocol and results](research/2026-12-30-fvg-displacement-results.md).
+1,121 local regressions passed, five skipped; compile, dependency
+and offline wheel passed. Exact hosted CI pending. Continue the
+system-wide 54-topic architecture evidence map and existing APEX
+control-plane gaps after hosted checks; no duplicate engines.
