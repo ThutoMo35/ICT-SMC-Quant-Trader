@@ -784,3 +784,20 @@ time-only reset, no inferred open-position valuation, no broker
 authority. Missing or unresolved boundary blocks new risk; exits remain
 available. Actual broker day baseline and carried exposures remain
 unverified. See [day rollover contract](research/2026-12-30-fixture-day-rollover.md).
+
+## D4.14 — separate volume-independent structure observation
+
+D5.1 exact required hosted checks green. Versioned M15 FVG/BOS geometry
+observer reuses the scanner's price predicates but returns non-executable
+observations, preserving volume provenance and separating price-only score
+from the protected candidate threshold. Strict gaps reset warmup;
+availability includes delayed dependency receipts. The protected scanner
+blob is unchanged. 3,639,864 already-reviewed EURUSD Jan/Jul 2024 quotes,
+3,827 retained M15 bars, 184 baseline vs 675 geometry observations;
+identical geometry under volume relabeling. All eight per-month/pattern/
+policy diagnostic event-study cells negative at +6 and +12bp after
+observed source spread. No strategy promotion or holdout access.
+[Protocol, results and receipt](research/2026-12-30-portable-structure-results.md).
+1,100 local tests passed, four optional skipped. Compile, dependency and
+wheel passed; exact hosted CI pending. Next separately preregister/test
+causal middle-candle displacement; no combined change or risk override.
