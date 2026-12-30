@@ -20,10 +20,13 @@ PLAN_SHA="7137c37bc9892bcdba1ee07108f509e915ccba45f0d1b7b6a770e2f0234aaf85"
 CLOCK_SHA="5955b1e971ad9850c972b16dab346e58293aa1b1353933003b57fb5dbe65703e"
 
 
-def ticks(path,month,digest):
-    # Only exact two clock-reviewed months; no DST transition in them.
+def ticks(path,month,digest,*,instrument="EURUSD"):
+    # Only reviewed scopes; caller binds archive and clock receipt. Neither
+    # instrument's Jan/Jul files crosses a DST transition.
+    if instrument not in ("EURUSD","XAUUSD") or month not in EXPECTED:
+        raise ValueError("unreviewed development scope")
     with ZipFile(path) as archive:
-        name=f"DAT_ASCII_EURUSD_T_{month}.csv"
+        name=f"DAT_ASCII_{instrument}_T_{month}.csv"
         previous=None; minute_key=None; minute=None
         with archive.open(name) as stream:
             for seq,line in enumerate(stream):
@@ -38,7 +41,7 @@ def ticks(path,month,digest):
                 if previous is not None and ts<=previous:
                     raise ValueError("nonmonotonic clock-reviewed archive")
                 previous=ts
-                yield TickQuote("EURUSD","HistData",ts,float(bid),float(ask),0.,0.,seq,digest)
+                yield TickQuote(instrument,"HistData",ts,float(bid),float(ask),0.,0.,seq,digest)
 
 
 def main():

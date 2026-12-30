@@ -744,3 +744,18 @@ checks including original strategy tests passed. Compile, dependency
 consistency and wheel build passed. Wheel SHA-256
 `b214f80e0df54cfad88b57da9ecc1ab3caf6de13009a5134a0720c62677a4636`.
 Exact hosted CI pending.
+
+## D4.12 — gold source and frozen EMA20 variant matrix
+
+Previous D4.11 three required CI passed. Verified 8,744,959 new
+XAUUSD bid/ask rows (separate Jan/Jul 2024), zero malformed/crossed/equal
+timestamp/duplicate/out-of-order; empirical UTC comparison confirmed
+New York clock for these two files. Source price grid .001 USD not
+broker contract specification. Fixed 20-cell gold matrix: all 15
+traded cells lost after hypothetical 6/12bp additional friction;
+five zero-trade cells. Combined with EURUSD 31 of 31 traded scenarios
+negative, nine zero-trade cells across 40 repeated
+scenario evaluations. No promotion, no holdout access.
+See [gold review and results](research/2026-12-30-ema20-xau-development-matrix.md).
+Local v0.3.28: 1,065 passed, four optional skipped; compile,
+dependency and wheel passed. Hosted checks pending.
