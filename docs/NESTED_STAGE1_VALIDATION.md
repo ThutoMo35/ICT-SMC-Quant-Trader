@@ -83,7 +83,38 @@ sealed before acquiring or reading its development archive:
 `f00a6304b7ef8184edf49086bcbd8801aad438cbbab104bd1535300b3e9eb8cf`.
 The declared February–October 2020 development interval has August,
 September and October outer tests. November–December 2020 is reserved
-(61 of 335 calendar days, 18.21%). Archive availability, label counts,
-and predictive results remain unverified. If any required month or
-fold lacks verified data, report that limitation; do not move cutoffs
-or lower sample requirements to manufacture a passing diagnostic.
+(61 of 335 calendar days, 18.21%). See the
+[executed development result](research/2026-12-30-nested-stage1-xrp-result.md)
+for 6,576 checksum-verified candles, 822 funding events and 301 outer
+samples. One family passed the predictive diagnostic, with a small
+improvement; no model or trading strategy was promoted. The lockbox remains
+unopened. Do not rerun or tune the prior sealed protocol based on its result.
+
+
+## Feature-distribution review (v0.3.18)
+
+New nested validation receipts include the shared `feature_drift` skill:
+a frozen reference histogram per feature from strictly purged training
+inputs, using fixed decile boundaries (collapsed duplicate cuts), exact
+low-cardinality levels and explicit below-minimum/above-maximum bins. A
+later window must have the same exact declared symbol/venue/timeframe/
+feature schema and strictly chronological, finite input vectors. Hash
+the reference and review samples independently of their labels; attach
+reference cutoff, counts and fixed bin boundaries to the receipt.
+
+At least 100 training observations and 100 review observations are
+required, with no silent resampling. Reports include both directed KL
+divergences and their sum (PSI), using a fixed 1e-6 probability floor
+and renormalization to avoid unbounded zero-bin ratios. PSI >= 0.25 is
+a fixed **review flag**, not a calibrated statistical test. A short
+review is explicitly unavailable; a non-crossing does not establish
+stationarity. A feature may drift while remaining within prior support.
+
+The report uses historical matured candidate inputs, not a prospective
+or complete broker feature stream. It neither chooses model parameters
+nor changes outer predictions, triggers retraining, promotes weights,
+or authorizes risk/transactions. Future live drift monitoring must use
+the same verified feature contract and timestamped frozen training
+reference, with an independent qualification gate after any fine tuning.
+Previously sealed v0.3.15 receipts remain pinned to their original
+source fingerprints and are not rescored. No new market result is claimed.

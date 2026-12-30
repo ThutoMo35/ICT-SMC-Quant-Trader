@@ -18,6 +18,7 @@ import warnings
 from .hardware_profile import detect,budget
 from .ml_catalogue import build
 from .stacked_learning import Observation,_validate,_digest,_score,_prob,_weights
+from .feature_drift import FeatureObservation,freeze_reference,review_reference
 
 PROTOCOL="nested-model-stage1-v1"
 TRIALS={
@@ -44,7 +45,7 @@ def _sha(value):
 
 def fingerprint():
     root=Path(__file__).resolve().parent
-    paths=("nested_stage1.py","stacked_learning.py","ml_catalogue.py","hardware_profile.py")
+    paths=("nested_stage1.py","stacked_learning.py","ml_catalogue.py","hardware_profile.py","feature_drift.py")
     return _sha([(p,sha256((root/p).read_bytes()).hexdigest()) for p in paths])
 
 
@@ -129,7 +130,8 @@ def choose(trials):
     return min(qualified)[1] if qualified else None
 
 
-def nested_development(rows,*,folds,lockbox_start,embargo=timedelta(hours=24),families=tuple(TRIALS)):
+def nested_development(rows,*,folds,lockbox_start,embargo=timedelta(hours=24),families=tuple(TRIALS),
+                       feature_names=None,feature_scope="nested_development_inputs"):
     """Each outer prediction comes from a model selected on earlier inner folds.
 
     The input must contain development observations only. No final holdout
@@ -146,8 +148,18 @@ def nested_development(rows,*,folds,lockbox_start,embargo=timedelta(hours=24),fa
         train,outer=_split(rows,fold.start,fold.end,embargo)
         inner=[_split(train,a,b,embargo) for a,b in zip(fold.inner_boundaries,fold.inner_boundaries[1:])]
         planned.append((fold,train,outer,inner))
+    names = tuple(f"feature_{i}" for i in range(len(rows[0].features))) if feature_names is None else tuple(feature_names)
+    # Histograms use strictly purged training inputs. No labels, OOF scores,
+    # P&L or outer distribution can adjust the predeclared model search.
+    drift_reviews=[]
+    for fold,train,outer,_ in planned:
+        reference=freeze_reference((FeatureObservation(r.issued_at,tuple(r.features)) for r in train),
+            feature_names=names,scope=feature_scope,cutoff=fold.start-embargo)
+        drift=review_reference(reference,(FeatureObservation(r.issued_at,tuple(r.features)) for r in outer),
+            feature_names=names,scope=feature_scope,start=fold.start,end=fold.end)
+        drift_reviews.append(dict(drift,sample_basis="matured historical model observations; not live feature stream"))
     evidence=[];oof=[];by_family={f:[] for f in families}
-    for fold,train,outer,inner in planned:
+    for (fold,train,outer,inner),drift in zip(planned,drift_reviews):
         family_records=[]
         for family in families:
             trials=[]
@@ -184,7 +196,7 @@ def nested_development(rows,*,folds,lockbox_start,embargo=timedelta(hours=24),fa
             family_records.append(result)
         evidence.append(dict(start=fold.start.isoformat(),end=fold.end.isoformat(),inner_boundaries=[t.isoformat() for t in fold.inner_boundaries],
             training_n=len(train),outer_n=len(outer),training_sha256=_digest(train),outer_sha256=_digest(outer),
-            last_training_resolution=max(r.resolved_at for r in train).isoformat(),families=family_records))
+            last_training_resolution=max(r.resolved_at for r in train).isoformat(),feature_drift_review=drift,families=family_records))
     aggregates={}
     for family,cells in by_family.items():
         paired=_paired(cells);n=sum(c["n"] for c in cells)

@@ -50,7 +50,8 @@ def run(root,raw,expected_sha):
     matched=eligible_rows(bars,replay(bars,funding,"1h","scanner"))
     obs=[Observation(r["signal_available_at"],r["at"]+timedelta(seconds=2),tuple(x),int(y))
          for r,x,y in matched if r["at"]+timedelta(seconds=2)<lock]
-    result=nested_development(obs,folds=folds,lockbox_start=lock,embargo=gap,families=families)
+    result=nested_development(obs,folds=folds,lockbox_start=lock,embargo=gap,families=families,
+        feature_names=FEATURES,feature_scope=f"BINANCE_FUTURES_USDM|{p['symbol']}|1h|protected-ffd-v1")
     from ict_smc_quant import protected_horizon,scanner,contracts,data_pipeline,historical_data
     paths=(Path(__file__),Path(__file__).with_name("protected_horizon_validation.py"),
         Path(__file__).with_name("protected_meta_validation.py"),

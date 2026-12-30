@@ -46,6 +46,8 @@ def test_outer_selection_and_predictions_invariant_to_current_outer_labels(monke
     q=[r["probability"] for r in second["oof_predictions"] if r["outer_start"]==at(400).isoformat()]
     assert len(p)==100 and p==q
     assert a["families"][0]["outer_score"]!=b["families"][0]["outer_score"]
+    assert a["feature_drift_review"]==b["feature_drift_review"]
+    assert not a["feature_drift_review"]["training_authorized"]
     assert all(r["trained_through"]<r["outer_start"] for r in first["oof_predictions"])
     assert not first["promotion_allowed"] and first["holdout_accessed"] is False
 
@@ -116,3 +118,21 @@ def test_actual_family_parameters_and_predictions(family,param):
         assert params["max_depth"]==3 and params["n_jobs"]==1
     else:
         assert params["mlpclassifier__hidden_layer_sizes"]==(8,) and params["mlpclassifier__shuffle"] is False
+
+
+def test_outer_feature_shift_does_not_select_new_hyperparameters(monkeypatch):
+    np=pytest.importorskip("numpy");pytest.importorskip("sklearn")
+    class Model:
+        classes_=[0,1]
+        def predict_proba(self,x):return np.array([[.9,.1] if a[0]==0 else [.1,.9] for a in x])
+    monkeypatch.setattr(n,"_fit",lambda *args:(Model(),True))
+    monkeypatch.setattr(n,"_weights",lambda m:"a"*64)
+    base=run(rows())["folds"][0]
+    shifted=[replace(r,features=(r.features[0],100.)) if at(400)<=r.issued_at<at(500) else r for r in rows()]
+    new=run(shifted)["folds"][0]
+    assert base["families"][0]["inner_trials"]==new["families"][0]["inner_trials"]
+    assert base["families"][0]["selected_parameter"]==new["families"][0]["selected_parameter"]
+    assert base["feature_drift_review"]["reference_sha256"]==new["feature_drift_review"]["reference_sha256"]
+    assert new["feature_drift_review"]["status"]=="distribution_review_required"
+    assert new["feature_drift_review"]["features"][1]["outside_reference_fraction"]==1.
+    assert new["feature_drift_review"]["execution_authorized"] is False
