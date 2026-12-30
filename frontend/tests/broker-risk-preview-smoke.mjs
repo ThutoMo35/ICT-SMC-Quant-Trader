@@ -27,20 +27,35 @@ try{
  await dialog.getByRole('heading',{name:'Broker risk preview (read-only)'}).waitFor();
  // Hold one actual background status transport, without faking healthy data
  // or retrying POSTs. The previous healthy snapshot must not enable risk work.
- let releaseStatus,observedStatus,continuedStatus;
+ let releaseStatus,observedStatus,continuedStatus,intercepted=false;
  const release=new Promise(resolve=>{releaseStatus=resolve});
  const observed=new Promise(resolve=>{observedStatus=resolve});
  const continued=new Promise(resolve=>{continuedStatus=resolve});
- const holdStatus=async route=>{observedStatus();await release;try{await route.continue()}finally{continuedStatus()}};
- await page.route('**/api/status',holdStatus);
+ const holdStatus=async route=>{
+  intercepted=true;
+  observedStatus();
+  await release;
+  // Complete the intercepted transport before unregistering its handler.
+  // Signal errors to the test rather than throwing from a detached callback.
+  try{await route.continue();continuedStatus(null)}
+  catch(error){continuedStatus(error)}
+ };
+ await page.route('**/api/status',holdStatus,{times:1});
  try{
   await Promise.race([observed,new Promise((_,reject)=>{const t=setTimeout(()=>reject(Error('Background status refresh not observed')),15000);t.unref()})]);
   await dialog.getByText('Broker busy or status unavailable; no new request.').first().waitFor();
   for(const name of ['Calculate hypothetical broker risk','Reconcile broker-account risk','Evaluate combined account risk (read-only)','Check hypothetical demo order (no send)']){
    if(!await dialog.getByRole('button',{name}).isDisabled())throw Error('Risk request enabled during pending status transport: '+name);
   }
- } finally {releaseStatus();await page.unroute('**/api/status',holdStatus);}
- await continued;
+ } finally {
+  releaseStatus();
+  if(intercepted){
+   const routeError=await continued;
+   if(routeError)throw routeError;
+  }else{
+   await page.unroute('**/api/status',holdStatus);
+  }
+ }
  await dialog.getByText('Broker busy or status unavailable; no new request.').first().waitFor({state:'hidden'});
  await dialog.getByLabel('Exact symbol').fill('EURUSD.a');
  await dialog.getByLabel('Lots').fill('0.01');

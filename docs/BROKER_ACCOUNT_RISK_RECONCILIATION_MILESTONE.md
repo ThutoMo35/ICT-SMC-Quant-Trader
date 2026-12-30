@@ -98,3 +98,13 @@ stay unavailable until it completes. It still verifies a competing
 status poll during a long account-risk operation, archived evidence on
 outage, and the real read-only success receipts without automatic
 POST retries. No broker authority is relaxed.
+
+Follow-up fixture repair (v0.3.20): the hosted APEX risk-browser run for
+`8b4001b` failed in the Playwright interception callback with "Route is
+already handled!" after the deliberate status hold was released. The
+fixture now intercepts exactly one request and waits for its explicit
+transport completion before any cleanup; callback errors are propagated
+to the test. All four disabled-control checks, real backend response,
+busy-lock, outage and no-order assertions remain. This is a test harness
+repair only; it does not relax production risk guards. Hosted browser
+verification is required before declaring the milestone passed.
