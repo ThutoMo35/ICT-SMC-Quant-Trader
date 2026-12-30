@@ -609,3 +609,53 @@ Local v0.3.23 verification: 1,037 passed, four optional skipped; compile,
 dependency consistency and wheel passed. Wheel SHA-256
 `bd9a7a40d75387a7bd88031071b6a6f90bce31653efbc3b770d720dad659d58b`.
 Exact hosted checks pending.
+
+Exact v0.3.23 `6463d3ec8c4a665aba7cbc2bd1d5b47b024a47a5`
+subsequently passed [APEX](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52717778260),
+[Windows installer](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52717778299)
+and [research engine](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52717778399).
+Optional media remains quarantined.
+
+## D4.8 — conservative net expectancy and Kelly sensitivity
+
+Existing replay quarter-Kelly diagnostics used average net wins/losses
+and conditional nonflat win probability. A historical positive point
+estimate could be entirely dependent on a single exceptional week. The
+canonical closure scorecard now additionally reports a deterministic
+weekly-block sensitivity diagnostic, propagated into the session/pair
+matrix. It does not alter legacy point estimates, strategy qualification
+or the independent risk governor.
+
+Group actual closed proxy returns by ISO UTC calendar week. Require at
+least eight active weeks, sufficient calendar/trade samples under the
+existing policy, 30 or more nonflat observations (or stricter configured
+minimum), and both wins and losses remaining after deleting **each** week.
+Use all closures including flats for net simple-return expectancy; use
+only nonflat trades for the binary average-payoff Kelly estimate. Bound
+the diagnostic at 5,000 closures; no downsampling. For each metric take
+the minimum of the full estimate, all delete-one-week estimates, and the
+full estimate minus two delete-block jackknife dispersion units. This
+is a sensitivity penalty, **not a statistical confidence interval**:
+different block sizes, dependence, regime shifts, missing coverage and
+realized closure proxy effects remain unmodeled. Report the lower
+expectancy and raw Kelly separately, with explicit missing/fragile status.
+When both lower values are positive, take quarter of lower Kelly capped
+by the existing point fraction and configured cap (maximum 0.5%); otherwise
+the diagnostic fraction is zero. This is not a risk budget or sizing
+authorization, and does not establish an optimal or safe fraction.
+
+Controlled eight-week fixtures: repeated +2%/-1% trades yield +0.5%
+net expectancy and an unchanged positive sensitivity estimate. A single
+strong week with seven negative-expectancy weeks still produces positive
+pooled net expectancy and capped point Kelly; the new diagnostic returns
+zero after stress. A sample where deleting one week removes all wins is
+unqualified, as are many closures concentrated in fewer than eight
+weeks. Flat outcomes and minimum post-deletion count tested; the
+session/pair cost-adjusted scorecard retains both distinct estimates.
+Four baseline red cases reproduced; no orders, promotion, training on
+sealed forward outcomes or actual profitability claimed.
+
+Local v0.3.24 verification: 1,043 passed, four optional skipped; compile,
+dependency consistency and wheel passed. Wheel SHA-256
+`ea558bc8654fb0d112c35bd812c7e186fbc5c1d91096c7e5ab6de31461c0d5b5`.
+Exact hosted checks pending.

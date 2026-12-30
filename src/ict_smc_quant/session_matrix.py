@@ -81,6 +81,11 @@ def _metric(rows,start,end,cost):
         compounded_return=m["compounded_return"],sharpe_ratio=m["sharpe_ratio"],
         sortino_ratio=m["sortino_ratio"],calmar_ratio=m["calmar_ratio"],
         raw_kelly_fraction=m["raw_kelly_fraction"],quarter_kelly_diagnostic=m["quarter_kelly_diagnostic"],
+        conservative_quarter_kelly_diagnostic=m["conservative_quarter_kelly_diagnostic"],
+        kelly_week_blocks=m["kelly_week_blocks"],kelly_uncertainty_status=m["kelly_uncertainty_status"],
+        weekly_block_net_expectancy_lower=m["weekly_block_net_expectancy_lower"],
+        weekly_block_raw_kelly_lower=m["weekly_block_raw_kelly_lower"],
+        kelly_uncertainty_method=m["kelly_uncertainty_method"],
         ratio_status=m["ratio_status"],execution_authorized=False)
 
 def evaluate_session_matrix(bars, *, start, split, end, crypto=False):

@@ -103,3 +103,17 @@ def test_covariance_stress_is_linked_to_training_scope_and_cannot_see_holdout():
     assert a["cost_bps"]==12 and a["funding_included"] is False
     assert a["instrument"]=="X" and a["venue"]=="SIM"
     assert a["execution_authorized"] is False
+
+
+def test_session_scorecard_propagates_conservative_kelly_and_does_not_authorize():
+    from math import log1p
+    from ict_smc_quant.session_matrix import _metric
+    start=datetime(2026,1,5,tzinfo=UTC)
+    rows=[(start+timedelta(weeks=i,minutes=j),log1p(r)+.0012,{})
+          for i in range(8) for j,r in enumerate([.02,-.01]*4)]
+    r=_metric(rows,start,start+timedelta(weeks=8),12)
+    assert r["kelly_week_blocks"]==8
+    assert r["weekly_block_net_expectancy_lower"]==pytest.approx(.005)
+    assert r["conservative_quarter_kelly_diagnostic"]==pytest.approx(.005)
+    assert r["kelly_uncertainty_status"]=="positive_sensitivity_diagnostic_only"
+    assert r["execution_authorized"] is False

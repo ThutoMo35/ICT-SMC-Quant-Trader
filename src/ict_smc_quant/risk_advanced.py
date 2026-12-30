@@ -269,6 +269,69 @@ def weighted_stress_scenario(scenario: str, asset_returns: Iterable[float],
     return StressResult(scenario, result, max(0.0, -result))
 
 
+def _weekly_kelly_sensitivity(weeks, *, n, minimum_trades, point, cap, ratio_ok):
+    """Delete one active UTC calendar week at a time, with a dispersion penalty.
+
+    This descriptive stress is not a calibrated confidence interval: the
+    blocks may differ in sample count, depend on each other or share regimes.
+    Use net simple closed-trade proxy returns; flat trades contribute to the
+    expectancy denominator but not the binary payoff Kelly estimate.
+    """
+    result = dict(kelly_week_blocks=len(weeks) if n <= MAX_TRADES else None,
+                  kelly_uncertainty_status="insufficient_weekly_blocks",
+                  weekly_block_net_expectancy_lower=None,
+                  weekly_block_raw_kelly_lower=None,
+                  conservative_quarter_kelly_diagnostic=0.,
+                  kelly_uncertainty_method="delete-one-active-UTC-week; min of full, deletions and full minus two jackknife dispersion units; not confidence bound")
+    if n > MAX_TRADES:
+        return dict(result, kelly_uncertainty_status="above_diagnostic_sample_limit")
+    if len(weeks) < 8:
+        return result
+    if not ratio_ok or point is None:
+        return dict(result, kelly_uncertainty_status="insufficient_sample_or_two_sided_outcomes")
+    minimum = max(30, minimum_trades)
+    stats = []
+    for values in weeks.values():
+        win = [x for x in values if x > 0]
+        loss = [-x for x in values if x < 0]
+        stats.append((len(values), len(win), len(loss), fsum(win), fsum(loss)))
+    total = tuple(sum(row[i] for row in stats) if i < 3 else
+                  fsum(row[i] for row in stats) for i in range(5))
+    if total[1]+total[2] < minimum:
+        return dict(result, kelly_uncertainty_status="insufficient_sample_or_two_sided_outcomes")
+    means, fractions = [], []
+    try:
+        for row in stats:
+            count, w, l, gross_win, gross_loss = (a-b for a,b in zip(total,row))
+            if not w or not l or w+l < minimum:
+                return dict(result, kelly_uncertainty_status="insufficient_two_sided_after_block_deletion")
+            # If subtraction lost a tiny residual payoff, do not fabricate a
+            # zero loss or an infinite reward-to-risk ratio.
+            if gross_win <= 0 or gross_loss <= 0:
+                return dict(result, kelly_uncertainty_status="unrepresentable_block_payoff")
+            means.append((gross_win-gross_loss)/count)
+            fractions.append(fractional_kelly(w/(w+l), gross_win/w, gross_loss/l,
+                                             fraction=.25, max_fraction=cap).raw_kelly_fraction)
+        def penalized(full, estimates):
+            center = mean(estimates)
+            dispersion = sqrt((len(estimates)-1)/len(estimates) *
+                              fsum((v-center)**2 for v in estimates))
+            return min(full, min(estimates), full-2*dispersion)
+        edge = penalized((total[3]-total[4])/total[0], means)
+        lower = penalized(point.raw_kelly_fraction, fractions)
+        if not isfinite(edge) or not isfinite(lower):
+            return dict(result, kelly_uncertainty_status="unrepresentable_block_payoff")
+    except (ValueError, OverflowError, ZeroDivisionError):
+        return dict(result, kelly_uncertainty_status="unrepresentable_block_payoff")
+    positive = edge > 0 and lower > 0
+    return dict(result, weekly_block_net_expectancy_lower=edge,
+                weekly_block_raw_kelly_lower=lower,
+                conservative_quarter_kelly_diagnostic=min(point.applied_fraction,
+                    cap, .25*lower) if positive else 0.,
+                kelly_uncertainty_status="positive_sensitivity_diagnostic_only" if positive else
+                    "nonpositive_or_fragile_edge")
+
+
 def closed_replay_metrics(outcomes, start_day: date, end_day: date, *, minimum_days=30,
                           minimum_trades=30, kelly_cap=0.005):
     """Research-only closed-trade log-return diagnostics on a calendar-day grid.
@@ -285,6 +348,7 @@ def closed_replay_metrics(outcomes, start_day: date, end_day: date, *, minimum_d
         raise ValueError("invalid replay metrics window or sizing cap")
     logs = defaultdict(float)
     simple=[]; last=None
+    weeks=defaultdict(list)
     for stamp, value in outcomes:
         if (not isinstance(stamp, datetime) or stamp.utcoffset() != timedelta(0)
                 or not start_day <= stamp.date() <= end_day
@@ -292,6 +356,11 @@ def closed_replay_metrics(outcomes, start_day: date, end_day: date, *, minimum_d
             raise ValueError("outcome is unavailable, out of range, invalid or out of order")
         logs[stamp.date()] += float(value)
         simple.append(_simple_from_log(value))
+        if len(simple) <= MAX_TRADES:
+            year, week, _ = stamp.isocalendar()
+            weeks[(year,week)].append(simple[-1])
+        elif len(simple) == MAX_TRADES+1:
+            weeks.clear()
         last=stamp
     days=(end_day-start_day).days+1
     daily=[_simple_from_log(logs[start_day+timedelta(days=i)]) for i in range(days)]
@@ -352,6 +421,8 @@ def closed_replay_metrics(outcomes, start_day: date, end_day: date, *, minimum_d
                 periods_per_year=365,risk_free_per_period=0.,minimum_acceptable_return=0.,
                 equity_basis="closed-trade unit-notional proxy; no mark-to-market or actual account equity",
                 execution_authorized=False)
+    result.update(_weekly_kelly_sensitivity(weeks,n=n,minimum_trades=minimum_trades,
+                                           point=kelly,cap=kelly_cap,ratio_ok=ratio_ok))
     if not all(v is None or isinstance(v, str) or isfinite(v) for v in result.values()):
         raise ValueError("non-finite closed replay metric")
     return result

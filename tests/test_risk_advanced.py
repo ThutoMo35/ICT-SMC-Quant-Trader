@@ -277,3 +277,70 @@ def test_tail_risk_ties_and_sub_one_tail_mass():
     assert 0 < one.empirical_tail_observation_mass < 1
     assert one.execution_authorized is False
     json.dumps(asdict(one),allow_nan=False)
+
+
+def _weekly_replay(weeks):
+    from datetime import datetime, timedelta, timezone
+    from math import log1p
+    from ict_smc_quant.risk_advanced import closed_replay_metrics
+    start=datetime(2026,1,5,tzinfo=timezone.utc) # Monday
+    events=[(start+timedelta(weeks=i,minutes=j),log1p(r))
+            for i,week in enumerate(weeks) for j,r in enumerate(week)]
+    return closed_replay_metrics(events,start.date(),(start+timedelta(weeks=len(weeks))).date())
+
+
+def test_weekly_kelly_sensitivity_consistent_positive_net_edge():
+    import pytest
+    import json
+    r=_weekly_replay([[.02,-.01]*4 for _ in range(8)])
+    assert r["kelly_week_blocks"]==8
+    assert r["kelly_uncertainty_status"]=="positive_sensitivity_diagnostic_only"
+    assert r["weekly_block_net_expectancy_lower"]==pytest.approx(.005)
+    assert r["weekly_block_raw_kelly_lower"]==pytest.approx(.25)
+    assert r["conservative_quarter_kelly_diagnostic"]==pytest.approx(.005)
+    assert r["conservative_quarter_kelly_diagnostic"]<=r["quarter_kelly_diagnostic"]
+    assert r["execution_authorized"] is False
+    json.dumps(r,allow_nan=False)
+
+
+def test_weekly_kelly_sensitivity_one_week_driven_edge_abstains():
+    r=_weekly_replay([[.08,-.01]*4]+[[.005,-.01]*4 for _ in range(7)])
+    assert r["mean_net_trade_return"]>0
+    assert r["quarter_kelly_diagnostic"]>0
+    assert r["weekly_block_net_expectancy_lower"]<0
+    assert r["conservative_quarter_kelly_diagnostic"]==0
+    assert r["kelly_uncertainty_status"]=="nonpositive_or_fragile_edge"
+
+
+def test_weekly_kelly_sensitivity_requires_two_sided_post_deletion():
+    r=_weekly_replay([[.02]*60]+[[-.01]*5 for _ in range(8)])
+    assert r["quarter_kelly_diagnostic"]>0
+    assert r["kelly_week_blocks"]==9
+    assert r["kelly_uncertainty_status"]=="insufficient_two_sided_after_block_deletion"
+    assert r["weekly_block_raw_kelly_lower"] is None
+    assert r["conservative_quarter_kelly_diagnostic"]==0
+
+
+def test_weekly_kelly_sensitivity_does_not_count_intraday_trades_as_weeks():
+    r=_weekly_replay([[.02,-.01]*60 for _ in range(4)])
+    assert r["kelly_week_blocks"]==4
+    assert r["kelly_uncertainty_status"]=="insufficient_weekly_blocks"
+    assert r["conservative_quarter_kelly_diagnostic"]==0
+    assert r["weekly_block_net_expectancy_lower"] is None
+
+
+def test_weekly_kelly_sensitivity_flat_closures_and_sample_limits():
+    import pytest
+    r=_weekly_replay([[.02,-.01,0.,0.]*4 for _ in range(8)])
+    assert r["weekly_block_net_expectancy_lower"]==pytest.approx(.0025)
+    assert r["weekly_block_raw_kelly_lower"]==pytest.approx(.25)
+    assert r["kelly_nonflat_win_probability"]==.5
+    assert r["win_rate"]==.25
+    # Enough active weeks, but fewer than 30 nonflat returns after a deletion.
+    r=_weekly_replay([[.02,-.01]*2 for _ in range(8)])
+    assert r["kelly_uncertainty_status"]=="insufficient_two_sided_after_block_deletion"
+    assert r["conservative_quarter_kelly_diagnostic"]==0
+    long=_weekly_replay([[0.]*5001])
+    assert long["kelly_uncertainty_status"]=="above_diagnostic_sample_limit"
+    assert long["kelly_week_blocks"] is None
+    assert long["weekly_block_raw_kelly_lower"] is None
