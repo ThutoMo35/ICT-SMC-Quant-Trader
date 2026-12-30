@@ -46,6 +46,15 @@ def test_outer_selection_and_predictions_invariant_to_current_outer_labels(monke
     q=[r["probability"] for r in second["oof_predictions"] if r["outer_start"]==at(400).isoformat()]
     assert len(p)==100 and p==q
     assert a["families"][0]["outer_score"]!=b["families"][0]["outer_score"]
+    ar=a["families"][0]["outer_probability_reliability"]
+    br=b["families"][0]["outer_probability_reliability"]
+    assert ar["observations"]==100 and br["observations"]==100
+    assert ar["classwise_ece"]==pytest.approx(.1)
+    assert br["classwise_ece"]==pytest.approx(.9)
+    assert ar["mean_normalized_entropy"]==br["mean_normalized_entropy"]
+    assert ar["high_confidence_error_rate"]==0. and br["high_confidence_error_rate"]==1.
+    assert ar["calibration_verified"] is False and br["execution_authorized"] is False
+    assert a["families"][0]["outer_prior_reliability"]["observations"]==100
     assert a["feature_drift_review"]==b["feature_drift_review"]
     assert not a["feature_drift_review"]["training_authorized"]
     assert all(r["trained_through"]<r["outer_start"] for r in first["oof_predictions"])
@@ -79,6 +88,7 @@ def test_nonconverged_trials_never_qualify(monkeypatch):
     monkeypatch.setattr(n,"_fit",lambda *args:(Model(),False))
     r=run(rows())
     assert not r["oof_predictions"]
+    assert all(f["families"][0]["outer_probability_reliability"] is None for f in r["folds"])
     a=r["aggregates"]["logistic_regression"]
     assert a["scored_outer_folds"]==0 and a["matched_aggregate"] is None and not a["predictive_diagnostic_pass"]
 
@@ -92,6 +102,14 @@ def test_actual_independent_logistic_nested_run_and_lineage():
     assert all(len(p["model_weight_sha256"])==64 for p in r["oof_predictions"])
     assert r["oof_predictions_sha256"]==n._sha(r["oof_predictions"])
     assert r["final_parameters_selected"] is False
+    for f in r["folds"]:
+        field=f["families"][0]
+        diag=field["outer_probability_reliability"]
+        assert diag["observations"]==field["outer_n"]
+        assert diag["brier_score"]==pytest.approx(field["outer_score"]["brier"])
+        assert sum(b["count"] for b in diag["bins"])==field["outer_n"]
+        assert diag["calibration_verified"] is False
+        assert field["outer_prior_reliability"]["brier_score"]==pytest.approx(field["outer_prior_score"]["brier"])
     json.dumps(r,allow_nan=False)
 
 

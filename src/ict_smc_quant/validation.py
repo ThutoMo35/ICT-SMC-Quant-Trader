@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from math import erf, exp, fsum, hypot, isfinite, log, sqrt
-from numbers import Real
+from numbers import Integral, Real
 from typing import Iterable, Sequence
 
 
@@ -81,37 +81,94 @@ def spread_adjusted_return(direction: int, entry_mid: float, exit_mid: float,
     return gross - 2 * fee_rate
 
 
-def binary_brier_score(probabilities: Iterable[float], labels: Iterable[int]) -> float:
+def _binary_inputs(probabilities, labels):
     p, y = list(probabilities), list(labels)
     if not p or len(p) != len(y):
         raise ValueError("probabilities and labels must have equal non-zero length")
-    if any(not isfinite(x) or not 0 <= x <= 1 for x in p):
-        raise ValueError("probabilities must be finite and in [0, 1]")
-    if any(x not in (0, 1) for x in y):
-        raise ValueError("labels must be binary")
-    return sum((a - b) ** 2 for a, b in zip(p, y)) / len(p)
+    try:
+        valid = all(isinstance(x, Real) and not isinstance(x, bool) and
+                    isfinite(x) and 0 <= x <= 1 for x in p)
+    except (TypeError, OverflowError):
+        valid = False
+    if not valid:
+        raise ValueError("probabilities must be finite real numbers in [0, 1]")
+    if any(not isinstance(x, Integral) or isinstance(x, bool) or x not in (0,1) for x in y):
+        raise ValueError("labels must be binary integers")
+    return [float(x) for x in p], [int(x) for x in y]
+
+
+def _positive_class_bins(p, y, bins):
+    from bisect import bisect_right
+    if type(bins) is not int or not 1 <= bins <= 100:
+        raise ValueError("bins must be an integer between 1 and 100")
+    boundaries = [i/bins for i in range(1,bins)]
+    counts = [0]*bins
+    sums = [0.]*bins
+    positives = [0]*bins
+    for probability, label in zip(p,y):
+        i = bisect_right(boundaries,probability)
+        counts[i] += 1
+        sums[i] += probability
+        positives[i] += label
+    records=[]
+    for i,count in enumerate(counts):
+        forecast = sums[i]/count if count else None
+        observed = positives[i]/count if count else None
+        records.append(dict(lower=i/bins, upper=(i+1)/bins, count=count,
+            mean_probability=forecast, observed_positive_rate=observed,
+            absolute_gap=abs(forecast-observed) if count else None))
+    return records
+
+
+def binary_brier_score(probabilities: Iterable[float], labels: Iterable[int]) -> float:
+    p,y = _binary_inputs(probabilities,labels)
+    return fsum((a-b)**2 for a,b in zip(p,y))/len(p)
 
 
 def expected_calibration_error(probabilities: Iterable[float], labels: Iterable[int],
                                bins: int = 10) -> float:
-    p, y = list(probabilities), list(labels)
-    if not p or len(p) != len(y) or bins < 1:
-        raise ValueError("invalid calibration inputs")
-    if any(not isfinite(x) or not 0 <= x <= 1 for x in p):
-        raise ValueError("probabilities must be finite and in [0, 1]")
-    if any(x not in (0, 1) for x in y):
-        raise ValueError("labels must be binary")
-    total = len(p)
-    error = 0.0
-    for b in range(bins):
-        lo, hi = b / bins, (b + 1) / bins
-        indices = [i for i, value in enumerate(p)
-                   if lo <= value < hi or (b == bins - 1 and value == 1)]
-        if indices:
-            confidence = sum(p[i] for i in indices) / len(indices)
-            accuracy = sum(y[i] for i in indices) / len(indices)
-            error += len(indices) / total * abs(confidence - accuracy)
-    return error
+    """Positive-class equal-width ECE (not top-label confidence ECE)."""
+    p,y = _binary_inputs(probabilities,labels)
+    rows = _positive_class_bins(p,y,bins)
+    return fsum(row["count"]*row["absolute_gap"] for row in rows if row["count"])/len(p)
+
+
+def binary_reliability_report(probabilities, labels):
+    """Fixed-bin, resolved-label reliability diagnostic; never fit or promote.
+
+    Report empirical positive-class frequency, not merely confidence or
+    entropy. Counts expose sparse bins; no iid calibration guarantee.
+    """
+    from .sequence_intelligence import binary_entropy_summary
+    p,y = _binary_inputs(probabilities,labels)
+    if len(p) > 50000:
+        raise ValueError("bounded reliability sample required")
+    rows = _positive_class_bins(p,y,10)
+    n = len(p)
+    for row in rows:
+        row["status"] = ("empty" if not row["count"] else
+                         "sparse" if row["count"] < 10 else "descriptive")
+    supported = sum(row["count"] for row in rows if row["count"]>=10)
+    confident = [(v,label) for v,label in zip(p,y) if v<=.2 or v>=.8]
+    high_count = len(confident)
+    high_errors = sum(int(v>=.8)!=label for v,label in confident)
+    enough = n>=30
+    both = len(set(y))==2
+    status = ("insufficient_observations" if not enough else
+              "descriptive_only_single_class" if not both else
+              "descriptive_only_sparse_bins" if supported<n else "descriptive_only")
+    entropy = binary_entropy_summary(p)
+    return dict(status=status,observations=n,both_classes_present=both,
+                observed_positive_rate=fsum(y)/n,bins=rows,
+                supported_bin_observations=supported,minimum_bin_observations=10,
+                classwise_ece=fsum(r["count"]*r["absolute_gap"] for r in rows if r["count"])/n if enough else None,
+                brier_score=binary_brier_score(p,y),
+                mean_normalized_entropy=entropy["mean_normalized_entropy"],
+                high_confidence_threshold=.8,high_confidence_count=high_count,
+                high_confidence_errors=high_errors,
+                high_confidence_error_rate=high_errors/high_count if enough and high_count>=10 else None,
+                method="positive-class fixed deciles; empirical frequencies and binary entropy; no fitted calibrator",
+                calibration_verified=False,promotion_allowed=False,execution_authorized=False)
 
 
 def probabilistic_sharpe_ratio(observed_sharpe: float, n_observations: int,

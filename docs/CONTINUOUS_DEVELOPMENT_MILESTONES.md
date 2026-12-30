@@ -659,3 +659,57 @@ Local v0.3.24 verification: 1,043 passed, four optional skipped; compile,
 dependency consistency and wheel passed. Wheel SHA-256
 `ea558bc8654fb0d112c35bd812c7e186fbc5c1d91096c7e5ab6de31461c0d5b5`.
 Exact hosted checks pending.
+
+Exact v0.3.24 `408826e3bb5b27f47de526f6e73f49634b3aa7e5` subsequently
+passed [APEX](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52727137532),
+[Windows installer](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52727137442)
+and [research engine](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52727137456).
+Optional media remains quarantined.
+
+## D4.9 — resolved-label reliability versus model entropy
+
+The previous nested model development receipt reported Brier and log-loss,
+and the separate uncertainty diagnostics measured entropy, but no fixed-bin
+reliability table connected forecast confidence to resolved outcomes in
+the nested outer folds. Also, the original positive-class binary ECE and
+Brier accepted Boolean probabilities and floating/Boolean labels.
+Centralize strict finite real probabilities and integral binary labels;
+use fixed positive-class equal-width bins, including exact boundaries and
+explicit empty/sparse bin counts. This is distinct from multiclass
+top-label confidence ECE. The generic ECE supports 1–100 integer bins;
+the reliability report fixes ten and limits 50,000 observations.
+
+Each bounded report now exposes Brier, classwise ECE (null below 30
+observations), positive-class frequencies by bin, sample coverage of bins
+with at least ten observations, single-class/sparse status, mean normalized
+binary entropy via the existing entropy primitive, and error rate for
+predeclared confidence >=0.8 (probability <=0.2 or >=0.8). The latter is null
+if the sample or confident subset is too small. These are descriptive
+measurements, not confidence intervals or evidence of calibrated forecasts.
+Low entropy is not correctness: with identical 99% confidence magnitude
+and 40 resolved labels, one controlled sample is always right and the
+other always wrong; ECE changes from 0.01 to 0.99 while entropy remains
+approximately 0.0808. No entropy-based promotion or position sizing.
+
+The canonical nested Stage 1 implementation attaches this review and the
+matched training-prior review **after** scoring each selected outer fold,
+never to the inner hyperparameter choice. Unselected/unconverged folds
+retain null reports. The source fingerprint includes both newly relevant
+validation and entropy modules; no old receipts regenerated. The existing
+causal test flips outer labels: predictions, current frozen selection and
+feature-only drift remain unchanged, but high-confidence error increases
+from 0% to 100%. Actual logistic-model fixture verifies the Brier and
+coverage match the same outer prediction rows. No pooling across differently
+trained folds, fitting a calibrator on checked outcomes, accessing the
+sealed holdout or asserting forward profitability. Fitting a separate
+causal probability calibrator and independent comparison remains a later
+qualification step.
+
+Six baseline red regressions reproduced, including unselected fold
+availability. Strict type/boundary coverage, sparse/single-class status
+and unchanged selection verified. No execution changes.
+
+Local v0.3.25 verification: 1,048 passed, four optional skipped; compile,
+dependency consistency and wheel passed. Wheel SHA-256
+`8dd0ad9862fc1c5f77eafd2e313fb67df20471378bf201aaf46f4049a2a6cb6c`.
+Exact hosted checks pending.

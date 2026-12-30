@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime,timedelta
 from hashlib import sha256
 from importlib.metadata import version
-from math import ceil,isfinite
+from math import ceil
 from pathlib import Path
 from statistics import mean
 import json
@@ -19,6 +19,7 @@ from .hardware_profile import detect,budget
 from .ml_catalogue import build
 from .stacked_learning import Observation,_validate,_digest,_score,_prob,_weights
 from .feature_drift import FeatureObservation,freeze_reference,review_reference
+from .validation import binary_reliability_report, _binary_inputs
 
 PROTOCOL="nested-model-stage1-v1"
 TRIALS={
@@ -45,7 +46,7 @@ def _sha(value):
 
 def fingerprint():
     root=Path(__file__).resolve().parent
-    paths=("nested_stage1.py","stacked_learning.py","ml_catalogue.py","hardware_profile.py","feature_drift.py")
+    paths=("nested_stage1.py","stacked_learning.py","ml_catalogue.py","hardware_profile.py","feature_drift.py","validation.py","sequence_intelligence.py")
     return _sha([(p,sha256((root/p).read_bytes()).hexdigest()) for p in paths])
 
 
@@ -101,10 +102,7 @@ def _fit(family,param,train):
 
 
 def _metrics(model,validation,training):
-    probabilities=[float(v) for v in _prob(model,validation)]
-    if len(probabilities)!=len(validation) or any(not isfinite(v) or not 0<=v<=1 for v in probabilities):
-        raise ValueError("invalid classifier probabilities")
-    labels=[r.label for r in validation]
+    probabilities,labels=_binary_inputs(_prob(model,validation),[r.label for r in validation])
     prior=mean(r.label for r in training)
     return _score(probabilities,labels),_score([prior]*len(labels),labels),probabilities,prior
 
@@ -175,6 +173,7 @@ def nested_development(rows,*,folds,lockbox_start,embargo=timedelta(hours=24),fa
             selected=choose(trials)
             result=dict(family=family,inner_trials=trials,selected_parameter=selected,outer_n=len(outer),
                 outer_score=None,outer_prior_score=None,fit_weight_sha256=None,outer_predictions_sha256=None,
+                outer_probability_reliability=None,outer_prior_reliability=None,
                 outer_status="inner_selection_abstained")
             if selected is not None:
                 model,converged=_fit(family,selected,train)
@@ -191,6 +190,10 @@ def nested_development(rows,*,folds,lockbox_start,embargo=timedelta(hours=24),fa
                         outer_start=fold.start.isoformat(),outer_end=fold.end.isoformat())
                         for r,p in zip(outer,probabilities)]
                     result.update(outer_status="scored",outer_score=score,outer_prior_score=prior,outer_predictions_sha256=_sha(records))
+                    # Evaluation-only: the inner chooser never sees this receipt.
+                    labels=[r.label for r in outer]
+                    result["outer_probability_reliability"]=binary_reliability_report(probabilities,labels)
+                    result["outer_prior_reliability"]=binary_reliability_report([p0]*len(labels),labels)
                     by_family[family].append(dict(n=len(outer),score=score,prior_score=prior))
                     oof.extend(records)
             family_records.append(result)
