@@ -1027,3 +1027,41 @@ release at second 12 in each cancellation and rejection scenario. The
 skipped Windows process discovery on Linux. Compilation and dependency
 checks passed. See PR #35 for hosted results. These tests cover simulated
 accounts only. Actual broker reconciliation in F15 remains open.
+
+## M1 / M5 — MCP discovery credential boundary (v0.3.42)
+
+The fitness review reproduced an unbound configuration: a syntactically
+valid arbitrary HTTPS destination or stdio command could be combined with
+an environment-backed token and a boolean approval. No actual credentials
+were accessed or transmitted. The existing gateway now requires explicit
+approval **and** a separately trusted, exact immutable server configuration
+(name, transport, endpoint or absolute executable and arguments, secret
+reference and authentication header). Callers must obtain that approval
+from operator-owned configuration, never copy it from untrusted output.
+There are no existing runtime gateway callers to migrate.
+
+The guarded HTTP client disables environmental proxies, enforces the exact
+approved URL on every request, and rejects redirects before the MCP SDK
+can follow them, including same-origin redirects. The provider-specific
+Financial Datasets API-key endpoint remains supported. The stdio adapter
+uses explicit arguments and a secret-shaped environment reference; a known
+and independently authorized executable is still required. This is not a
+sandbox for untrusted subprocesses. SDK 1.30.0 and 2.4.1 are exercised
+using their real initialization/list-tools pagination and synthetic
+in-memory HTTP transports; no external provider or process was contacted.
+An unsupported SDK fails closed.
+
+On the parent, 16 targeted cases failed with the missing exact approval and
+input checks; 37 targeted cases passed on both tested SDK versions,
+including cross-host, same-host-path, scheme redirects, changed destination,
+unapproved token references, unknown SDK, and the preserved API-key provider.
+See the [fitness baseline](institutional-programme/CODE_FITNESS_BASELINE_2026-12-30.md)
+and F28–F36 recovery register. No order or deployment authority.
+
+Final local regression: 1,278 passed, five skipped (optional CPU models and
+Windows-only test), 18 warnings; compile and dependency consistency passed.
+The installed v0.3.42 wheel also passed all 37 focused SDK 2.4.1 cases.
+Gateway coverage on that wheel: 97/107 statements (90.65%) and 39/50
+branches (78.0%), versus zero measured execution in the fitness baseline.
+Wheel SHA-256: f504e66bf0ee22d82988ee687fcadb6236c42b988fefb5d47a74efa8ce921a09.
+Exact hosted checks pending; no production-provider credential verification.

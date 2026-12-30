@@ -4,17 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ict-smc-quant-trader"
-version = "0.3.41"
+version = "0.3.42"
 description = "Adaptive AI-powered quantitative trading and financial intelligence system"
 requires-python = ">=3.11"
 dependencies = ["tzdata>=2025.2"]
 
 [project.optional-dependencies]
 ml = ["numpy>=1.26,<3", "scikit-learn>=1.5,<2", "xgboost>=2.1,<4", "pandas>=2,<4"]
-financial-agents = ["agno", "requests", "openai", "mcp", "pandas>=2"]
+financial-agents = ["agno", "requests", "openai", "mcp>=1.30,<3", "pandas>=2"]
 market-research = ["ccxt>=4,<5", "yfinance>=0.2,<2", "selenium>=4,<5", "beautifulsoup4>=4.12,<5"]
 nlp = ["nltk>=3.9,<4"]
-test = ["pytest>=8", "nltk>=3.9,<4"]
+test = ["pytest>=8", "nltk>=3.9,<4", "mcp>=1.30,<3"]
 broker = ["keyring>=25"]
 mt5 = ["MetaTrader5>=5.0.45", "keyring>=25"]
 documents = ["pypdf>=5.0"]
