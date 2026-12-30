@@ -61,6 +61,7 @@ class BrokerManagerState:
         self.lock = threading.RLock()
         self.tasks = TaskManager(os.environ.get("ICTSMC_TASK_HISTORY_DB"))
         self.mt5_lock = threading.RLock()
+        self.terminal_inventory_lock = threading.Lock()
         self.mt4_snapshot: dict | None = None
         self.mt4_last_gap_ms: float | None = None
         self.mt5_snapshot: dict | None = None
@@ -414,6 +415,28 @@ class BrokerManagerState:
                 self.demo_ledger.record_failure(account_id)
                 raise ValueError("Broker evidence unavailable or inconsistent; no authority granted") from None
 
+    def terminal_inventory(self) -> dict:
+        from .terminal_inventory import discover_terminals, project_broker_observations, native_server_hint
+        acquired = self.terminal_inventory_lock.acquire(blocking=False)
+        try:
+            result = (discover_terminals() if acquired else
+                      {"status":"busy","terminals":[],"execution_authorized":False,
+                       "observed_at":datetime.now(timezone.utc).isoformat()})
+            with self.lock:
+                mt4 = dict(self.mt4_snapshot) if self.mt4_snapshot else None
+                mt5 = dict(self.mt5_snapshot) if self.mt5_snapshot else None
+                config = self.mt5_config
+                if (not mt5 or not config or not getattr(self.mt5_adapter,"_connected",False)
+                        or config.account_label!="demo" or str(mt5.get("login"))!=config.login
+                        or str(mt5.get("server")).casefold()!=config.server_name.casefold()):
+                    mt5 = None
+            result["broker_observations"] = project_broker_observations({"MT4":mt4,"MT5":mt5})
+            result["native_server_hint"] = native_server_hint() if acquired else None
+            return result
+        finally:
+            if acquired:
+                self.terminal_inventory_lock.release()
+
     def status(self) -> dict:
         # Status polling must not queue behind a slow native reconciliation.
         # A cached snapshot is observation history, NOT a new broker heartbeat.
@@ -519,6 +542,10 @@ def make_handler(state: BrokerManagerState):
                         kind=query.get("kind",[None])[0])})
                 except ValueError as exc:
                     self._json(400, {"error":str(exc)})
+            elif path == "/api/terminals":
+                if urlparse(self.path).query:
+                    return self._json(400, {"error":"Terminal inventory accepts no parameters"})
+                self._json(200, state.terminal_inventory())
             elif path == "/api/status":
                 self._json(200, state.status())
             elif path == "/api/native-evidence":

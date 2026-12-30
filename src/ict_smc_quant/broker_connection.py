@@ -109,6 +109,24 @@ class TerminalDiscovery:
     details: str
 
 
+def _local_terminal_discovery(terminal: TerminalKind) -> TerminalDiscovery:
+    """Compatibility projection of the full multi-instance inventory.
+    Do not silently pick an executable among multiple matching paths.
+    """
+    from .terminal_inventory import discover_terminals
+    inventory = discover_terminals()
+    rows = [r for r in inventory["terminals"] if r["platform"] == terminal.value.upper()]
+    paths = {r["executable_path"] for r in rows if r["executable_path"]}
+    single = next(iter(paths)) if len(paths)==1 else None
+    if rows:
+        details = (f"{len(rows)} local {terminal.value.upper()} terminal record(s) detected. "
+                   "Broker/account not paired; choose the exact instance before connecting.")
+    else:
+        details = (f"No {terminal.value.upper()} installation confirmed; inventory {inventory['status']}. "
+                   "Read-only bridge not installed or not verified.")
+    return TerminalDiscovery(terminal,bool(rows),single,None,None,False,details)
+
+
 @dataclass(frozen=True, slots=True)
 class BrokerAccountSnapshot:
     terminal: TerminalKind
@@ -218,6 +236,8 @@ class MetaTrader5ReadOnlyAdapter:
         return self._mt5
 
     def discover(self) -> TerminalDiscovery:
+        if not self._connected:
+            return _local_terminal_discovery(self.terminal)
         mt5 = self._library()
         info = mt5.terminal_info()
         if info is None:
@@ -306,8 +326,7 @@ class MT4ReadOnlyBridgeAdapter:
     terminal = TerminalKind.MT4
 
     def discover(self) -> TerminalDiscovery:
-        return TerminalDiscovery(self.terminal, False, None, None, None, False,
-                                 "MT4 requires the signed local read-only EA bridge; not installed.")
+        return _local_terminal_discovery(self.terminal)
 
     def connect_read_only(self, config: BrokerConnectionConfig,
                           secret_provider: SecretProvider) -> BrokerAccountSnapshot:

@@ -149,7 +149,7 @@ def check_interactive(adapter,config,state_dir):
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="ict-smc-broker")
-    parser.add_argument("command", choices=("connect","check","diagnose","diagnose-mcp","native-prepare","native-verify","native-risk-prepare","native-risk-verify","native-check-prepare","native-check-verify","native-service-install","native-service-status","native-service-run","native-service-evidence","native-market-install","native-market-status","native-market-run","native-market-verify"), nargs="?", default="connect")
+    parser.add_argument("command", choices=("connect","discover","check","diagnose","diagnose-mcp","native-prepare","native-verify","native-risk-prepare","native-risk-verify","native-check-prepare","native-check-verify","native-service-install","native-service-status","native-service-run","native-service-evidence","native-market-install","native-market-status","native-market-run","native-market-verify"), nargs="?", default="connect")
     parser.add_argument("--state-dir",type=Path,help="Local persistent check evidence directory (required for check)")
     parser.add_argument("--terminal-path", help="Exact MT5 executable path for credential-free IPC diagnosis")
     parser.add_argument("--timeout-ms", type=int, default=15000, help="IPC diagnostic timeout (1000–60000 ms)")
@@ -162,6 +162,12 @@ def main() -> None:
     parser.add_argument("--side",choices=("buy","sell"),default="buy",help="Hypothetical service check direction")
     parser.add_argument("--timeframe",choices=("D1","H4","H1","M30","M15","M1","all"),default="all",help="Native closed-candle timeframe")
     args = parser.parse_args()
+    if args.command == "discover":
+        from .terminal_inventory import discover_terminals,native_server_hint
+        result = discover_terminals()
+        result["native_server_hint"] = native_server_hint()
+        print(json.dumps(result, indent=2, allow_nan=False))
+        return
     if args.command.startswith("native-market-"):
         from .native_mt5_probe import common_directory
         from . import native_market_snapshot as market

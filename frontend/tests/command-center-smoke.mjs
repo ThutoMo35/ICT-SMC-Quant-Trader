@@ -65,6 +65,24 @@ try {
     ['Storage','Local persistence'],['Voice & language','Local accessibility and language'],
     ['Credentials','Demo credentials are stored'],['Updates','Check for updates / upgrades']
   ]){await open(name);await dialog.getByText(content,{exact:false}).first().waitFor();await close();console.log(name+': cockpit passed');}
+  const actualInventory=await page.request.get('http://127.0.0.1:8766/api/terminals');
+  if(!actualInventory.ok())throw Error('Terminal inventory proxy unavailable');
+  const discovered=await actualInventory.json();
+  if(!['observed','partial','unsupported_host','busy'].includes(discovered.status)||discovered.execution_authorized!==false)throw Error('Terminal inventory did not return a safe scan');
+  const path='D:\\Fixture MT5\\terminal64.exe';
+  await page.route('**/api/terminals',route=>route.fulfill({json:{status:'observed',execution_authorized:false,
+    terminals:[{platform:'MT5',state:'running',pid:42,executable_path:path,platform_evidence:'file_version_metadata',execution_authorized:false},
+      {platform:'MT4',state:'installed_not_running',pid:null,executable_path:'D:\\Fixture MT4\\terminal.exe',platform_evidence:'file_version_metadata',execution_authorized:false}],
+    broker_observations:[{platform:'MT5',broker_name:'Fixture Broker',server_name:'Fixture-Demo',account_mode:'demo',heartbeat_age_seconds:1,execution_authorized:false}],native_server_hint:null}}));
+  await open('Broker manager');
+  await dialog.getByText(/Fixture Broker · Fixture-Demo/).waitFor();
+  await dialog.getByText(/PID 42/).waitFor();
+  await dialog.getByRole('button',{name:'Use this MT5 path'}).click();
+  if(await dialog.getByLabel('Terminal path (optional)').inputValue()!==path)throw Error('MT5 path not linked to connection form');
+  await dialog.getByRole('button',{name:'Use observed MT5 broker and server'}).click();
+  if(await dialog.getByLabel('Broker',{exact:true}).inputValue()!=='Fixture Broker'||await dialog.getByLabel('Server',{exact:true}).inputValue()!=='Fixture-Demo')throw Error('Broker details not linked to connection form');
+  await close();
+  await page.unroute('**/api/terminals');
   await open('Risk governor');
   await dialog.getByRole('heading',{name:'Broker risk preview (read-only)'}).waitFor();
   if(!(await dialog.getByRole('button',{name:'Calculate hypothetical broker risk'}).isDisabled()))throw Error('Broker valuation enabled without healthy exact demo identity');

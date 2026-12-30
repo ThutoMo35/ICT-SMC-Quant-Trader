@@ -801,3 +801,20 @@ observed source spread. No strategy promotion or holdout access.
 1,100 local tests passed, four optional skipped. Compile, dependency and
 wheel passed; exact hosted CI pending. Next separately preregister/test
 causal middle-candle displacement; no combined change or risk override.
+
+## D3.8 — automatic broker and terminal inventory
+
+D4.14 exact required hosted checks passed. User-requested read-only
+Windows MT4/MT5 discovery separates installed paths and running PIDs,
+preserves ambiguity and detects known executable metadata without login
+or launch. Fresh paired broker/server observation and native service
+server hints remain separately scoped. Existing adapter, CLI, backend
+and APEX plus local broker UI use the same discovery path. No orders,
+connection, credential lookup, process restart or deployment from scan.
+[Contract and usage](research/2026-12-30-terminal-inventory.md).
+Actual Windows PC evidence and hosted CI remain separate gates.
+v0.3.32 local: 1,111 passed, five skipped (one Windows-only). Compile,
+dependency consistency, wheel and locked production frontend build
+passed; npm audit zero vulnerabilities. HTTP backend and proxy passed
+on Linux. Browser executable unavailable locally, hosted Windows
+process/real-browser tests pending.
