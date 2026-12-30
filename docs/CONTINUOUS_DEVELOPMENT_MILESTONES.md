@@ -713,3 +713,17 @@ Local v0.3.25 verification: 1,048 passed, four optional skipped; compile,
 dependency consistency and wheel passed. Wheel SHA-256
 `8dd0ad9862fc1c5f77eafd2e313fb67df20471378bf201aaf46f4049a2a6cb6c`.
 Exact hosted checks pending.
+
+## D4.10 — EMA20 M5 causal quote reference and sampled development replay
+
+See [preregistered plan](research/2026-12-30-ema20-channel-m5-plan.md)
+and [source clock, implementation and development results](research/2026-12-30-ema20-channel-m5-development-samples.md).
+The base strategy has first real-source (hypothetical execution)
+development evidence: 3,639,864 EURUSD historical bid/ask ticks,
+separate Jan/Jul 2024 scopes, 45/17 resolved episodes and one unknown
+gap (July then halted). Positive gross Jan PF 1.3715 collapsed to
+0.0593 under the predeclared extra 6bp scenario; July resolved subset
+PF fell from 0.6781 to 0. No qualification. Final 30.1% lockbox untouched.
+New signal and virtual order lifecycle are test-only; standalone
+MQL5 parity, full variants, real contract cost and two-year coverage
+remain pending. No strategy promotion or order authority.
