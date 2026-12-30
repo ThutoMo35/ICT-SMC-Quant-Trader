@@ -727,3 +727,20 @@ PF fell from 0.6781 to 0. No qualification. Final 30.1% lockbox untouched.
 New signal and virtual order lifecycle are test-only; standalone
 MQL5 parity, full variants, real contract cost and two-year coverage
 remain pending. No strategy promotion or order authority.
+
+## D4.11 — fixed EMA20 variant and spread matrix
+
+Previous D4.10 required hosted checks all passed. Replayed all five
+predeclared variants at observed and doubled spread on both reviewed
+EURUSD development months (20 independent scenario states, reused
+3,639,864 unique source rows). Original base results reproduced exactly.
+All 16 traded cells lost at both hypothetical extra costs; the four
+H1-filtered cells generated zero signals. Session variant adds no
+independent outcomes in this sample. No qualification, no holdout,
+no broker orders. See [complete matrix](research/2026-12-30-ema20-channel-m5-variant-matrix.md).
+
+Local v0.3.27: 1,064 passed, four optional skipped; 16 targeted
+checks including original strategy tests passed. Compile, dependency
+consistency and wheel build passed. Wheel SHA-256
+`b214f80e0df54cfad88b57da9ecc1ab3caf6de13009a5134a0720c62677a4636`.
+Exact hosted CI pending.
