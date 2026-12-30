@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useState,useRef,useCallback} from "react";
+import {Brain, ChartCandlestick, Building2, Wallet, Shield, ArrowRightLeft, Database, Newspaper, Network, History, SlidersHorizontal, Dice5, ChartLine, Activity, HardDrive, Languages, KeyRound, RefreshCw, Command, Maximize2, Minimize2, X, Search, Gauge, type LucideIcon} from "lucide-react";
 import "./core-pulse.css";
 import TaskPanel from "@/components/TaskPanel";
 import BrokerPanel from "@/components/BrokerPanel";
@@ -19,6 +20,19 @@ import ReasoningWebJs from "@/components/ReasoningWeb";
 const Graph=ReasoningWebJs as unknown as React.ComponentType<{state:string;coreless:boolean;roster:unknown[];trace?:{n:string;trace:{helper:string}[]};onSelect:(n:{key:string;name:string})=>void}>;
 const names=["HCIDM","Trading strategy","Market charts","Broker manager","Portfolio","Risk governor","Execution","Market data","Fundamentals","Model voting","Backtesting","Optimisation","Monte Carlo","Quant analytics","System health","Storage","Voice & language","Credentials","Updates"] as const;
 type NodeName=typeof names[number];
+const nodeIcons:Record<NodeName,LucideIcon>={
+ "HCIDM":Brain,"Trading strategy":Gauge,"Market charts":ChartCandlestick,"Broker manager":Building2,
+ "Portfolio":Wallet,"Risk governor":Shield,"Execution":ArrowRightLeft,"Market data":Database,
+ "Fundamentals":Newspaper,"Model voting":Network,"Backtesting":History,"Optimisation":SlidersHorizontal,
+ "Monte Carlo":Dice5,"Quant analytics":ChartLine,"System health":Activity,"Storage":HardDrive,
+ "Voice & language":Languages,"Credentials":KeyRound,"Updates":RefreshCw,
+};
+const sections:{title:string;nodes:NodeName[]}[]=[
+ {title:"Trade & markets",nodes:["Market charts","Broker manager","Portfolio","Risk governor","Execution","Market data"]},
+ {title:"Research & intelligence",nodes:["HCIDM","Trading strategy","Fundamentals","Model voting","Backtesting","Optimisation","Monte Carlo","Quant analytics"]},
+ {title:"System",nodes:["System health","Storage","Voice & language","Credentials","Updates"]},
+];
+
 const roster=names.map((name,i)=>["node"+i,name,i<6?"consultant":i<13?"doer":"tool",340+235*Math.cos(i*2*Math.PI/names.length),240+185*Math.sin(i*2*Math.PI/names.length),true,12,6]);
 type Session={name:string;open_local:string;close_local:string;active:boolean};
 type BrokerDetection={platform?:string;account_mode?:string;margin_model?:string;broker_execution_business_model?:string};
@@ -37,6 +51,7 @@ function Voice({snapshot,tasks}:{snapshot:Snapshot|null;tasks:Task[]|null}){
 }
 export default function Home(){
  const [lastSnapshot,setSnapshot]=useState<Snapshot|null>(null),[statusFailed,setStatusFailed]=useState(false),[tasks,setTasks]=useState<Task[]|null>(null),[selected,setSelected]=useState<NodeName|null>(null),[query,setQuery]=useState(""),[updateState,setUpdateState]=useState("Not checked");
+ const [maximized,setMaximized]=useState(false);
  const [refreshing,setRefreshing]=useState(false),[updatesBusy,setUpdatesBusy]=useState(false),[reconciling,setReconciling]=useState(false),[reconcileMessage,setReconcileMessage]=useState("");
  const dialog=useRef<HTMLDialogElement>(null), opener=useRef<HTMLElement|null>(null), statusEpoch=useRef(0);
  const statusPending=useRef<Promise<void>|null>(null), reconcilePending=useRef(false);
@@ -51,7 +66,7 @@ export default function Home(){
  // start a same-page risk operation against the previous healthy snapshot.
  const brokerBlocked=refreshing||snapshot?.mt5_latency?.state!=="healthy";
  const canStartRiskRequest=()=>!statusPending.current&&!brokerBlocked;
- const open=(name:NodeName)=>{opener.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setSelected(name)};
+ const open=(name:NodeName)=>{opener.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setMaximized(false);setSelected(name)};
  useEffect(()=>{const d=dialog.current;if(selected&&d&&!d.open)d.showModal();else if(!selected&&d?.open)d.close()},[selected]);
  const loadStatus=useCallback(()=>{
   if(statusPending.current)return statusPending.current;
@@ -96,15 +111,20 @@ export default function Home(){
  default:return null;
  }
  };
+ const backendState=statusFailed||!snapshot?"unavailable":"observed";
+ const filtered=sections.map(s=>({...s,nodes:s.nodes.filter(n=>n.toLowerCase().includes(query.trim().toLowerCase()))})).filter(s=>s.nodes.length);
  return <main className="workstation">
- <h1>ICT-SMC Quant Trader</h1><p>ICT-SMC Brain v3.0 · Adaptive quantitative trading and financial intelligence · {statusFailed?"Backend unavailable; last observed status is not current":snapshot?.execution_mode??"Backend unavailable"} · Live execution not authorized</p>
- <p>Display timezone: {statusFailed?"Unavailable":snapshot?.timezone_preference? snapshot.timezone_preference.display_zone+" ("+snapshot.timezone_preference.utc_offset+")":"Unavailable"} · Market receipts UTC</p>
+ <header className="app-titlebar">
+  <div className="app-identity"><div className="app-mark" aria-hidden="true"><Command size={24}/></div><div><span className="app-kicker">INTELLIGENCE WORKSTATION</span><h1>ICT-SMC Quant Trader</h1><p>ICT-SMC Brain v3.0 · Adaptive quantitative trading and financial intelligence</p></div></div>
+  <div className="app-state" aria-label="Verified system status"><span className="app-badge" data-state={backendState}><span className="status-dot" aria-hidden="true"/>{backendState==="observed"?"Backend observed":"Backend unavailable"}</span><span className="app-badge readonly"><Shield size={15} aria-hidden="true"/>Live execution not authorized</span><span className="app-badge">MT5 · {snapshot?.mt5_latency?.state??"unavailable"}</span></div>
+ </header>
+ <div className="context-strip"><span>{statusFailed?"Backend unavailable; last observed status is not current":snapshot?.execution_mode??"Backend unavailable"}</span><span>Display timezone: {statusFailed?"Unavailable":snapshot?.timezone_preference? snapshot.timezone_preference.display_zone+" ("+snapshot.timezone_preference.utc_offset+")":"Unavailable"} · Market receipts UTC</span></div>
  {snapshot?.mt5_latency?.state==="busy"&&<p role="status">MT5 broker operation in progress; displayed broker evidence is not current. No new risk request.</p>}
  <p role="status" aria-live="polite">{tasks===null?"Task service unavailable":activeTask?`${taskNodes[activeTask.kind]??activeTask.kind}: ${activeTask.state}`:latestTask?`Last task: ${taskNodes[latestTask.kind]??latestTask.kind} · ${latestTask.state}`:"Task service ready; no tasks yet"}</p>
- <section aria-label="Intelligence network (verified task activity and visual navigation, not hidden reasoning)" className="network">
+ <div className="workspace-layout"><section className="network-panel"><div className="surface-heading"><span className="app-kicker">CENTRAL INTELLIGENCE</span><span className="surface-note">Verified task activity</span></div><section aria-label="Intelligence network (verified task activity and visual navigation, not hidden reasoning)" className="network">
  <Graph state={active?"processing":"standby"} coreless roster={roster} trace={trace} onSelect={n=>open(n.name as NodeName)}/>
- <div className="ict-core-shell"><span aria-hidden="true" className="ict-pulse ict-pulse-back"/><div className="ict-core-original"><ApexHeroOrb state={active?"thinking":"idle"} interactive={false}/></div><span aria-hidden="true" className="ict-pulse ict-pulse-front"/><button className="ict-core-brand core-control" aria-label="Open central brain" onClick={()=>open("HCIDM")}>ICT-SMC<br/>QUANT TRADER</button></div></section>
- <nav aria-label="Workstation controls"><h2>Command center</h2><label className="inline-field">Find a control <input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search nodes"/></label><div className="node-grid">{names.filter(n=>n.toLowerCase().includes(query.trim().toLowerCase())).map(n=><button key={n} aria-haspopup="dialog" onClick={()=>open(n)}><span>{n}</span><small>{nodeStatus(n)}</small></button>)}</div>{!names.some(n=>n.toLowerCase().includes(query.trim().toLowerCase()))&&<p>No matching controls.</p>}</nav>
- <dialog ref={dialog} aria-labelledby="cockpit-heading" onClose={()=>{setSelected(null);opener.current?.focus()}} className="cockpit"><header><h2 id="cockpit-heading">{selected}</h2><button onClick={()=>dialog.current?.close()} aria-label="Close menu">Close ×</button></header><div key={selected}>{cockpit()}</div></dialog>
+ <div className="ict-core-shell"><span aria-hidden="true" className="ict-pulse ict-pulse-back"/><div className="ict-core-original"><ApexHeroOrb state={active?"thinking":"idle"} interactive={false}/></div><span aria-hidden="true" className="ict-pulse ict-pulse-front"/><button className="ict-core-brand core-control" aria-label="Open central brain" onClick={()=>open("HCIDM")}>ICT-SMC<br/>QUANT TRADER</button></div></section><p className="surface-note network-caption">Select any node to open its cockpit. The network visualizes observed task activity, not hidden model reasoning.</p></section>
+ <nav aria-label="Workstation controls" className="command-surface"><div className="surface-heading"><h2>Command center</h2><span className="surface-note">{names.length} controls</span></div><label className="command-search"><Search size={18} aria-hidden="true"/><span className="visually-hidden">Find a control</span><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find a control"/></label>{filtered.map(s=><section key={s.title} className="command-group"><h3>{s.title}</h3><div className="node-grid">{s.nodes.map(n=>{const Icon=nodeIcons[n];const state=nodeStatus(n);return <button key={n} aria-haspopup="dialog" onClick={()=>open(n)} data-task-state={state}><span className="node-icon" aria-hidden="true"><Icon size={21}/></span><span className="node-label"><span>{n}</span><small>{state}</small></span></button>})}</div></section>)}{!filtered.length&&<p>No matching controls.</p>}</nav></div>
+ <dialog ref={dialog} aria-labelledby="cockpit-heading" onClose={()=>{setSelected(null);setMaximized(false);opener.current?.focus()}} className="cockpit" data-expanded={maximized}><header className="cockpit-titlebar"><div><span className="app-kicker">WORKSTATION / COCKPIT</span><h2 id="cockpit-heading">{selected}</h2></div><div className="window-controls"><button type="button" className="window-size-control" aria-label={maximized?"Restore window":"Maximize window"} aria-pressed={maximized} onClick={()=>setMaximized(x=>!x)}>{maximized?<Minimize2 size={18} aria-hidden="true"/>:<Maximize2 size={18} aria-hidden="true"/>}</button><button type="button" onClick={()=>dialog.current?.close()} aria-label="Close menu"><X size={19} aria-hidden="true"/><span>Close</span></button></div></header><div className="cockpit-content" key={selected}>{cockpit()}</div></dialog>
  </main>
 }

@@ -63,6 +63,15 @@ try {
   const open=async(name)=>{await nav.getByRole('button',{name:new RegExp('^'+name.replace('&','&'))}).click();await dialog.getByRole('heading',{name,exact:true}).waitFor();};
   const close=async()=>{await dialog.getByRole('button',{name:'Close menu'}).click();await dialog.waitFor({state:'hidden'});};
   await open('Market charts');
+  if(await nav.getByRole('button').count()!==19)throw Error('Grouped shell lost a control');
+  const noMotion=await dialog.evaluate(el=>getComputedStyle(el).animationName);
+  if(noMotion!=='none')throw Error('Reduced-motion cockpit still animates');
+  await dialog.getByRole('button',{name:'Maximize window'}).click();
+  if(await dialog.getAttribute('data-expanded')!=='true')throw Error('Cockpit maximize failed');
+  await dialog.getByRole('img',{name:'Historical BTCUSDT candlesticks'}).waitFor();
+  await dialog.getByRole('button',{name:'Restore window'}).click();
+  if(await dialog.getAttribute('data-expanded')!=='false')throw Error('Cockpit restore failed');
+
   await dialog.getByRole('img',{name:'Historical BTCUSDT candlesticks'}).waitFor();await dialog.getByText(/Latest confirmed PD range: mapped/).waitFor();
   await dialog.getByLabel('Visible bars').selectOption('48');
   if(await dialog.getByLabel('Inspect candle').locator('option').count()!==48)throw Error('Chart range did not change');

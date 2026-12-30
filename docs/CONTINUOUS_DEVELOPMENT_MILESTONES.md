@@ -890,3 +890,17 @@ Compile, dependencies, offline wheel and locked production frontend
 build/audit passed. Actual HTTP API and saved-zone daily task passed;
 three repeats of corrected sequential fixture clock test passed.
 Exact required hosted CI pending.
+
+## D2.5 — native-inspired APEX workstation shell
+
+D3.9 exact 2687839c1e39333f630bd1a7af6a69e29f6d452d required hosted
+checks passed. User-requested desktop/mobile visual direction:
+shared surface tokens, grouped 19 controls with iconography, observed
+backend/MT5 and risk status, adaptive orbital workspace, cockpit
+maximize/restore and reduced-motion/forced-color support, no extra
+dependency. Existing backend paths and pywebview desktop host preserved.
+[Design and validation](APEX_NATIVE_STYLE_WORKSTATION.md).
+v0.3.37: 1,165 regressions passed, five skipped; locked production
+build/audit and actual SSR HTTP passed. Rendered cloud preview
+unavailable; exact Windows browser checks pending. Actual local
+performance and future docking remain separate gates.
