@@ -927,3 +927,47 @@ five explicitly skipped; compile, dependency check and wheel passed.
 Wheel SHA-256 d152ed93cd5021a2da2b5b122c90838a4ab6a2b258f41e2639b2c70d089a57aa.
 All tests are synthetic/engineering evidence, not profitability.
 Exact required hosted CI pending.
+
+## D5.3 / M7 — paper entries and integration checks (v0.3.39)
+
+The baseline at `a7704cf` passed the three required hosted workflows.
+Optional Windows media remained quarantined. Six concurrent retries with
+different timestamps recorded six decisions for one setup. Expired and
+cancelled orders also remained unresolved across restarts. The same
+reproduction now records one decision. The paper ledger distinguishes
+unfilled orders, missing evidence, fills and settled trades in Portfolio.
+See [entry reconciliation](TELEMETRY_INTEGRATION.md#paper-entry-reconciliation-v0339)
+and recovery entries F25–F26.
+
+Run the following from the repository root in the project test environment.
+
+```bash
+python scripts/audit_integration_gaps.py
+python -m pytest -q -rs
+```
+
+The first command checks Python file references in the layer acceptance matrix
+and runs selected integration tests for each layer. JSON goes to standard output
+and test diagnostics go to standard error. Missing suites, untested new layers,
+skips, empty results and failures cause a nonzero exit. The first review item
+prioritizes higher severity and direct failures. A missing reference calls for
+inspection before changing the implementation. The script cannot modify source,
+promote a strategy or submit orders.
+
+The runtime tests discover the `require_*` switches, compare their policy
+fields, and verify that missing evidence reaches the ledger and the decision
+explanation without reserving risk. The first run reproduced seven failures
+in the explanation path. All 12 switches now pass these fixtures. The hourly
+development task checks for concurrent work and verifies one change at a time.
+When the focused checks pass, inspect remaining acceptance gaps and actual
+data dependencies. Passing a fixture leaves outstanding broker, recovery and
+economic validation requirements in place.
+
+Local evidence on 30 December 2026 included 446 focused checks covering
+23 layers and 1,219 full-suite passes including the optional CPU sequence
+tests. Windows process discovery was skipped on Linux. The production
+frontend build, Python compilation, dependency consistency and offline
+wheel build passed. Chromium exercised the installed wheel and Portfolio
+through both HTTP servers with synthetic quotes and a fixture terminal.
+Corrupt entry counts cleared stale results. No real trading or deployment
+was performed. Hosted checks for this candidate are tracked in PR #35.

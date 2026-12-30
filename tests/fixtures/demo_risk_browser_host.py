@@ -103,6 +103,11 @@ def main():
         timed.on_quote(Quote(T+timedelta(seconds=1),98.9,99))
         out=timed.on_quote(Quote(T+timedelta(seconds=5),99.3,99.4))
         assert out["paper_outcome_receipts"][0]["exit_reason"]=="time_exit"
+        for cohort, seconds, bid in (("expired",60,98.9), ("invalidated",1,96), ("filled",1,98.9)):
+            sample=with_store(state.telemetry,cohort=cohort+"-fixture")
+            assert cycle(sample,forecast=model("v1"))["status"]=="paper_pending"
+            observed=sample.on_quote(Quote(T+timedelta(seconds=seconds),bid,99))
+            assert len(observed["paper_entry_receipts"])==1
         coverage=with_store(state.telemetry,"PROSPECTIVE_PAPER","coverage-fixture")
         cycle(coverage,bars=candles(None),forecast=forbidden)
         cycle(coverage,bars=candles(at=T+STEP),at=T+STEP,forecast=lambda *_:[])

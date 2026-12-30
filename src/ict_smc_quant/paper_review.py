@@ -4,6 +4,20 @@ from math import isfinite
 from .llm_orchestration import Budget, Orchestrator
 
 _REASONS = {
+    "precision_entry_unqualified": "The one-minute trigger did not confirm the proposed direction and higher-timeframe setup.",
+    "macro_calendar_unqualified": "The calendar check could not clear the proposed entry.",
+    "weekday_not_validated": "The strategy lacks qualifying evidence for this instrument and weekday.",
+    "strategy_rule_unqualified": "The selected strategy rule did not confirm the entry.",
+    "pd_array_unqualified": "The entry failed the required premium, discount or retracement check.",
+    "invalid_categorical_uncertainty": "The model outputs or uncertainty limits failed validation.",
+    "entropy_evidence_missing": "At least one forecast lacks the required outcome probabilities.",
+    "high_predictive_entropy": "The combined forecast exceeded the uncertainty limit.",
+    "model_probability_disagreement": "The models disagreed beyond the configured limit.",
+    "nonpositive_outcome_direction": "The combined forecast did not favor a positive net outcome.",
+    "invalid_model_pool_evidence": "The model history or trading cost inputs failed validation.",
+    "fx_model_review_unqualified": "The model comparison or FX cost review could not clear this entry.",
+    "paper_provenance_unavailable": "The simulator could not verify the evidence for this decision.",
+    "pdca_plan_mismatch": "The evaluation differed from the registered improvement plan.",
     "footprint_unqualified":"Trade-level footprint is missing, stale, incomplete or has unknown aggressor sides.",
     "crosscheck_unqualified":"Reference data absent, incompatible or disagreeing at the exact closed-bar timestamp.",
     "invalid_entry_zone":"No valid directional zone and protective stop.",

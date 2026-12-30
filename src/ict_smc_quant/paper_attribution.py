@@ -8,6 +8,7 @@ from math import isfinite, isclose
 from pathlib import Path
 
 MODES={"PAPER_SIMULATION","HISTORICAL_REPLAY","PROSPECTIVE_PAPER","HYBRID_FORWARD"}
+LIMIT_LIFETIME_SECONDS = 60
 
 
 def _default(value):
@@ -182,6 +183,11 @@ def verify_decision(receipt):
                 raise ValueError("invalid evidence digest")
         p=receipt["proposal"]; policy=receipt["policy"]
         _holding_cap(policy)
+        # Legacy decisions predate the separately recorded entry event.
+        if "limit_lifetime_seconds" in policy:
+            ttl = policy["limit_lifetime_seconds"]
+            if type(ttl) is not int or ttl != LIMIT_LIFETIME_SECONDS:
+                raise ValueError("invalid simulated limit lifetime")
         if (set(p)!={"side","entry","stop","quantity","multiplier","fx_to_account","cost_and_gap_reserve","required_margin"}
             or p["side"]!=receipt["side"] or p["side"] not in ("buy","sell")
             or receipt["configuration_id"]!=digest(policy) or receipt["model_artifact_verified"] is not False

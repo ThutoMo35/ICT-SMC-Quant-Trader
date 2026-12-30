@@ -113,8 +113,9 @@ It groups by exact mode, cohort, account scope, strategy/version, configuration,
 source fingerprint, model version, instrument/venue/timeframe, side, session,
 regime, setup, horizon and currencies. It reports counts, unresolved decisions,
 net/gross P&L, reported fixed cost, wins/losses/breakevens, expectancy and profit
-factor (including explicit undefined status). Missing outcomes are **unresolved**,
-not failed trades or open positions. A bounded report rejects oversize or
+factor (including explicit undefined status). The entry summary below
+distinguishes unfilled orders from missing settlements. Only observed closures
+contribute to P&L. A bounded report rejects oversize or
 inconsistent evidence instead of silently scoring a partial sample. No annualized
 or equity-path ratios are inferred from independent or overlapping episodes.
 Reopening the database does not restore positions, reservations or case memory.
@@ -159,7 +160,8 @@ It refuses inconsistent or oversized histories. Identical retries cannot
 inflate coverage, and inconsistent retries are rejected. Accepted attempts
 link to an existing canonical paper decision, never create a fill or a P&L
 label. If coverage cannot persist for a newly reserved simulated intent, that
-intent is withdrawn; its durable decision receipt remains unresolved. The
+intent is withdrawn. The entry ledger records the cancellation when writable.
+If that write also fails, the decision remains unresolved. The
 report explicitly counts decisions without linked coverage (including older
 versions). Other failed coverage writes remain visible in the runtime result
 but cannot be retrospectively inferred from the database. Invalid inputs
@@ -195,3 +197,55 @@ strategy/version, instrument/venue, timeframe, session, regime, side, horizon
 and currencies. They do not claim independent opportunities, model-level
 win rates or the profitability of rejected setups. Accepted evaluation
 fraction is explicitly not a winning-trade rate.
+
+### Paper entry reconciliation (v0.3.39)
+
+Use **Portfolio → Persistent paper performance** to see what happened after
+the governor accepted an intent. The existing paper performance endpoint now
+includes an `entry_summary` per exact scope. The ledger accounts for every
+recorded decision in one of five categories.
+
+| Evidence | Interpretation | Counts toward P&L |
+|---|---|---|
+| Fill and matching settlement | Closed simulation | Yes |
+| Fill without matching settlement | Exit evidence missing | No |
+| Expiry | The simulator observed the deadline before a fill | No |
+| Cancellation | The order was withdrawn, invalidated or rejected on repricing | No |
+| Neither entry nor settlement | Entry status unknown, including pending orders | No |
+
+Unresolved decisions include the second and fifth rows. The fill rate is
+unavailable while any entry status is unknown. When all statuses are known,
+it divides the number of fills by recorded decisions. A decision followed by
+an expiry and a second decision followed by a winning settlement yield a 50%
+fill rate and a 100% win rate in that two-decision example. Each nonfill
+contributes its first reason once. The local receipt retains all reasons.
+
+Buy limits use ask and sell limits use bid. Delay starts at submission.
+Spread in basis points is the bid-ask difference divided by fill price times
+10,000. Improvement uses the submitted limit as denominator, with a better
+price positive on either side. Net R divides realized net P&L by initial
+cash risk at fill, including the cost and gap reserve. Favorable and adverse
+excursions use observed liquidation marks and that same risk denominator.
+A reserve is a risk budget. Only the fixed simulator cost is deducted from
+gross P&L.
+
+The existing one-minute limit lifetime is explicit in the policy digest.
+The simulator checks the first eligible quote strictly after submission and
+before expiry. A missed limit or excessive spread can leave the order pending.
+A clock alone cannot establish a fill. Each new settlement must match the
+recorded fill timestamp, price and initial cash risk. A legacy settlement
+remains readable without a separate entry. Its bid-ask spread stays unknown.
+
+A SQLite writer transaction protects the setup ID within account, series,
+mode and cohort. A changed timestamp or model cannot reuse a setup in that
+scope after restart. Historical duplicates are preserved. Separate experiments
+need distinct cohort IDs. This protection requires a shared TelemetryStore.
+Reopening the ledger recovers evidence only. It cannot resume a working
+order, a position, a protective timer or a risk reservation.
+
+If an entry write fails, the runtime exposes the original receipt and the
+failed receipt ID. Protective exits still run. For explicit recovery, submit
+the original `record_paper_entry` receipt first, then any matching
+`record_paper_outcome` receipt. Replays are idempotent and cannot rerun a
+trade or teach a model retroactively. Receipt hashes check local consistency.
+All entries and exits here are simulated.

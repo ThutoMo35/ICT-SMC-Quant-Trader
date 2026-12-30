@@ -112,15 +112,20 @@ class ExecutionEngine:
         del self._pending[oid]
         self._events.append(Event(oid, state, at, reasons=(reason,)))
 
-    def cancel(self, oid, at):
+    def cancel(self, oid, at, *, reason="operator"):
         with self._lock:
             if oid not in self._pending or at < self._pending[oid].submitted_at:
                 raise ValueError("no pending order at that time")
             with self._book.quote_batch(at):
-                self._cancel(oid, at, "operator")
+                self._cancel(oid, at, reason)
+                return self._events[-1]
 
     def review_pending(self, at, *, block_reason=None):
         """Expire old intents and withdraw blocked entries. Open positions stay protected."""
+        return tuple(e.order_id for e in self.review_pending_events(at, block_reason=block_reason))
+
+    def review_pending_events(self, at, *, block_reason=None):
+        """Return exactly the events from this review, without copying the full log."""
         with self._lock:
             ids = tuple(oid for oid, intent in self._pending.items()
                         if block_reason is not None or intent.expires_at <= at)
@@ -131,7 +136,8 @@ class ExecutionEngine:
                             self._cancel(oid, at, "expiry", "expired")
                         else:
                             self._cancel(oid, at, block_reason)
-            return ids
+                return tuple(self._events[-len(ids):])
+            return ()
 
     def _enter(self, i, q):
         oid, p = i.order_id, i.proposal

@@ -30,6 +30,7 @@ from .structure_context import safe_top_down_context, precision_entry_context
 from .risk_metrics import pretrade_validation_metrics, simulated_trade_validation_metrics
 from . import paper_attribution as attribution
 from . import paper_coverage as coverage
+from . import paper_entries as entries
 from . import pdca
 
 STEP = timedelta(minutes=15)
@@ -86,6 +87,7 @@ class UnifiedRuntime:
         self.cohort_id=cohort_id
         self._paper_decisions=[]
         self._paper_outcomes=[]
+        self._paper_entries=[]
         self._paper_fills={}
         self._telemetry=telemetry
         if telemetry is not None:
@@ -111,6 +113,37 @@ class UnifiedRuntime:
         self.last = None
         self._last_quote = None
         self._memory = CaseMemory()
+
+    @staticmethod
+    def _entry_result():
+        return dict(paper_entry_receipts=[], paper_entry_persistence_failures=[],
+                    unmatched_paper_entry_events=0)
+
+    def _record_entry(self, event, result, quote=None):
+        # The engine already processed the risk transition. Evidence failures
+        # must never undo protection, fabricate an exit or create a label.
+        if event.state == entries.FILL:
+            binding = self.issued.get(event.order_id)
+        else:
+            binding = self.issued.pop(event.order_id, None)
+            self._paper_fills.pop(event.order_id, None)
+        if binding is None:
+            result["unmatched_paper_entry_events"] += 1
+            return
+        try:
+            receipt = entries.make(json.loads(binding[-1]), event, quote)
+        except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+            result["unmatched_paper_entry_events"] += 1
+            return
+        if event.state == entries.FILL:
+            self._paper_fills[event.order_id] = event
+        self._paper_entries.append(attribution.canonical(receipt))
+        result["paper_entry_receipts"].append(receipt)
+        if self._telemetry is not None:
+            try:
+                self._telemetry.record_paper_entry(receipt)
+            except (ValueError, TypeError, sqlite3.Error, OSError, OverflowError):
+                result["paper_entry_persistence_failures"].append(receipt["receipt_id"])
 
     def cycle(self, adapter, bars, *, now, forecast, rates, proposal, target,
               loss_history=(), cost_bps=6, version="paper-v1", directional_context=None,
@@ -142,7 +175,7 @@ class UnifiedRuntime:
             raise ValueError("bar not yet received")
         shock = classify(bars, as_of=now)
         last = bars[-1]
-        result = {"technical": {"regime_shocks": shock}, "execution_authorized": False,
+        result = {**self._entry_result(), "technical": {"regime_shocks": shock}, "execution_authorized": False,
                   "session_profile":session_profile(now,crypto=self.venue=="BINANCE_FUTURES_USDM"),
                   "event_ids": [], "weights": {}}
         trace = {"as_of": now.isoformat(), "bar_open": last.timestamp.isoformat(),
@@ -151,9 +184,15 @@ class UnifiedRuntime:
                  "forecast_called":False,"forecast_member_count":None,
                  "execution_authorized": False}
 
+        def review_pending(reason):
+            for event in self.engine.review_pending_events(now, block_reason=reason):
+                trace["withdrawn_ids"].append(event.order_id)
+                self._record_entry(event, result)
+
         def coverage_profile():
             profile=dict(runtime_version=version,python_source_sha256=attribution.python_source_sha256(),
                 setup_selection_policy=SETUP_SELECTION_POLICY,
+                limit_lifetime_seconds=attribution.LIMIT_LIFETIME_SECONDS,
                 strategy="ict_smc" if strategy_rule is None else "ict_smc+"+strategy_rule,
                 cost_bps=cost_bps,side=proposal.side,horizon_bars=horizon_bars,
                 risk_limits=asdict(self.book._limits),max_spread=self.engine._max_spread,
@@ -195,11 +234,10 @@ class UnifiedRuntime:
                     result["paper_cycle_persistence"]="unavailable"
                     result.pop("paper_cycle_receipt",None)
                     if status=="paper_pending":
-                        # Only the newly created local simulation intent is
-                        # withdrawn; its durable decision remains unresolved.
-                        oid=trace["selected_id"]
-                        self.engine.cancel(oid,now)
-                        self.issued.pop(oid,None)
+                        # The failed cycle must not leave a usable reservation.
+                        event = self.engine.cancel(trace["selected_id"], now,
+                                                   reason="paper_cycle_persistence_failed")
+                        self._record_entry(event, result)
                         result.update(status="abstain",trace=dict(trace,status="abstain",reason="paper_cycle_persistence_failed"))
             else:
                 result["paper_cycle_persistence"]="not_configured"
@@ -218,10 +256,8 @@ class UnifiedRuntime:
         reason = shock["regime"] if shock["entry_review_blocked"] else None
         if stale:
             reason = "stale_bars"
-        removed = self.engine.review_pending(now, block_reason=reason)
-        for oid in removed:
-            self.issued.pop(oid, None)
-        trace["withdrawn_ids"] = list(removed)
+        trace["withdrawn_ids"] = []
+        review_pending(reason)
         if reason:
             return finish("stale_bars" if stale else "market_diagnostic_block", reason)
 
@@ -238,9 +274,7 @@ class UnifiedRuntime:
                 check={"status":"abstain","reason":"invalid_reference_context","execution_authorized":False}
             result["feed_crosscheck"]=check
             if check["status"]!="shadow_corroborated":
-                withdrawn=self.engine.review_pending(now,block_reason="crosscheck_unqualified")
-                for oid in withdrawn:self.issued.pop(oid,None)
-                trace["withdrawn_ids"].extend(withdrawn)
+                review_pending("crosscheck_unqualified")
                 return finish("abstain","crosscheck_unqualified")
         if footprint_window is not None or require_footprint:
             try:
@@ -253,26 +287,20 @@ class UnifiedRuntime:
                 flow={"status":"unavailable","execution_authorized":False}
             result["footprint_context"]=flow
             if require_footprint and flow["status"]!="observed_window":
-                withdrawn=self.engine.review_pending(now,block_reason="footprint_unqualified")
-                for oid in withdrawn:self.issued.pop(oid,None)
-                trace["withdrawn_ids"].extend(withdrawn)
+                review_pending("footprint_unqualified")
                 return finish("abstain","footprint_unqualified")
         if require_precision_entry:
             precision=precision_entry_context(bars,m1_bars,as_of=now,higher_timeframes=higher_timeframes)
             result["precision_entry_gate"]=precision
             if precision["status"]!="shadow_aligned" or precision.get("direction")!=("bullish" if scope.side=="buy" else "bearish"):
-                withdrawn=self.engine.review_pending(now,block_reason="precision_entry_unqualified")
-                for oid in withdrawn:self.issued.pop(oid,None)
-                trace["withdrawn_ids"].extend(withdrawn)
+                review_pending("precision_entry_unqualified")
                 return finish("abstain","precision_entry_unqualified")
         if macro_calendar is not None or require_macro_evidence:
             from .macro_calendar import calendar_context
             news=calendar_context(macro_calendar,as_of=now,instrument=self.instrument)
             result["macro_calendar"]=news
             if require_macro_evidence and not news["paper_review_clear"]:
-                withdrawn=self.engine.review_pending(now,block_reason="macro_calendar_unqualified")
-                for oid in withdrawn:self.issued.pop(oid,None)
-                trace["withdrawn_ids"].extend(withdrawn)
+                review_pending("macro_calendar_unqualified")
                 return finish("abstain","macro_calendar_unqualified")
         if require_day_affinity:
             from .weekday_strategy import weekday_affinity
@@ -280,9 +308,7 @@ class UnifiedRuntime:
                                  rule=strategy_rule,at=now)
             result["weekday_affinity"]=day
             if day["status"]!="shadow_qualified":
-                withdrawn=self.engine.review_pending(now,block_reason="weekday_not_validated")
-                for oid in withdrawn:self.issued.pop(oid,None)
-                trace["withdrawn_ids"].extend(withdrawn)
+                review_pending("weekday_not_validated")
                 return finish("abstain","weekday_not_validated")
         if strategy_rule is not None:
             from .weekday_strategy import shadow_strategy_decision
@@ -290,17 +316,13 @@ class UnifiedRuntime:
                                                 crypto=self.venue=="BINANCE_FUTURES_USDM")
             result["strategy_policy"]=decision
             if decision["status"]!="shadow_signal":
-                withdrawn=self.engine.review_pending(now,block_reason="strategy_rule_unqualified")
-                for oid in withdrawn:self.issued.pop(oid,None)
-                trace["withdrawn_ids"].extend(withdrawn)
+                review_pending("strategy_rule_unqualified")
                 return finish("abstain","strategy_rule_unqualified")
         if require_top_down:
             top=safe_top_down_context(bars,as_of=now,higher_timeframes=higher_timeframes)
             result["top_down_gate"]=top
             if top["status"]!="shadow_aligned" or top["direction"]!=("bullish" if scope.side=="buy" else "bearish"):
-                withdrawn=self.engine.review_pending(now,block_reason="top_down_not_aligned")
-                for oid in withdrawn:self.issued.pop(oid,None)
-                trace["withdrawn_ids"].extend(withdrawn)
+                review_pending("top_down_not_aligned")
                 return finish("abstain", "top_down_not_aligned")
         if require_pd_array or require_ote:
             from .structure_context import structure
@@ -313,9 +335,7 @@ class UnifiedRuntime:
                 pd={"status":"abstain","reason":"invalid_pd_inputs","execution_authorized":False}
             result["premium_discount_gate"]=pd
             if pd["status"]!="qualified":
-                withdrawn=self.engine.review_pending(now,block_reason="pd_array_unqualified")
-                for oid in withdrawn:self.issued.pop(oid,None)
-                trace["withdrawn_ids"].extend(withdrawn)
+                review_pending("pd_array_unqualified")
                 return finish("abstain","pd_array_unqualified")
         if require_valid_zone:
             try:
@@ -324,9 +344,7 @@ class UnifiedRuntime:
                 confirmation={"status":"abstain","reason":"invalid_zone_inputs","execution_authorized":False}
             result["zone_validation"]=confirmation
             if confirmation["status"]!="qualified":
-                withdrawn=self.engine.review_pending(now,block_reason="invalid_entry_zone")
-                for oid in withdrawn:self.issued.pop(oid,None)
-                trace["withdrawn_ids"].extend(withdrawn)
+                review_pending("invalid_entry_zone")
                 return finish("abstain", "invalid_entry_zone")
         events = ingest(adapter, as_of=now)
         advisory,result["external_intelligence"]=advisory_evidence(events,instrument=self.instrument,venue=self.venue,
@@ -360,9 +378,7 @@ class UnifiedRuntime:
                                      crypto=self.venue=="BINANCE_FUTURES_USDM")
             result["session_affinity"]=affinity
             if affinity["status"]!="shadow_qualified":
-                withdrawn=self.engine.review_pending(now,block_reason="session_affinity_unqualified")
-                for order_id in withdrawn:self.issued.pop(order_id,None)
-                trace["withdrawn_ids"].extend(withdrawn)
+                review_pending("session_affinity_unqualified")
                 return finish("abstain","session_affinity_unqualified")
         if oid in self.seen:
             return finish("abstain", "duplicate_setup")
@@ -392,6 +408,7 @@ class UnifiedRuntime:
             strategy="ict_smc" if strategy_rule is None else "ict_smc+"+strategy_rule
             policy=dict(runtime_version=version,scanner_rule_version=candidate.rule_version,
                 setup_selection_policy=SETUP_SELECTION_POLICY,
+                limit_lifetime_seconds=attribution.LIMIT_LIFETIME_SECONDS,
                 python_source_sha256=attribution.python_source_sha256(),strategy=strategy,cost_bps=cost_bps,
                 risk_limits=asdict(self.book._limits),max_spread=self.engine._max_spread,
                 simulator_fixed_round_trip_cost=self.engine._cost,quote_currency=self.quote_currency,
@@ -446,7 +463,7 @@ class UnifiedRuntime:
 
         p = replace(proposal, fx_to_account=fx)
         intent = Intent(oid, p, self.instrument, self.venue, version, oid, "limit", target,
-                        now, now + timedelta(minutes=1), trailing_distance=trailing_distance,
+                        now, now + timedelta(seconds=policy["limit_lifetime_seconds"]), trailing_distance=trailing_distance,
                         breakeven_after=breakeven_after, trailing_activation=trailing_activation, trailing_step=trailing_step,
                         max_holding_seconds=max_holding_seconds)
         equity = self.book.snapshot.equity
@@ -492,10 +509,11 @@ class UnifiedRuntime:
         start = len(self.engine.events)
         self.engine.on_quote(quote, instrument=self.instrument, venue=self.venue)
         self._last_quote = quote.at
+        result = self._entry_result()
         new_receipts=[];unmatched=0;persistence_failures=[];duplicate_outcomes=0
         for e in self.engine.events[start:]:
-            if e.state=="hypothetical_fill":
-                self._paper_fills[e.order_id]=e
+            if e.state in (entries.FILL, "cancelled", "expired"):
+                self._record_entry(e, result, quote)
             elif e.net_pnl is not None:
                 binding=self.issued.pop(e.order_id,None)
                 fill=self._paper_fills.pop(e.order_id,None)
@@ -528,10 +546,7 @@ class UnifiedRuntime:
                     receipt["decision_receipt_id"])
                 self._memory.remember(key,vector,outcome)
                 self.outcomes.append(outcome)
-            elif e.state in ("cancelled", "expired"):
-                self.issued.pop(e.order_id,None)
-                self._paper_fills.pop(e.order_id,None)
-        result=learn(self.outcomes,quote.at)
+        result.update(learn(self.outcomes,quote.at))
         result["paper_outcome_receipts"]=new_receipts
         result["unmatched_paper_outcome_events"]=unmatched
         result["paper_outcome_persistence_failures"]=persistence_failures
@@ -543,6 +558,10 @@ class UnifiedRuntime:
     @property
     def paper_decision_receipts(self):
         return tuple(json.loads(raw) for raw in self._paper_decisions)
+
+    @property
+    def paper_entry_receipts(self):
+        return tuple(json.loads(raw) for raw in self._paper_entries)
 
     @property
     def paper_outcome_receipts(self):

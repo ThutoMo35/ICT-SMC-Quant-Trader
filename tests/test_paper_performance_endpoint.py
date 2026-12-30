@@ -94,3 +94,21 @@ def test_different_model_or_policy_is_not_a_matching_cohort(endpoint):
     status,result=get()
     assert status==200 and len(result["groups"])==3
     assert len({g["comparison_id"] for g in result["groups"]})==3
+
+
+def test_entry_state_aggregates_only_and_rejects_corruption(endpoint):
+    from ict_smc_quant.order_simulation import Quote
+    from test_unified_runtime import SEC
+    store, get = endpoint
+    rt = with_store(store)
+    cycle(rt)
+    rt.on_quote(Quote(T + 60*SEC, 98.9, 99))
+    status, report = get()
+    assert status == 200
+    g = report["groups"][0]
+    assert g["entry_summary"]["expired_count"] == 1 and g["unresolved_count"] == 0
+    assert g["entry_summary"]["nonfill_reasons"] == {"expiry": 1}
+    assert not {"price", "bid", "ask", "receipt_id", "setup_id"} & g["entry_summary"].keys()
+    with sqlite3.connect(store.path) as db:
+        db.execute("UPDATE paper_entries SET receipt_id='corrupt'")
+    assert get()[0] == 503

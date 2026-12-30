@@ -20,6 +20,7 @@ from typing import Any
 from .risk_metrics import ClosedTrade, performance_metrics, validate_starting_equity
 from . import paper_attribution as paper
 from . import paper_coverage as coverage
+from . import paper_entries as entries
 from . import pdca
 
 
@@ -146,7 +147,15 @@ class TelemetryStore:
                     receipt_json TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_paper_scope ON paper_decisions(scope_id, issued_at_utc);
+                CREATE INDEX IF NOT EXISTS idx_paper_setup ON paper_decisions(
+                    CASE WHEN json_valid(receipt_json) THEN json_extract(receipt_json,'$.setup_id') END
+                );
                 CREATE TABLE IF NOT EXISTS paper_outcomes (
+                    receipt_id TEXT PRIMARY KEY,
+                    decision_receipt_id TEXT NOT NULL UNIQUE REFERENCES paper_decisions(receipt_id),
+                    receipt_json TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS paper_entries (
                     receipt_id TEXT PRIMARY KEY,
                     decision_receipt_id TEXT NOT NULL UNIQUE REFERENCES paper_decisions(receipt_id),
                     receipt_json TEXT NOT NULL
@@ -237,13 +246,29 @@ class TelemetryStore:
             return self._pdca_plan(db,plan_id)
 
     def record_paper_decision(self, receipt: dict) -> bool:
-        """Append a canonical local simulation decision. Exact repeats are idempotent."""
+        """Claim a setup once per simulation account, series, mode and cohort."""
         raw=paper.verify_decision(receipt)
+        receipt=json.loads(raw)
         scope={k:receipt[k] for k in paper.SCOPE_FIELDS}
         scope.update({k:receipt["policy"][k] for k in ("account_currency","quote_currency")})
         with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
             if pdca.is_pdca(receipt["cohort_id"]):
                 pdca.validate_decision(self._pdca_plan(db,receipt["cohort_id"]),receipt)
+            # Mirror UnifiedRuntime.seen across restarts and concurrent writers.
+            # Timestamps, model changes and different sizing cannot turn the
+            # same setup into a second order. Preserve historical duplicates.
+            matches=db.execute("""SELECT receipt_id,receipt_json FROM paper_decisions WHERE
+                CASE WHEN json_valid(receipt_json) THEN json_extract(receipt_json,'$.setup_id') END = ?""",
+                (receipt["setup_id"],))
+            for match in matches:
+                prior=json.loads(match["receipt_json"])
+                if (paper.verify_decision(prior)!=match["receipt_json"]
+                        or prior["receipt_id"]!=match["receipt_id"]):
+                    raise ValueError("paper setup index integrity failure")
+                if all(receipt[k]==prior[k] for k in ("account_scope","instrument","venue",
+                       "timeframe","evidence_mode","cohort_id")):
+                    return False
             cur=db.execute("INSERT INTO paper_decisions VALUES (?,?,?,?) ON CONFLICT(receipt_id) DO NOTHING",
                            (receipt["receipt_id"],paper.digest(scope),receipt["issued_at"],raw))
             if cur.rowcount==0:
@@ -252,15 +277,54 @@ class TelemetryStore:
                     raise ValueError("conflicting paper decision")
             return cur.rowcount==1
 
+    def _paper_parent(self, db, receipt):
+        linked = receipt.get("decision_receipt_id")
+        row = db.execute("SELECT receipt_json FROM paper_decisions WHERE receipt_id=?", (linked,)).fetchone()
+        if row is None:
+            raise ValueError("unknown paper decision")
+        decision = json.loads(row["receipt_json"])
+        if paper.verify_decision(decision) != row["receipt_json"] or decision["receipt_id"] != linked:
+            raise ValueError("paper decision index integrity failure")
+        if pdca.is_pdca(decision["cohort_id"]):
+            pdca.validate_decision(self._pdca_plan(db, decision["cohort_id"]), decision)
+        return decision
+
+    @staticmethod
+    def _verified_entry(row, decision):
+        if row is None or row["entry_id"] is None:
+            return None
+        entry = json.loads(row["entry_json"])
+        if entries.verify(entry, decision) != row["entry_json"] or entry["receipt_id"] != row["entry_id"]:
+            raise ValueError("paper entry index integrity failure")
+        return entry
+
+    def record_paper_entry(self, receipt: dict) -> bool:
+        """Append exactly one observed fill, expiry or cancellation per decision."""
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            decision = self._paper_parent(db, receipt)
+            raw = entries.verify(receipt, decision)
+            parent = decision["receipt_id"]
+            prior = db.execute("SELECT receipt_id,receipt_json FROM paper_entries WHERE decision_receipt_id=?",
+                               (parent,)).fetchone()
+            if prior is not None:
+                if prior["receipt_json"] != raw or prior["receipt_id"] != receipt["receipt_id"]:
+                    raise ValueError("conflicting paper entry")
+                return False
+            if db.execute("SELECT 1 FROM paper_outcomes WHERE decision_receipt_id=?", (parent,)).fetchone():
+                raise ValueError("paper entry missing before existing settlement")
+            db.execute("INSERT INTO paper_entries VALUES (?,?,?)", (receipt["receipt_id"], parent, raw))
+            return True
+
     def record_paper_outcome(self, receipt: dict) -> bool:
         """One immutable settled simulation outcome per recorded decision."""
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            parent=db.execute("SELECT receipt_json FROM paper_decisions WHERE receipt_id=?",
-                              (receipt.get("decision_receipt_id"),)).fetchone()
-            if parent is None:
-                raise ValueError("unknown paper decision")
-            raw=paper.verify_outcome(receipt,json.loads(parent["receipt_json"]))
+            decision = self._paper_parent(db, receipt)
+            raw = paper.verify_outcome(receipt, decision)
+            row = db.execute("""SELECT receipt_id AS entry_id,receipt_json AS entry_json
+                FROM paper_entries WHERE decision_receipt_id=?""", (decision["receipt_id"],)).fetchone()
+            entries.reconcile(decision, self._verified_entry(row, decision), receipt)
             old=db.execute("SELECT receipt_json FROM paper_outcomes WHERE decision_receipt_id=?",
                            (receipt["decision_receipt_id"],)).fetchone()
             if old is not None:
@@ -338,8 +402,10 @@ class TelemetryStore:
         with self._connect() as db:
             db.execute("BEGIN")
             rows=db.execute("""SELECT d.receipt_json AS decision,o.receipt_json AS outcome,d.scope_id,
-                d.receipt_id AS decision_id,o.receipt_id AS outcome_id,d.issued_at_utc
+                d.receipt_id AS decision_id,o.receipt_id AS outcome_id,d.issued_at_utc,
+                e.receipt_id AS entry_id,e.receipt_json AS entry_json
                 FROM paper_decisions d LEFT JOIN paper_outcomes o ON o.decision_receipt_id=d.receipt_id
+                LEFT JOIN paper_entries e ON e.decision_receipt_id=d.receipt_id
                 ORDER BY d.issued_at_utc,d.receipt_id LIMIT ?""",(max_decisions+1,)).fetchall()
             if len(rows)<=max_decisions:
                 plans={}
@@ -365,17 +431,23 @@ class TelemetryStore:
                 raise ValueError("paper scope integrity failure")
             group=groups.setdefault(row["scope_id"],{"scope":scope,"scope_id":row["scope_id"],
                 "comparison_id":paper.digest({k:v for k,v in scope.items() if k!="evidence_mode"}),
-                "decision_count":0,"outcomes":[],"first_decision_utc":d["issued_at"],"last_decision_utc":d["issued_at"]})
+                "decision_count":0,"entries":[],"outcomes":[],"first_decision_utc":d["issued_at"],"last_decision_utc":d["issued_at"]})
             group["last_decision_utc"]=d["issued_at"]
             group["decision_count"]+=1
+            entry=self._verified_entry(row,d)
+            o=None
             if row["outcome"] is not None:
                 o=json.loads(row["outcome"]);paper.verify_outcome(o,d)
+                entries.reconcile(d,entry,o)
                 if o["receipt_id"]!=row["outcome_id"]:
                     raise ValueError("paper outcome index integrity failure")
                 group["outcomes"].append(o)
+            # Retain only the comparison fields, not the model and input payloads.
+            group["entries"].append((d["issued_at"],d["side"],d["proposal"]["entry"],entry,o))
         reports=[]
         for group in groups.values():
             outcomes=group.pop("outcomes")
+            summary=entries.summarize(group.pop("entries"),outcomes)
             # Cash sums and per-episode statistics only: separate episodes may
             # overlap, and account resets/cash flows are not in this ledger.
             values=[o["net_pnl"] for o in outcomes]
@@ -392,7 +464,8 @@ class TelemetryStore:
             capped=[o for o in outcomes if "holding_deadline" in o]
             exit_counts={reason:sum(o["exit_reason"]==reason for o in outcomes)
                          for reason in ("stop_exit","target_exit","time_exit")}
-            reports.append(dict(group,closed_count=n,unresolved_count=group["decision_count"]-n,
+            reports.append(dict(group,closed_count=n,entry_summary=summary,
+                unresolved_count=summary["unknown_count"]+summary["unsettled_fill_count"],
                 exit_reason_counts=exit_counts,capped_closed_count=len(capped),
                 delayed_capped_exit_count=sum(o["exit_after_deadline_seconds"]>0 for o in capped),
                 max_observed_holding_seconds=max((o["holding_duration_seconds"] for o in capped),default=None),
