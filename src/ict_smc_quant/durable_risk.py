@@ -92,6 +92,8 @@ class DurableFixtureRiskBook(DemoLedger):
             book._account_source = lambda: observed
             book.reconcile(now)
             return []
+        if action == "rollover":
+            return book.rollover_day(_snapshot(params["snapshot"]),now)
         if action == "fill":
             return list(book.fill(params["intent"], now, params["price"]))
         if action == "release":
@@ -130,7 +132,9 @@ class DurableFixtureRiskBook(DemoLedger):
             actual = self._apply(book, action, params, now)
             if actual != result["result"]:
                 raise ValueError("risk journal replay mismatch")
-            if action == "reserve":
+            if action == "rollover":
+                day=now.date()
+            elif action == "reserve":
                 intents[params["intent"]] = "reserved"
             elif action == "fill":
                 intents[params["intent"]] = "filled"
@@ -190,6 +194,11 @@ class DurableFixtureRiskBook(DemoLedger):
                 try:
                     result = self._apply(book,action,params,now)
                 except (ValueError, RuntimeError):
+                    if action == "rollover":
+                        out={"status":"denied","reasons":["day_boundary_unverified"],
+                             "fixture_only":True,"broker_execution_authorized":False}
+                        self._append(db,account,rows,event_id,action,now,req,out)
+                        return out
                     if action != "refresh":
                         raise
                     out = {"status":"denied","reasons":["fixture_reconciliation_failed"],"halted":True,"fixture_only":True,"broker_execution_authorized":False}
@@ -240,6 +249,38 @@ class DurableFixtureRiskBook(DemoLedger):
         if type(observed) is not Snapshot or observed.account!=account:
             raise ValueError("fixture account mismatch")
         return self._run(account,event_id,"refresh",now,{"snapshot":_snapshot_dict(observed)})
+
+    def rollover_day(self,account,event_id,observed: Snapshot,now):
+        """Journal an exact UTC boundary; only flat, reconciled fixture accounts.
+
+        No broker call, fabricated midnight mark, or loss-history reset.
+        Under the writer lock, reject unmatched lifecycle exposure as well as
+        active reservations. Prepared intents alone are not exposure.
+        """
+        _one_fixture(account)
+        if type(observed) is not Snapshot or observed.account!=account:
+            raise ValueError("fixture account mismatch")
+        # Strict JSON numeric validation, including bool/NaN, before persistence.
+        for v in (observed.equity,observed.daily_start_equity,observed.peak_equity,
+                  observed.reserved_loss,observed.gross_notional,observed.free_margin):
+            _number(v,minimum=0)
+        def gate(db,book,intents):
+            import json
+            # Latest exact intent state under the same writer transaction.
+            rows=db.execute("""SELECT d.* FROM demo_lifecycle_events d WHERE d.account_id=?
+                AND d.seq=(SELECT MAX(e.seq) FROM demo_lifecycle_events e
+                           WHERE e.account_id=d.account_id AND e.intent_id=d.intent_id)""",
+                            (account,)).fetchall()
+            for row in rows:
+                phase=intents.get(row["intent_id"])
+                state=row["state"]
+                at=datetime.fromisoformat(json.loads(row["body"])["observed_at"])
+                if (at>now or phase in ("reserved","filled")
+                        or state not in ("prepared","check_rejected","broker_rejected","cancelled","closed")
+                        or (state=="closed" and phase!="settled")):
+                    return "unresolved_boundary_lifecycle"
+            return None
+        return self._run(account,event_id,"rollover",now,{"snapshot":_snapshot_dict(observed)},gate)
 
     @staticmethod
     def _deal_price(rows, state_set):

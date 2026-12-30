@@ -771,3 +771,16 @@ verified simulation day rollover and volume/FVG scoring portability
 issues; queued independently tested changes without resetting risk
 history or tuning prior evaluation samples.
 See [independent review](research/2026-12-30-independent-review-followup.md).
+
+## D5.1 — daily risk baseline boundary verified in flat simulator
+
+D4.13 required hosted CI green. Reproduced omitted UTC day-baseline
+guard and missing rollover (18 initial red regressions). Added one
+reconciled exact next-midnight flat simulation transition, persisted
+in existing fixture risk ledger with idempotent replay. Risk 11 after
+same-day loss 11 rejected at 0.2% cap; after verified boundary equity
+9,989, lifetime peak 10,000 and prior loss ceiling preserved. No
+time-only reset, no inferred open-position valuation, no broker
+authority. Missing or unresolved boundary blocks new risk; exits remain
+available. Actual broker day baseline and carried exposures remain
+unverified. See [day rollover contract](research/2026-12-30-fixture-day-rollover.md).

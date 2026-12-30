@@ -55,3 +55,80 @@ def test_post_loss_ceiling_cannot_be_reset_by_a_win_or_missing_series():
     book.settle('win', T, 103, 1)
     assert book.reserve('larger_after_win', replace(P, quantity=11), T, series=series) == ('post_loss_size_increase',)
     assert book.reserve('unscoped', P, T) == ('post_loss_series_required',)
+
+
+def test_verified_midnight_rollover_resets_only_daily_baseline():
+    from datetime import timedelta
+    start= T.replace(hour=23, minute=59, second=50)
+    midnight = start + timedelta(seconds=10)
+    book=ReservationBook(replace(S, observed_at=start),replace(L,daily_loss_fraction=.002))
+    series=("X","SIM")
+    assert book.reserve("loss",P,start,series=series)==()
+    assert book.fill("loss",start,P.entry)==()
+    assert book.settle("loss",start+timedelta(seconds=1),P.stop,1)==-11
+    assert book.reserve("same-day",P,start+timedelta(seconds=2),series=series)==("daily_loss",)
+    assert book.reserve("no-boundary",P,midnight,series=series)==("day_baseline_unverified",)
+    observed=replace(book.snapshot,observed_at=midnight)
+    assert book.rollover_day(observed,midnight)=={
+        "previous_day":start.date().isoformat(),"risk_day_utc":midnight.date().isoformat(),"daily_start_equity":9989}
+    assert book.snapshot.daily_start_equity==9989
+    assert book.snapshot.peak_equity==10000
+    assert book.reserve("new-day",P,midnight,series=series)==()
+    book.transition("new-day","cancelled")
+    assert book.reserve("increase",replace(P,quantity=11),midnight,series=series)==("post_loss_size_increase",)
+    with pytest.raises(ValueError): book.rollover_day(observed,midnight)
+
+
+@pytest.mark.parametrize("kind", ["late","skipped","wrong_account","cash_change","unknown_history","pending","filled","halted","stale","future"])
+def test_day_rollover_fails_closed_and_preserves_state(kind):
+    from datetime import timedelta
+    start=T.replace(hour=23,minute=59,second=50);midnight=start+timedelta(seconds=10)
+    s=replace(S,observed_at=start)
+    if kind=="unknown_history": s=replace(s,equity=9999,free_margin=9999)
+    b=ReservationBook(s,L)
+    if kind in ("pending","filled"):
+        assert b.reserve("open",P,start)==()
+        if kind=="filled": assert b.fill("open",start,P.entry)==()
+    if kind=="halted": b.halt()
+    now=midnight
+    if kind=="late": now+=timedelta(seconds=1)
+    if kind=="skipped": now+=timedelta(days=1)
+    obs=replace(b.snapshot,observed_at=now)
+    if kind=="wrong_account": obs=replace(obs,account="other")
+    if kind=="cash_change": obs=replace(obs,equity=12000,free_margin=12000)
+    if kind=="stale": obs=replace(obs,observed_at=now-timedelta(seconds=1))
+    if kind=="future": obs=replace(obs,observed_at=now+timedelta(seconds=1))
+    before=b.snapshot
+    with pytest.raises(ValueError): b.rollover_day(obs,now)
+    assert b.snapshot==before
+    assert b.reserve("after",P,now)==("day_baseline_unverified",)
+
+
+def test_freshness_renewal_never_establishes_new_day():
+    from datetime import timedelta
+    now=T+timedelta(days=30)
+    b=ReservationBook(S,L,account_source=lambda:replace(S,observed_at=now))
+    b.reconcile(now)
+    assert b.reserve("later",P,now)==("day_baseline_unverified",)
+    assert b.snapshot.daily_start_equity==S.daily_start_equity
+
+
+def test_day_rollover_retains_lifetime_drawdown_and_protective_exits():
+    from datetime import timedelta
+    start=T.replace(hour=23,minute=59,second=50);midnight=start+timedelta(seconds=10)
+    b=ReservationBook(replace(S,observed_at=start),replace(L,drawdown_fraction=.015))
+    assert b.reserve("open",P,start)==()
+    assert b.fill("open",start,P.entry)==()
+    # Simulated overnight exits remain allowed even without new-day entry evidence.
+    assert b.settle("open",midnight,80)==-200
+    assert b.reserve("future",P,midnight)==("day_baseline_unverified",)
+    with pytest.raises(ValueError):
+        b.rollover_day(replace(b.snapshot,observed_at=midnight),midnight)
+    # Independently, a clean pre-midnight loss keeps lifetime drawdown.
+    b=ReservationBook(replace(S,observed_at=start),replace(L,drawdown_fraction=.015))
+    assert b.reserve("open",P,start)==()
+    assert b.fill("open",start,P.entry)==()
+    assert b.settle("open",start+timedelta(seconds=1),80)==-200
+    b.rollover_day(replace(b.snapshot,observed_at=midnight),midnight)
+    assert b.snapshot.daily_start_equity==9800 and b.snapshot.peak_equity==10000
+    assert b.reserve("drawdown",P,midnight)==("drawdown",)

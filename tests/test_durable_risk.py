@@ -158,3 +158,82 @@ def test_accounts_do_not_share_risk_or_idempotency(tmp_path):
     assert result["status"]=="applied"
     assert d.status_fixture(ACCOUNT)["snapshot"]["reserved_loss"]==11
     assert d.status_fixture("fixture-other")["snapshot"]["reserved_loss"]==11
+
+
+def test_flat_day_rollover_survives_restart_and_is_idempotent(tmp_path):
+    path=tmp_path/"risk.db";d=DurableFixtureRiskBook(path)
+    d.seed(Snapshot(ACCOUNT,NOW,10000,10000,10000,0,0,10000,True,False),replace(MAX_LIMITS,daily_loss_fraction=.002))
+    reserve(d,"loss");through_accept(d,"loss")
+    life(d,"loss",5,"filled",evidence={"deal_ticket":"10","volume":10,"price":100,"cost":.5})
+    assert d.reconcile_fixture(ACCOUNT,"fill","loss",NOW+timedelta(seconds=5))["status"]=="applied"
+    life(d,"loss",6,"closed",evidence={"deal_ticket":"11","volume":10,"price":99,"cost":.5})
+    assert d.reconcile_fixture(ACCOUNT,"settle","loss",NOW+timedelta(seconds=6))["result"]==-11
+    assert reserve(d,"old-day",sec=7)["reasons"]==["daily_loss"]
+    midnight=(NOW+timedelta(days=1)).replace(hour=0)
+    life(d,"new-day",0,"prepared",vol=10,sec=25200)
+    assert d.reserve("pre-boundary","new-day",proposal(),series=SERIES,now=midnight)["reasons"]==["day_baseline_unverified"]
+    state=d.status_fixture(ACCOUNT)
+    observed=Snapshot(**{**state["snapshot"],"observed_at":midnight})
+    result=d.rollover_day(ACCOUNT,"day-boundary",observed,midnight)
+    assert result["status"]=="applied" and result["result"]["daily_start_equity"]==9989
+    assert not result["broker_execution_authorized"]
+    d=DurableFixtureRiskBook(path)
+    assert d.rollover_day(ACCOUNT,"day-boundary",observed,midnight)==result
+    new=d.status_fixture(ACCOUNT)
+    assert new["risk_day_utc"]==midnight.date().isoformat()
+    assert new["snapshot"]["peak_equity"]==10000
+    assert new["snapshot"]["daily_start_equity"]==9989
+    # The prior loss ceiling carries forward and is not cleared at midnight.
+    life(d,"larger",0,"prepared",vol=11,sec=25200)
+    assert d.reserve("larger","larger",proposal(11),series=SERIES,now=midnight)["reasons"]==["post_loss_size_increase"]
+    assert d.reserve("allowed","new-day",proposal(),series=SERIES,now=midnight)["status"]=="applied"
+    assert d.status_fixture(ACCOUNT)["intents"]["loss"]=="settled"
+
+
+@pytest.mark.parametrize("kind",["pending","halted","misstated","late","skipped"])
+def test_durable_day_rollover_cannot_erase_risk_or_guess_boundary(tmp_path,kind):
+    path=tmp_path/"risk.db";d=setup(path)
+    if kind=="pending": reserve(d,"i")
+    if kind=="halted": d.halt(ACCOUNT,"halt",NOW+timedelta(seconds=1))
+    now=(NOW+timedelta(days=1)).replace(hour=0)
+    if kind=="late": now+=timedelta(seconds=1)
+    if kind=="skipped": now+=timedelta(days=1)
+    before=d.status_fixture(ACCOUNT)
+    observed=Snapshot(**{**before["snapshot"],"observed_at":now})
+    if kind=="misstated": observed=replace(observed,equity=20000,free_margin=20000)
+    failed=d.rollover_day(ACCOUNT,"bad-boundary",observed,now)
+    assert failed["status"]=="denied" and not failed["broker_execution_authorized"]
+    d=DurableFixtureRiskBook(path);after=d.status_fixture(ACCOUNT)
+    assert after["snapshot"]==before["snapshot"] and after["risk_day_utc"]==before["risk_day_utc"]
+    assert after["intents"]==before["intents"]
+    assert d.rollover_day(ACCOUNT,"bad-boundary",observed,now)==failed
+
+
+def test_boundary_rejects_orphan_fixture_fill_even_with_flat_cash_projection(tmp_path):
+    d=setup(tmp_path/"risk.db")
+    # A fixture lifecycle can be independently recorded; never interpret a
+    # flat risk projection as a reconciled account if orphan exposure exists.
+    life(d,"orphan",0,"prepared",vol=10)
+    through_accept(d,"orphan")
+    life(d,"orphan",5,"filled",evidence={"deal_ticket":"100","volume":10,"price":100,"cost":0})
+    midnight=(NOW+timedelta(days=1)).replace(hour=0)
+    before=d.status_fixture(ACCOUNT)
+    observed=Snapshot(**{**before["snapshot"],"observed_at":midnight})
+    assert d.rollover_day(ACCOUNT,"uncertain",observed,midnight)["reasons"]==["unresolved_boundary_lifecycle"]
+    assert d.status_fixture(ACCOUNT)["snapshot"]==before["snapshot"]
+
+
+def test_no_rollover_real_account_invalid_snapshot_or_cross_account(tmp_path):
+    d=setup(tmp_path/"risk.db")
+    midnight=(NOW+timedelta(days=1)).replace(hour=0)
+    before=d.status_fixture(ACCOUNT)
+    observed=Snapshot(**{**before["snapshot"],"observed_at":midnight})
+    with pytest.raises(PermissionError):
+        d.rollover_day("acct-real","bad",replace(observed,account="acct-real"),midnight)
+    with pytest.raises(ValueError):
+        d.rollover_day(ACCOUNT,"bad",replace(observed,account="fixture-other"),midnight)
+    with pytest.raises(ValueError):
+        d.rollover_day(ACCOUNT,"bad",replace(observed,equity=float("nan")),midnight)
+    with pytest.raises(ValueError):
+        d.rollover_day(ACCOUNT,"bad",replace(observed,reserved_loss=False),midnight)
+    assert d.status_fixture(ACCOUNT)==before

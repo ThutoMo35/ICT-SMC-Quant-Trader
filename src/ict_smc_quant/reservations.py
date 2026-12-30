@@ -1,7 +1,7 @@
 """Single-process, shared simulation account. No broker operations."""
 from contextlib import contextmanager
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from math import fsum, isfinite
 from threading import RLock
 
@@ -28,6 +28,7 @@ class ReservationBook:
         self._lock = RLock()
         self._orders = {}
         self._clock = snapshot.observed_at
+        self._risk_day = snapshot.observed_at.date()
         self._account_source = account_source
         self._reconciling = False
         self._marks = {}
@@ -69,6 +70,53 @@ class ReservationBook:
             with self._lock:
                 self._reconciling = False
 
+    def rollover_day(self, observed, now):
+        """Establish a new UTC day from trusted, exactly reconciled FLAT simulator state.
+
+        A fresh timestamp alone is not boundary equity. No guessed/skipped day,
+        open marks, pending exposure, cash adjustment, halted or unknown history
+        can be rolled over by this limited simulation-only operation.
+        """
+        with self._lock:
+            current = self._snapshot
+            if (not isinstance(now, datetime) or now.utcoffset()!=timedelta(0)
+                    or any((now.hour, now.minute, now.second, now.microsecond))
+                    or now.date()!=self._risk_day+timedelta(days=1)
+                    or now<=self._clock or now<=current.observed_at
+                    or type(observed) is not Snapshot
+                    or not isinstance(observed.observed_at,datetime)
+                    or observed.observed_at.utcoffset()!=timedelta(0)
+                    or observed.observed_at!=now
+                    or observed.healthy is not True or observed.kill_switch is not False
+                    or current.healthy is not True or current.kill_switch is not False
+                    or replace(observed,observed_at=current.observed_at)!=current
+                    or self._reconciling or self._loss_history_missing
+                    or self._marks or any(state in ("pending","filled") for _,state in self._orders.values())
+                    or current.reserved_loss!=0 or current.gross_notional!=0
+                    or current.free_margin!=current.equity):
+                raise ValueError("unverified or non-flat simulation day boundary")
+            # Python equality alone allows bool/int aliasing; validate both
+            # numeric snapshots before changing the baseline.
+            for state in (current, observed):
+                values=(state.equity,state.daily_start_equity,state.peak_equity,
+                        state.reserved_loss,state.gross_notional,state.free_margin)
+                if any(type(v) not in (int,float) or not isfinite(v) or v<0 for v in values):
+                    raise ValueError("invalid simulation boundary equity")
+                if min(state.equity,state.daily_start_equity,state.peak_equity)<=0:
+                    raise ValueError("invalid simulation boundary baseline")
+            if type(self._marked_peak) not in (int,float) or not isfinite(self._marked_peak):
+                raise ValueError("invalid lifetime mark")
+            previous=self._risk_day
+            # Keep all lifecycle, sizing ceilings, risk limits and lifetime
+            # high-water evidence. Only daily equity baseline changes.
+            peak=max(current.peak_equity,self._marked_peak,current.equity)
+            self._snapshot=replace(current,observed_at=now,
+                                   daily_start_equity=current.equity,peak_equity=peak)
+            self._advance(now)
+            self._risk_day=now.date()
+            return {"previous_day":previous.isoformat(),"risk_day_utc":self._risk_day.isoformat(),
+                    "daily_start_equity":current.equity}
+
     def _marked(self, base):
         # The cash ledger already reserves the original stop and cost buffer.
         # Translate that budget to the current mark without charging P&L twice.
@@ -103,6 +151,8 @@ class ReservationBook:
     def _authorize(self, proposal, base, now, series=None):
         if self._reconciling:
             return ("account_renewal_pending",)
+        if now.date()!=self._risk_day:
+            return ("day_baseline_unverified",)
         if any((now - mark[0]).total_seconds() > self._limits.max_age_seconds
                for mark in self._marks.values()):
             return ("stale_position_mark",)
