@@ -971,3 +971,37 @@ wheel build passed. Chromium exercised the installed wheel and Portfolio
 through both HTTP servers with synthetic quotes and a fixture terminal.
 Corrupt entry counts cleared stale results. No real trading or deployment
 was performed. Hosted checks for this candidate are tracked in PR #35.
+
+## M4.2 / D4.18 — evidence-bound PDCA Check (v0.3.40)
+
+M4.1 exact a7704cf required hosted workflows all passed. D5.3 reached
+the same branch independently during this increment; exact f7071e2
+research-engine CI 52838898327, APEX 52838899304 and Windows installer
+52838898210 passed. Optional media remained quarantined. Rebased the
+Check work onto that tested tree and reused its paper_entries lifecycle
+rather than duplicating it. Terminal expiry/cancellation is a nonfill,
+unknown and unsettled fill remain unresolved, and late evidence cannot
+qualify a frozen settlement window.
+
+Check now reads the exact registered candidate and baseline cohorts from
+one bounded existing telemetry snapshot; validates cycle/decision/entry/
+outcome links, indexes, model/time/risk-cost scope and matched attempt
+bars; persists content-addressed Check receipts separately from trades.
+A same-time matched closed-return-on-entry-equity bps difference is
+descriptive only. Missing/no-trade/late/mismatched/insufficient outcomes
+stay explicitly distinct, without invented return or approval.
+[PDCA Check contract](institutional-programme/PDCA_CHECK.md).
+The [deduplicated institutional knowledge crosswalk](institutional-programme/QUANT_KNOWLEDGE_CROSSWALK_2026-12-30.md)
+links SSRN, BIS, CME, GFXC, AQR, ALFRED, LEAN and forecast research to the
+same seven workstreams, with no duplicate engine.
+
+Exact red regression on f7071e2: missing check_pdca_plan; green 66
+focused Plan/Do/Check/entry/coverage/ledger tests. Final local 1,231
+full regressions passed, five skipped; compile and pip-check clean;
+wheel SHA-256 36090699e3b18d0dd7bae0529b1b053ae2207f3231e5a2c20ca10f8dd8965796.
+Synthetic and local unattested evidence only. No continuous account
+equity path, power, trial denominator, actual broker fill, statistical
+qualification, automatic promotion or order authority. Next M4.3 Act
+is a bounded, auditable recovery/challenger proposal using validated
+Check and existing self_improvement contracts, not deployment.
+Exact required hosted CI pending.

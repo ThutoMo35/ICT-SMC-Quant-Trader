@@ -11,6 +11,7 @@ import re
 
 from . import paper_attribution as paper
 from . import paper_coverage as coverage
+from . import paper_entries as entries
 
 PREFIX = "pdca-"
 SCHEMA = "pdca-plan-v1"
@@ -143,3 +144,294 @@ def validate_decision(plan, receipt):
     if any(paper._time(m["trained_through"]) > paper._time(plan["training_cutoff"])
            for m in receipt["model_members"]):
         raise ValueError("PDCA model trained beyond frozen cutoff")
+
+
+# Check is necessarily descriptive. The local ledger has no independently
+# attested quote path, account equity curve, trial denominator or power claim.
+CHECK_SCHEMA = "pdca-check-v1"
+COMPARE_SCOPE = tuple(k for k in SCOPE
+                      if k not in ("strategy", "strategy_version", "coverage_policy_id"))
+RISK_COST_FIELDS = ("risk_limits", "max_spread", "simulator_fixed_round_trip_cost",
+                    "cost_bps", "quote_currency", "account_currency")
+
+
+def _cohort_summary(plan, cycles, decisions, observed_entries, outcomes, as_of):
+    """Verify one exact set of existing receipts, not a second trade ledger."""
+    from math import fsum
+
+    cs, ds, es, os = {}, {}, {}, {}
+    for c in cycles:
+        validate_cycle(plan, c)
+        if c["decided_at"] in cs or paper._time(c["decided_at"]) > as_of:
+            raise ValueError("duplicate or future PDCA cycle")
+        cs[c["decided_at"]] = c
+    for d in decisions:
+        validate_decision(plan, d)
+        key = d["receipt_id"]
+        if key in ds or paper._time(d["issued_at"]) > as_of:
+            raise ValueError("duplicate or future PDCA decision")
+        ds[key] = d
+    for e in observed_entries:
+        parent = e["decision_receipt_id"]
+        if parent not in ds or parent in es:
+            raise ValueError("unknown or duplicate PDCA entry parent")
+        entries.verify(e, ds[parent])
+        if paper._time(e["at"]) > as_of:
+            raise ValueError("future PDCA entry")
+        es[parent] = e
+    for o in outcomes:
+        parent = o["decision_receipt_id"]
+        if parent not in ds or parent in os:
+            raise ValueError("unknown or duplicate PDCA outcome parent")
+        paper.verify_outcome(o, ds[parent])
+        entries.reconcile(ds[parent],es.get(parent),o)
+        if paper._time(o["simulated_exit_at"]) > as_of:
+            raise ValueError("future PDCA outcome")
+        os[parent] = o
+
+    linked = set()
+    pairs = {}
+    for when, c in cs.items():
+        parent = c["decision_receipt_id"]
+        if parent is None:
+            # A completed no-entry evaluation is not a trade or a win/loss.
+            pairs[when] = None
+            continue
+        if parent in linked or parent not in ds:
+            raise ValueError("missing or duplicated PDCA cycle link")
+        coverage.verify_link(c, ds[parent])
+        linked.add(parent)
+        o = os.get(parent)
+        if o is not None and paper._time(o["simulated_exit_at"]) <= paper._time(plan["settle_by"]):
+            pairs[when] = o["net_return_on_entry_equity"] * 10000
+        else:
+            pairs[when] = None
+    in_window = [o for o in os.values()
+                 if paper._time(o["simulated_exit_at"]) <= paper._time(plan["settle_by"])]
+    vals = [o["net_return_on_entry_equity"] * 10000 for o in in_window]
+    if not all(isfinite(v) for v in vals):
+        raise ValueError("non-finite PDCA return")
+    try:
+        expectancy = fsum(vals) / len(vals) if vals else None
+    except OverflowError as exc:
+        raise ValueError("non-finite PDCA aggregate") from exc
+    # Reuse the newly integrated paper entry reconciliation: a terminal
+    # expiry/cancellation is observed nonfill, not unknown or a closed loss.
+    rows=[(d["issued_at"],d["side"],d["proposal"]["entry"],es.get(k),os.get(k))
+          for k,d in ds.items()]
+    entry_summary=entries.summarize(rows,list(os.values())) if rows else {
+        "unknown_count":0,"unsettled_fill_count":0,"expired_count":0,
+        "cancelled_count":0,"nonfill_reasons":{}}
+    late_entries=sum(paper._time(e["at"])>paper._time(plan["settle_by"]) for e in es.values())
+    # Reuse the existing coverage projection to retain actual abstention/
+    # rejection reasons for the subsequent Act proposal. No duplicate counting.
+    projection = coverage.summarize(cycles)
+    group = projection["groups"][0] if projection["groups"] else {}
+    summary = dict(attempt_count=len(cs), accepted_count=len(ds),
+                   cycle_status_counts=dict(group.get("status_counts",{})),
+                   cycle_reason_counts=dict(group.get("reason_counts",{})),
+                   risk_rejections=group.get("risk_rejections",0),
+                   no_entry_count=sum(c["decision_receipt_id"] is None for c in cs.values()),
+                   linked_decision_count=len(linked), unlinked_decision_count=len(set(ds)-linked),
+                   closed_in_window=len(vals),
+                   unresolved_count=entry_summary["unknown_count"]+entry_summary["unsettled_fill_count"],
+                   expired_count=entry_summary["expired_count"],cancelled_count=entry_summary["cancelled_count"],
+                   nonfill_reasons=entry_summary["nonfill_reasons"],
+                   late_entry_count=late_entries,late_outcome_count=len(os)-len(vals),
+                   expectancy_entry_equity_bps=expectancy,
+                   wins=sum(v>0 for v in vals), losses=sum(v<0 for v in vals),
+                   breakeven=sum(v==0 for v in vals))
+    source = dict(cycles=sorted(c["receipt_id"] for c in cycles),
+                  decisions=sorted(ds), entries=sorted(e["receipt_id"] for e in observed_entries),
+                  outcomes=sorted(o["receipt_id"] for o in outcomes))
+    # The plan binds the full coverage policy, so identical hashes imply
+    # identical fields for every recorded cycle. Compare explicit cost/risk
+    # fields rather than requiring candidate and baseline strategies be equal.
+    risk_cost = None if not cs else paper.digest({k:next(iter(cs.values()))["policy"][k]
+                                                for k in RISK_COST_FIELDS})
+    return summary, cs, pairs, paper.digest(source), risk_cost
+
+
+def evaluate_check(plan, candidate, *, as_of, baseline_plan=None, baseline=None):
+    """Evaluate sealed local receipts against the referenced matched baseline.
+
+    No outcome, even a positive descriptive difference, is economic
+    qualification or permission to alter a model/risk policy.
+    """
+    from datetime import datetime, timezone
+    from math import fsum
+
+    verify_plan(plan)
+    stamp = paper._time(json.loads(paper.canonical(as_of)))
+    if stamp > datetime.now(timezone.utc):
+        raise ValueError("PDCA Check cannot be future-dated")
+    c, cc, cp, c_digest, cr = _cohort_summary(plan, *candidate, stamp)
+    b = None
+    b_digest = None
+    paired = 0
+    delta = None
+    if baseline_plan is not None:
+        verify_plan(baseline_plan)
+        if baseline_plan["plan_id"] != PREFIX + plan["baseline_ref"] or baseline is None:
+            raise ValueError("PDCA baseline identity differs from plan")
+        b, bc, bp, b_digest, br = _cohort_summary(baseline_plan, *baseline, stamp)
+    elif baseline is not None:
+        raise ValueError("PDCA baseline has no registered plan")
+
+    def incomplete(s):
+        return (s["unresolved_count"] or s["unlinked_decision_count"]
+                or s["late_entry_count"] or s["late_outcome_count"])
+
+    # Reject comparison when the paired universe, initial market evidence,
+    # explicit cost/risk or intended time windows differ. A missing attempt
+    # is never treated as a flat return, and no-entry is not a closed trade.
+    if stamp < paper._time(plan["settle_by"]):
+        status = "awaiting_settlement_window"
+    elif incomplete(c):
+        status = "unresolved_candidate_evidence"
+    elif not c["attempt_count"]:
+        status = "no_attempt_evidence"
+    elif not c["closed_in_window"]:
+        status = "no_candidate_trades"
+    elif b is None:
+        status = "baseline_unavailable"
+    elif (any(plan["scope"][k] != baseline_plan["scope"][k] for k in COMPARE_SCOPE)
+          or any(plan[k] != baseline_plan[k] for k in
+                 ("training_cutoff","decision_start","decision_end","settle_by"))
+          or (cr is not None and br is not None and cr != br)):
+        status = "baseline_scope_mismatch"
+    elif incomplete(b):
+        status = "unresolved_baseline_evidence"
+    elif (not bc or set(cc) != set(bc)
+          or any(cc[t]["primary_bars_sha256"] != bc[t]["primary_bars_sha256"]
+                 or cc[t]["latest_input_receipt"] != bc[t]["latest_input_receipt"] for t in cc)):
+        status = "unmatched_attempt_evidence"
+    elif not b["closed_in_window"]:
+        status = "no_baseline_trades"
+    else:
+        # The paired comparison is deliberately restricted to same-time
+        # settled trades. Different abstentions are coverage, not imputed
+        # returns. A selection-sensitive subset cannot pass this checkpoint.
+        both = [t for t in cc if cp[t] is not None and bp[t] is not None]
+        paired = len(both)
+        if paired != c["closed_in_window"] or paired != b["closed_in_window"]:
+            status = "unmatched_closed_trades"
+        elif paired < max(plan["minimum_closed"], baseline_plan["minimum_closed"]):
+            status = "insufficient_closed_sample"
+        else:
+            try:
+                delta = fsum(cp[t]/paired-bp[t]/paired for t in both)
+            except OverflowError as exc:
+                raise ValueError("non-finite PDCA differential") from exc
+            if not isfinite(delta):
+                raise ValueError("non-finite PDCA differential")
+            status = ("descriptive_threshold_met" if
+                      c["expectancy_entry_equity_bps"] >= plan["minimum_expectancy_bps"] and delta > 0
+                      else "descriptive_threshold_not_met")
+
+    body = dict(schema=CHECK_SCHEMA, kind="pdca_check", plan_id=plan["plan_id"],
+                baseline_plan_id=None if baseline_plan is None else baseline_plan["plan_id"],
+                as_of=stamp.isoformat(), candidate_evidence_sha256=c_digest,
+                baseline_evidence_sha256=b_digest, candidate=c, baseline=b,
+                paired_closed_count=paired, paired_delta_entry_equity_bps=delta,
+                status=status, statistical_qualification="unverified",
+                path_metrics_reason="continuous reconciled equity path unavailable",
+                actual_broker_fill_verified=False, execution_authorized=False,
+                promotion_authorized=False)
+    receipt=dict(body, check_id=paper.digest(body))
+    verify_check(plan,receipt)
+    return receipt
+
+
+CHECK_STATUSES = frozenset({
+    "awaiting_settlement_window", "no_attempt_evidence", "unresolved_candidate_evidence",
+    "no_candidate_trades", "baseline_unavailable", "baseline_scope_mismatch",
+    "unresolved_baseline_evidence", "unmatched_attempt_evidence", "no_baseline_trades",
+    "unmatched_closed_trades", "insufficient_closed_sample",
+    "descriptive_threshold_met", "descriptive_threshold_not_met",
+})
+
+
+def verify_check(plan, receipt):
+    """Validate an immutable Check record's shape and local evidence identity.
+
+    This does not authenticate its origin or prove historical evidence remains
+    unchanged. Act must independently re-evaluate the current ledger.
+    """
+    verify_plan(plan)
+    try:
+        body = dict(receipt)
+        check_id = body.pop("check_id")
+        fields = {"schema", "kind", "plan_id", "baseline_plan_id", "as_of",
+                  "candidate_evidence_sha256", "baseline_evidence_sha256",
+                  "candidate", "baseline", "paired_closed_count",
+                  "paired_delta_entry_equity_bps", "status", "statistical_qualification",
+                  "path_metrics_reason", "actual_broker_fill_verified",
+                  "execution_authorized", "promotion_authorized"}
+        if (set(body) != fields or check_id != paper.digest(body)
+                or body["schema"] != CHECK_SCHEMA or body["kind"] != "pdca_check"
+                or body["plan_id"] != plan["plan_id"] or body["status"] not in CHECK_STATUSES
+                or body["statistical_qualification"] != "unverified"
+                or body["path_metrics_reason"] != "continuous reconciled equity path unavailable"
+                or any(body[k] is not False for k in ("actual_broker_fill_verified",
+                                                      "execution_authorized", "promotion_authorized"))
+                or not HASH.fullmatch(body["candidate_evidence_sha256"])):
+            raise ValueError("invalid PDCA Check receipt")
+        paper._time(body["as_of"])
+        if body["baseline"] is None:
+            if body["baseline_plan_id"] is not None or body["baseline_evidence_sha256"] is not None:
+                raise ValueError("unbound PDCA baseline")
+        elif (body["baseline_plan_id"] != PREFIX + plan["baseline_ref"]
+              or not HASH.fullmatch(body["baseline_evidence_sha256"])):
+            raise ValueError("invalid PDCA baseline identity")
+        counts = ("attempt_count","accepted_count","no_entry_count","linked_decision_count",
+                  "unlinked_decision_count","closed_in_window","unresolved_count",
+                  "late_entry_count","late_outcome_count","expired_count","cancelled_count",
+                  "wins","losses","breakeven","risk_rejections")
+        for s in (body["candidate"],body["baseline"]):
+            if s is None:
+                continue
+            if (set(s)!=set(counts)|{"expectancy_entry_equity_bps","cycle_status_counts","cycle_reason_counts","nonfill_reasons"}
+                    or any(type(s[k]) is not int or s[k]<0 for k in counts)
+                    or s["linked_decision_count"]+s["unlinked_decision_count"]!=s["accepted_count"]
+                    or s["linked_decision_count"]+s["no_entry_count"]!=s["attempt_count"]
+                    or s["closed_in_window"]+s["late_outcome_count"]+s["unresolved_count"]
+                       +s["expired_count"]+s["cancelled_count"]!=s["accepted_count"]
+                    or s["late_entry_count"]>s["accepted_count"]
+                    or s["wins"]+s["losses"]+s["breakeven"]!=s["closed_in_window"]
+                    or s["risk_rejections"]>s["no_entry_count"]):
+                raise ValueError("inconsistent PDCA Check counts")
+            for k in ("cycle_status_counts","cycle_reason_counts"):
+                if (not isinstance(s[k],dict) or any(not isinstance(k2,str) or not k2 or
+                        type(v) is not int or v<=0 for k2,v in s[k].items())
+                        or sum(s[k].values())!=s["attempt_count"]):
+                    raise ValueError("inconsistent PDCA Check coverage")
+            nonfills=s["nonfill_reasons"]
+            if (not isinstance(nonfills,dict) or any(not isinstance(k,str) or not k or
+                        type(v) is not int or v<=0 for k,v in nonfills.items())
+                    or sum(nonfills.values())!=s["expired_count"]+s["cancelled_count"]
+                    or nonfills.get("expiry",0)!=s["expired_count"]):
+                raise ValueError("inconsistent PDCA nonfill counts")
+            edge=s["expectancy_entry_equity_bps"]
+            if ((s["closed_in_window"]==0 and edge is not None)
+                    or (s["closed_in_window"]>0 and (type(edge) not in (int,float) or not isfinite(edge)))):
+                raise ValueError("invalid PDCA Check expectancy")
+        candidate=body["candidate"]
+        baseline=body["baseline"]
+        n,delta=body["paired_closed_count"],body["paired_delta_entry_equity_bps"]
+        if (type(n) is not int or n<0 or n>candidate["closed_in_window"]
+                or n>(baseline["closed_in_window"] if baseline is not None else 0)
+                or (delta is not None and (not n or type(delta) not in (int,float) or not isfinite(delta)))):
+            raise ValueError("invalid PDCA paired Check")
+        descriptive=body["status"] in ("descriptive_threshold_met","descriptive_threshold_not_met")
+        if descriptive!=(delta is not None):
+            raise ValueError("PDCA Check status contradicts paired evidence")
+        if descriptive:
+            if (n!=candidate["closed_in_window"] or n!=baseline["closed_in_window"]
+                    or n<plan["minimum_closed"] or paper._time(body["as_of"])<paper._time(plan["settle_by"])
+                    or (body["status"]=="descriptive_threshold_met") !=
+                    (delta>0 and candidate["expectancy_entry_equity_bps"]>=plan["minimum_expectancy_bps"])):
+                raise ValueError("PDCA Check descriptive threshold inconsistent")
+        return paper.canonical(receipt)
+    except (KeyError,TypeError,AttributeError,OverflowError) as exc:
+        raise ValueError("invalid PDCA Check receipt") from exc

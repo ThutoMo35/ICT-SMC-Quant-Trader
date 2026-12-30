@@ -165,6 +165,11 @@ class TelemetryStore:
                     registered_at_utc TEXT NOT NULL,
                     plan_json TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS pdca_checks (
+                    check_id TEXT PRIMARY KEY,
+                    plan_id TEXT NOT NULL REFERENCES pdca_plans(plan_id),
+                    check_json TEXT NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS paper_cycles (
                     receipt_id TEXT PRIMARY KEY,
                     attempt_key TEXT NOT NULL UNIQUE,
@@ -244,6 +249,91 @@ class TelemetryStore:
     def pdca_plan(self, plan_id):
         with self._connect() as db:
             return self._pdca_plan(db,plan_id)
+
+    @staticmethod
+    def _pdca_evidence(db, plan, *, bound=20000):
+        """Read the exact cohort with bounded SQLite snapshots and index checks."""
+        key=plan["plan_id"]
+        cycle_rows=db.execute("""SELECT * FROM paper_cycles
+            WHERE json_extract(receipt_json,'$.cohort_id')=? LIMIT ?""",(key,bound+1)).fetchall()
+        decision_rows=db.execute("""SELECT d.*,o.receipt_id AS outcome_id,o.receipt_json AS outcome_json,
+                e.receipt_id AS entry_id,e.receipt_json AS entry_json
+            FROM paper_decisions d LEFT JOIN paper_outcomes o ON o.decision_receipt_id=d.receipt_id
+            LEFT JOIN paper_entries e ON e.decision_receipt_id=d.receipt_id
+            WHERE json_extract(d.receipt_json,'$.cohort_id')=? LIMIT ?""",(key,bound+1)).fetchall()
+        if len(cycle_rows)>bound or len(decision_rows)>bound:
+            raise ValueError("PDCA evidence exceeds review bound")
+        cycles,decisions,observed_entries,outcomes=[],[],[],[]
+        for row in cycle_rows:
+            c=json.loads(row["receipt_json"])
+            if (coverage.verify(c)!=row["receipt_json"] or c["receipt_id"]!=row["receipt_id"]
+                    or coverage.attempt_key(c)!=row["attempt_key"]
+                    or c["decision_receipt_id"]!=row["decision_receipt_id"]):
+                raise ValueError("PDCA cycle index integrity failure")
+            cycles.append(c)
+        for row in decision_rows:
+            d=json.loads(row["receipt_json"])
+            scope={k:d[k] for k in paper.SCOPE_FIELDS}
+            scope.update({k:d["policy"][k] for k in ("account_currency","quote_currency")})
+            if (paper.verify_decision(d)!=row["receipt_json"] or d["receipt_id"]!=row["receipt_id"]
+                    or d["issued_at"]!=row["issued_at_utc"] or paper.digest(scope)!=row["scope_id"]):
+                raise ValueError("PDCA decision index integrity failure")
+            decisions.append(d)
+            entry=TelemetryStore._verified_entry(row,d)
+            if entry is not None:
+                observed_entries.append(entry)
+            if row["outcome_json"] is not None:
+                o=json.loads(row["outcome_json"])
+                if (paper.verify_outcome(o,d)!=row["outcome_json"]
+                        or o["receipt_id"]!=row["outcome_id"]):
+                    raise ValueError("PDCA outcome index integrity failure")
+                entries.reconcile(d,entry,o)
+                outcomes.append(o)
+        return cycles,decisions,observed_entries,outcomes
+
+    def check_pdca_plan(self, plan_id, *, as_of):
+        """Seal a descriptive Check from registered plan and actual ledger records."""
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            plan=self._pdca_plan(db,plan_id)
+            baseline_id=pdca.PREFIX+plan["baseline_ref"]
+            baseline_plan=None
+            if db.execute("SELECT 1 FROM pdca_plans WHERE plan_id=?",(baseline_id,)).fetchone():
+                baseline_plan=self._pdca_plan(db,baseline_id)
+            evidence=self._pdca_evidence(db,plan)
+            base_evidence=None if baseline_plan is None else self._pdca_evidence(db,baseline_plan)
+            receipt=pdca.evaluate_check(plan,evidence,as_of=as_of,
+                                       baseline_plan=baseline_plan,baseline=base_evidence)
+            raw=pdca.verify_check(plan,receipt)
+            db.execute("INSERT INTO pdca_checks VALUES (?,?,?) ON CONFLICT(check_id) DO NOTHING",
+                       (receipt["check_id"],plan_id,raw))
+            stored=db.execute("SELECT plan_id,check_json FROM pdca_checks WHERE check_id=?",
+                              (receipt["check_id"],)).fetchone()
+            if stored["plan_id"]!=plan_id or stored["check_json"]!=raw:
+                raise ValueError("conflicting PDCA Check receipt")
+            return receipt
+
+    def pdca_checks(self, plan_id, *, bound=1000):
+        """Immutable previous Check receipts; never represent new evidence."""
+        if type(bound) is not int or not 1<=bound<=20000:
+            raise ValueError("invalid PDCA Check report bound")
+        with self._connect() as db:
+            plan=self._pdca_plan(db,plan_id)
+            rows=db.execute("SELECT check_id,check_json FROM pdca_checks WHERE plan_id=? LIMIT ?",
+                            (plan_id,bound+1)).fetchall()
+            if len(rows)>bound:
+                raise ValueError("PDCA Check report exceeds bound")
+            receipts=[]
+            for row in rows:
+                receipt=json.loads(row["check_json"])
+                try:
+                    raw=pdca.verify_check(plan,receipt)
+                except ValueError as exc:
+                    raise ValueError("PDCA Check receipt index integrity failure") from exc
+                if receipt["check_id"]!=row["check_id"] or raw!=row["check_json"]:
+                    raise ValueError("PDCA Check receipt index integrity failure")
+                receipts.append(receipt)
+            return sorted(receipts,key=lambda r:(r["as_of"],r["check_id"]))
 
     def record_paper_decision(self, receipt: dict) -> bool:
         """Claim a setup once per simulation account, series, mode and cohort."""
