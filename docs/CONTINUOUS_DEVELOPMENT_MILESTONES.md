@@ -833,3 +833,22 @@ scenarios; no holdout or promotion. [Protocol and results](research/2026-12-30-f
 and offline wheel passed. Exact hosted CI pending. Continue the
 system-wide 54-topic architecture evidence map and existing APEX
 control-plane gaps after hosted checks; no duplicate engines.
+
+## D4.16 — scalping–swing hybrid profile
+
+D4.15 exact 5828eaad5345f410056535523a64996bbfd9540a all three
+required hosted checks green. Owner's new hybrid profile uses the
+canonical six-timeframe precision skill and same original simulated
+proposal. Separate 1R scalp and 3R swing-target arms, cost-aware
+breakeven +1R and one-way trailing at +2R in the hybrid. Existing
+ExecutionEngine/ReservationBook control every hypothetical fill;
+no change to default strategy, no sizing increase and no authority.
+Deterministic matched quote-path test proves both exits and gap-side
+behavior, not profitability. Time caps explicitly unverified pending
+safe chronological settlement. [Frozen profile](research/2026-12-30-scalp-swing-hybrid-plan.md).
+Next: timed simulation lifecycle and independently preregistered
+data/replay before promotion; continue the 54-topic architecture
+crosswalk and remaining D0–D6 engineering/validation gates.
+v0.3.34: 1,131 full tests passed, five skipped; additional mirrored
+bearish test passed (11 focused profile tests). Compile, dependencies
+and wheel passed. Hosted CI pending.
