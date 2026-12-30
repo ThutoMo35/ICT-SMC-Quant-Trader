@@ -1005,3 +1005,25 @@ qualification, automatic promotion or order authority. Next M4.3 Act
 is a bounded, auditable recovery/challenger proposal using validated
 Check and existing self_improvement contracts, not deployment.
 Exact required hosted CI pending.
+
+## D5.4 / M6 — risk decisions at observation time (v0.3.41)
+
+On 30 December 2026 the three required workflows passed on `b0fe77c`.
+In a synthetic replay, a cancellation dated 12 seconds after the start
+released a risk hold at second 5. The ledger then accepted another
+reservation at second 6 while the first submission was still uncertain.
+
+The durable fixture ledger now uses only observations available at the
+decision time for fills, releases and settlements. A future update cannot
+clear uncertainty for new risk. Retries cannot read a later result. Replay
+refuses an applied transition that predates its supporting observation.
+Preserve such a journal for review and reproduce the fixture in a separate
+database from the original events in time order.
+
+All ten new cases failed on `b0fe77c`. Locally, 75 focused tests passed
+from source and the installed wheel. Six concurrent retries produced one
+release at second 12 in each cancellation and rejection scenario. The
+23-layer audit passed 456 checks. The full suite passed 1,245 tests and
+skipped Windows process discovery on Linux. Compilation and dependency
+checks passed. See PR #35 for hosted results. These tests cover simulated
+accounts only. Actual broker reconciliation in F15 remains open.

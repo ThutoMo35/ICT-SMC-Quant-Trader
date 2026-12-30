@@ -237,3 +237,118 @@ def test_no_rollover_real_account_invalid_snapshot_or_cross_account(tmp_path):
     with pytest.raises(ValueError):
         d.rollover_day(ACCOUNT,"bad",replace(observed,reserved_loss=False),midnight)
     assert d.status_fixture(ACCOUNT)==before
+
+
+def test_future_cancellation_cannot_release_an_unknown_submission(tmp_path):
+    path = tmp_path/"risk.db"
+    d = setup(path)
+    reserve(d, "i")
+    for seq, state in enumerate(("checking", "check_passed", "submission_started", "submission_unknown"), 1):
+        life(d, "i", seq, state)
+    life(d, "i", 5, "cancelled", sec=12, evidence={"reconciled_receipt": "fixture-clear"})
+    due = NOW + timedelta(seconds=12)
+    early = due - timedelta(microseconds=1)
+    before = d.status_fixture(ACCOUNT)
+    result = d.reconcile_fixture(ACCOUNT, "clear", "i", early)
+    assert result["status"] == "hold_retained" and not result["broker_execution_authorized"]
+    d = DurableFixtureRiskBook(path)
+    assert d.status_fixture(ACCOUNT) == before
+    assert before["snapshot"]["reserved_loss"] == 11 and before["snapshot"]["free_margin"] == 9980
+    assert reserve(d, "other", sec=11)["reasons"] == ["unresolved_lifecycle"]
+    release = d.reconcile_fixture(ACCOUNT, "clear", "i", due)
+    assert release["status"] == "applied" and not release["broker_execution_authorized"]
+    assert d.status_fixture(ACCOUNT)["snapshot"]["reserved_loss"] == 0
+    assert d.reconcile_fixture(ACCOUNT, "clear", "i", due) == release
+
+
+def test_preloaded_deals_only_reconcile_through_the_observed_instant(tmp_path):
+    path = tmp_path/"risk.db"
+    d = setup(path)
+    reserve(d, "i")
+    through_accept(d, "i")
+    life(d, "i", 5, "partially_filled", evidence={"deal_ticket":"1", "volume":4, "price":100, "cost":.1})
+    life(d, "i", 6, "filled", evidence={"deal_ticket":"2", "volume":6, "price":100, "cost":.1})
+    life(d, "i", 7, "partially_closed", evidence={"deal_ticket":"3", "volume":4, "price":99, "cost":.1})
+    life(d, "i", 8, "closed", evidence={"deal_ticket":"4", "volume":6, "price":99, "cost":.1})
+    for action, second, phase in (("fill", 6, "reserved"), ("settle", 8, "filled")):
+        due = NOW + timedelta(seconds=second)
+        before = d.status_fixture(ACCOUNT)
+        assert before["intents"] == {"i": phase}
+        assert before["snapshot"]["equity"] == 10000 and before["snapshot"]["reserved_loss"] == 11
+        early = d.reconcile_fixture(ACCOUNT, action, "i", due - timedelta(microseconds=1))
+        assert early["status"] == "hold_retained" and not early["broker_execution_authorized"]
+        d = DurableFixtureRiskBook(path)
+        assert d.status_fixture(ACCOUNT) == before
+        result = d.reconcile_fixture(ACCOUNT, action, "i", due)
+        assert result["status"] == "applied" and not result["broker_execution_authorized"]
+    assert result["result"] == pytest.approx(-10.4)
+    assert d.status_fixture(ACCOUNT)["snapshot"]["equity"] == pytest.approx(9989.6)
+    assert reserve(d, "larger", q=11, sec=9)["reasons"] == ["post_loss_size_increase"]
+
+
+def test_future_preparation_cannot_support_a_reservation(tmp_path):
+    d = setup(tmp_path/"risk.db")
+    life(d, "i", 0, "prepared", vol=10, sec=3)
+    due = NOW + timedelta(seconds=3)
+    result = d.reserve("early", "i", proposal(), series=SERIES, now=due - timedelta(microseconds=1))
+    assert result["status"] == "denied" and not result["broker_execution_authorized"]
+    assert d.status_fixture(ACCOUNT)["intents"] == {}
+    assert d.reserve("on-time", "i", proposal(), series=SERIES, now=due)["status"] == "applied"
+
+
+def test_future_acceptance_cannot_clear_another_intents_unknown_state(tmp_path):
+    d = setup(tmp_path/"risk.db")
+    reserve(d, "i")
+    for seq, state in enumerate(("checking", "check_passed", "submission_started", "submission_unknown"), 1):
+        life(d, "i", seq, state)
+    life(d, "i", 5, "broker_accepted", sec=10, evidence={"reconciled_receipt": "fixture-accepted"})
+    assert reserve(d, "j", sec=9)["reasons"] == ["unresolved_lifecycle"]
+    assert d.status_fixture(ACCOUNT)["intents"] == {"i": "reserved"}
+    assert d.reserve("retry", "j", proposal(), series=SERIES, now=NOW + timedelta(seconds=10))["status"] == "applied"
+
+
+@pytest.mark.parametrize("action", ["reserve", "release"])
+def test_backdated_retry_cannot_read_a_future_risk_result(tmp_path, action):
+    path = tmp_path/"risk.db"
+    d = setup(path)
+    reserve(d, "i")
+    through_accept(d, "i")
+    life(d, "i", 5, "cancelled")
+    d.reconcile_fixture(ACCOUNT, "clear", "i", NOW + timedelta(seconds=5))
+    d = DurableFixtureRiskBook(path)
+    before = d.status_fixture(ACCOUNT)
+    with pytest.raises(ValueError, match="clock regressed"):
+        if action == "reserve":
+            d.reserve("risk-i", "i", proposal(), series=SERIES, now=NOW)
+        else:
+            d.reconcile_fixture(ACCOUNT, "clear", "i", NOW + timedelta(seconds=4))
+    assert d.status_fixture(ACCOUNT) == before
+
+
+@pytest.mark.parametrize("action", ["reserve", "release", "fill", "settle"])
+def test_restart_refuses_historical_transition_that_predates_its_proof(tmp_path, action):
+    path = tmp_path/"risk.db"
+    d = setup(path)
+    life(d, "i", 0, "prepared", vol=10, sec=1)
+    d.reserve("reserve", "i", proposal(), series=SERIES, now=NOW + timedelta(seconds=1))
+    if action != "reserve":
+        through_accept(d, "i")
+        if action == "release":
+            life(d, "i", 5, "cancelled")
+            d.reconcile_fixture(ACCOUNT, "release", "i", NOW + timedelta(seconds=5))
+        else:
+            life(d, "i", 5, "filled", evidence={"deal_ticket":"1", "volume":10, "price":100, "cost":0})
+            d.reconcile_fixture(ACCOUNT, "fill", "i", NOW + timedelta(seconds=5))
+            if action == "settle":
+                life(d, "i", 6, "closed", evidence={"deal_ticket":"2", "volume":10, "price":101, "cost":0})
+                d.reconcile_fixture(ACCOUNT, "settle", "i", NOW + timedelta(seconds=6))
+    # Recreate a pre-fix journal with an otherwise valid, premature decision.
+    stamp = NOW + timedelta(seconds={"reserve":0, "release":4, "fill":4, "settle":5}[action])
+    with d._transaction() as db:
+        db.execute("UPDATE fixture_risk_events SET observed_at=? WHERE event_id=?",
+                   (stamp.isoformat(timespec="microseconds"), action))
+    d = DurableFixtureRiskBook(path)
+    with pytest.raises(ValueError, match="lifecycle evidence"):
+        d.status_fixture(ACCOUNT)
+    with pytest.raises(ValueError, match="lifecycle evidence"):
+        reserve(d, "j", sec=6)

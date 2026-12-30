@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from dataclasses import asdict, replace
 from datetime import datetime, timedelta, timezone
+from itertools import takewhile
+import json
 from math import isfinite
 from typing import Any
 
@@ -17,6 +19,27 @@ from .risk_boundary import Limits, Proposal, Snapshot
 
 # Existing paper policy ceilings; a fixture cannot loosen them.
 MAX_LIMITS = Limits(.005, .015, .05, 1., 30.)
+
+# The first complete observation that can support each applied risk event.
+_PROOF_ACTION = {
+    "prepared": "reserve", "filled": "fill", "closed": "settle",
+    "check_rejected": "release", "broker_rejected": "release", "cancelled": "release",
+}
+
+
+def _observed(row):
+    stamp = json.loads(row["body"])["observed_at"]
+    at = datetime.fromisoformat(stamp)
+    if _utc(at) != stamp:
+        raise ValueError("invalid lifecycle evidence time")
+    return at
+
+
+def _outcome_at(row, now):
+    # An exact retry can read its own result, but never before it was recorded.
+    if now < datetime.fromisoformat(row["observed_at"]):
+        raise ValueError("risk event clock regressed")
+    return json.loads(row["outcome"])
 
 
 def _one_fixture(account: str) -> str:
@@ -60,7 +83,25 @@ class DurableFixtureRiskBook(DemoLedger):
 
     @staticmethod
     def _events(db, account):
-        return db.execute("SELECT * FROM fixture_risk_events WHERE account_id=? ORDER BY seq", (account,)).fetchall()
+        rows = db.execute("SELECT * FROM fixture_risk_events WHERE account_id=? ORDER BY seq", (account,)).fetchall()
+        # Older journals could have freed a hold using a future cancellation
+        # or close. Check the time of each supporting transition before
+        # replaying the journal or returning an idempotent result.
+        required = {}
+        for row in rows:
+            if row["action"] in _PROOF_ACTION.values() and json.loads(row["outcome"])["status"] == "applied":
+                intent = json.loads(row["request"])["params"]["intent"]
+                required[intent, row["action"]] = datetime.fromisoformat(row["observed_at"])
+        if required:
+            for event in db.execute("SELECT intent_id,state,body FROM demo_lifecycle_events WHERE account_id=?", (account,)):
+                key = (event["intent_id"], _PROOF_ACTION.get(event["state"]))
+                if key in required and _observed(event) <= required[key]:
+                    del required[key]
+                    if not required:
+                        break
+            if required:
+                raise ValueError("risk journal lacks timely lifecycle evidence")
+        return rows
 
     @staticmethod
     def _find_lifecycle(db, account, intent):
@@ -72,13 +113,12 @@ class DurableFixtureRiskBook(DemoLedger):
                    (account, len(rows)+1, event_id, action, _utc(now), _json(request), _json(outcome)))
 
     @staticmethod
-    def _prior(rows, event_id, action, request):
+    def _prior(rows, event_id, action, request, now):
         for row in rows:
             if row["event_id"] == event_id:
                 if row["action"] != action or row["request"] != _json(request):
                     raise ValueError("conflicting risk idempotency key")
-                import json
-                return json.loads(row["outcome"])
+                return _outcome_at(row, now)
         return None
 
     @staticmethod
@@ -110,7 +150,6 @@ class DurableFixtureRiskBook(DemoLedger):
         raise ValueError("unknown persisted risk event")
 
     def _replay(self, rows):
-        import json
         if not rows:
             raise ValueError("fixture baseline not established")
         first = rows[0]
@@ -162,7 +201,7 @@ class DurableFixtureRiskBook(DemoLedger):
         out = {"status":"seeded","fixture_only":True,"broker_execution_authorized":False}
         with self._transaction() as db:
             rows = self._events(db,account)
-            prior = self._prior(rows,event_id,"seed",req)
+            prior = self._prior(rows,event_id,"seed",req,stamp)
             if prior is not None:
                 return prior
             if rows:
@@ -177,7 +216,7 @@ class DurableFixtureRiskBook(DemoLedger):
         req = {"mode":"FIXTURE_ONLY","params":params}
         with self._transaction() as db:
             rows = self._events(db,account)
-            prior = self._prior(rows,event_id,action,req)
+            prior = self._prior(rows,event_id,action,req,now)
             if prior is not None:
                 return prior
             book, day, intents = self._replay(rows)
@@ -229,9 +268,8 @@ class DurableFixtureRiskBook(DemoLedger):
                 _number(value,minimum=0)
         def gate(db,book,intents):
             rows=self._find_lifecycle(db,account,intent)
-            if not rows or rows[-1]["state"]!="prepared":
+            if not rows or rows[-1]["state"]!="prepared" or _observed(rows[-1])>now:
                 return "fixture_intent_not_prepared"
-            import json
             evidence=json.loads(rows[0]["body"])["evidence"]
             if evidence.get("requested_volume")!=proposal.quantity:
                 return "intent_quantity_mismatch"
@@ -239,7 +277,9 @@ class DurableFixtureRiskBook(DemoLedger):
             for key,state in intents.items():
                 if state in ("reserved","filled"):
                     life=self._find_lifecycle(db,account,key)
-                    if not life or life[-1]["state"] in ("submission_started","submission_unknown","check_unknown","partially_filled","partially_closed","closed","cancelled","broker_rejected","check_rejected") or (state=="reserved" and life[-1]["state"]=="filled"):
+                    if not life or _observed(life[-1]) > now:
+                        return "unresolved_lifecycle"
+                    if life[-1]["state"] in ("submission_started","submission_unknown","check_unknown","partially_filled","partially_closed","closed","cancelled","broker_rejected","check_rejected") or (state=="reserved" and life[-1]["state"]=="filled"):
                         return "unresolved_lifecycle"
             return None
         params={"intent":intent,"proposal":asdict(proposal),"series":list(series)}
@@ -265,7 +305,6 @@ class DurableFixtureRiskBook(DemoLedger):
                   observed.reserved_loss,observed.gross_notional,observed.free_margin):
             _number(v,minimum=0)
         def gate(db,book,intents):
-            import json
             # Latest exact intent state under the same writer transaction.
             rows=db.execute("""SELECT d.* FROM demo_lifecycle_events d WHERE d.account_id=?
                 AND d.seq=(SELECT MAX(e.seq) FROM demo_lifecycle_events e
@@ -274,7 +313,7 @@ class DurableFixtureRiskBook(DemoLedger):
             for row in rows:
                 phase=intents.get(row["intent_id"])
                 state=row["state"]
-                at=datetime.fromisoformat(json.loads(row["body"])["observed_at"])
+                at=_observed(row)
                 if (at>now or phase in ("reserved","filled")
                         or state not in ("prepared","check_rejected","broker_rejected","cancelled","closed")
                         or (state=="closed" and phase!="settled")):
@@ -284,7 +323,6 @@ class DurableFixtureRiskBook(DemoLedger):
 
     @staticmethod
     def _deal_price(rows, state_set):
-        import json
         selected=[json.loads(r["body"])["evidence"] for r in rows if r["state"] in state_set]
         if not selected:
             raise ValueError("verified fixture deal prices missing")
@@ -299,20 +337,26 @@ class DurableFixtureRiskBook(DemoLedger):
     def reconcile_fixture(self, account, event_id,intent,now):
         """Apply only complete terminal fixture evidence. Unknown/partial holds stay reserved."""
         account=_one_fixture(account)
+        _utc(now)
         with self._transaction() as db:
-            rows=self._find_lifecycle(db,account,intent)
             risk=self._events(db,account)
-            book,day,intents=self._replay(risk)
-            import json
+            _, _, intents = self._replay(risk)
             for old in risk:
                 if old["event_id"]==event_id:
                     params=json.loads(old["request"]).get("params",{})
                     if old["action"] not in ("fill","release","settle") or params.get("intent")!=intent:
                         raise ValueError("conflicting risk idempotency key")
-                    return json.loads(old["outcome"])
+                    return _outcome_at(old, now)
+            if now < datetime.fromisoformat(risk[-1]["observed_at"]):
+                raise ValueError("risk event clock regressed")
+            rows=self._find_lifecycle(db,account,intent)
             if not rows or intent not in intents:
                 return {"status":"denied","reasons":["reservation_or_lifecycle_missing"],"broker_execution_authorized":False}
-            state=rows[-1]["state"]
+            # Keep the full revision for the writer-lock recheck. Only the
+            # observed prefix may determine a phase, weighted price or cost.
+            last_id=rows[-1]["event_id"]
+            rows = list(takewhile(lambda row: _observed(row) <= now, rows))
+            state = rows[-1]["state"] if rows else None
             phase=intents[intent]
             if phase=="reserved" and state in {"check_rejected","broker_rejected","cancelled"}:
                 action="release";params={"intent":intent}
@@ -325,7 +369,6 @@ class DurableFixtureRiskBook(DemoLedger):
                 action="settle";params={"intent":intent,"price":price,"cost":entry_cost+exit_cost}
             else:
                 return {"status":"hold_retained","reason":"fixture lifecycle not complete","broker_execution_authorized":False}
-            last_id=rows[-1]["event_id"]
         # Recheck proof and current risk projection under the same writer lock as append.
         def gate(db,book,intents):
             current=self._find_lifecycle(db,account,intent)
