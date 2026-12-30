@@ -3,7 +3,8 @@ export const modes=["PAPER_SIMULATION","HISTORICAL_REPLAY","PROSPECTIVE_PAPER","
 type Mode=typeof modes[number];
 const scopeStrings=["cohort_id","account_scope","strategy","strategy_version","configuration_id","python_source_sha256","model_version","instrument","venue","timeframe","side","session","regime","setup_type","account_currency","quote_currency"] as const;
 type Scope=Record<typeof scopeStrings[number],string>&{evidence_mode:Mode;horizon_bars:number};
-export type PaperGroup={scope:Scope;scope_id:string;comparison_id:string;decision_count:number;closed_count:number;unresolved_count:number;wins:number;losses:number;breakeven:number;net_pnl:number|null;gross_pnl:number|null;fixed_cost:number|null;win_rate:number|null;profit_factor:number|null;profit_factor_status:string;expectancy:number|null;first_decision_utc:string;last_decision_utc:string;first_exit_utc:string|null;last_exit_utc:string|null;max_drawdown:null;sharpe:null;sortino:null;calmar:null;path_metrics_reason:string};
+type ExitTiming={exit_reason_counts?:{stop_exit:number;target_exit:number;time_exit:number};capped_closed_count?:number;delayed_capped_exit_count?:number;max_observed_holding_seconds?:number|null;max_exit_after_deadline_seconds?:number|null};
+export type PaperGroup=ExitTiming&{scope:Scope;scope_id:string;comparison_id:string;decision_count:number;closed_count:number;unresolved_count:number;wins:number;losses:number;breakeven:number;net_pnl:number|null;gross_pnl:number|null;fixed_cost:number|null;win_rate:number|null;profit_factor:number|null;profit_factor_status:string;expectancy:number|null;first_decision_utc:string;last_decision_utc:string;first_exit_utc:string|null;last_exit_utc:string|null;max_drawdown:null;sharpe:null;sortino:null;calmar:null;path_metrics_reason:string};
 export type PaperReport={groups:PaperGroup[];decision_count:number;actual_broker_fill_verified:false;execution_authorized:false;evidence_type:"local_simulation_unattested"};
 const finite=(v:unknown):v is number=>typeof v==="number"&&Number.isFinite(v);
 const count=(v:unknown):v is number=>finite(v)&&Number.isSafeInteger(v)&&v>=0;
@@ -55,8 +56,21 @@ export function projectPaperReport(input:unknown):PaperReport{
    if(g.losses>0?g.profit_factor_status!=="FINITE"||!finite(g.profit_factor)||g.profit_factor<0:
       g.profit_factor!==null||g.profit_factor_status!==(g.wins>0?"NO_LOSSES":"NO_WINS_OR_LOSSES"))return failure();
   }
+  // Older backends may omit the optional elapsed-cap projection. If any
+  // timing field is supplied, require the complete coherent group.
+  const timingKeys=["exit_reason_counts","capped_closed_count","delayed_capped_exit_count","max_observed_holding_seconds","max_exit_after_deadline_seconds"] as const;
+  let timing:ExitTiming={};
+  if(timingKeys.some(k=>Object.hasOwn(g,k))){
+   const c=g.exit_reason_counts,n=g.capped_closed_count,l=g.delayed_capped_exit_count,h=g.max_observed_holding_seconds,d=g.max_exit_after_deadline_seconds;
+   if(!timingKeys.every(k=>Object.hasOwn(g,k))||!c||typeof c!=="object"||
+      ![c.stop_exit,c.target_exit,c.time_exit].every(count)||c.stop_exit+c.target_exit+c.time_exit!==g.closed_count||
+      !count(n)||!count(l)||n>g.closed_count||l>n||c.time_exit>n)return failure();
+   if(n===0?(h!==null||d!==null):(!finite(h)||h<=0||!finite(d)||d<0||d>h||(l===0?d!==0:d<=0)))return failure();
+   timing={exit_reason_counts:{stop_exit:c.stop_exit,target_exit:c.target_exit,time_exit:c.time_exit},
+     capped_closed_count:n,delayed_capped_exit_count:l,max_observed_holding_seconds:h,max_exit_after_deadline_seconds:d};
+  }
   total+=g.decision_count;
-  return {scope,scope_id:g.scope_id,comparison_id:g.comparison_id,decision_count:g.decision_count,closed_count:g.closed_count,
+  return {...timing,scope,scope_id:g.scope_id,comparison_id:g.comparison_id,decision_count:g.decision_count,closed_count:g.closed_count,
     unresolved_count:g.unresolved_count,wins:g.wins,losses:g.losses,breakeven:g.breakeven,net_pnl:g.net_pnl,gross_pnl:g.gross_pnl,
     fixed_cost:g.fixed_cost,win_rate:g.win_rate,profit_factor:g.profit_factor,profit_factor_status:g.profit_factor_status,
     expectancy:g.expectancy,first_decision_utc:g.first_decision_utc,last_decision_utc:g.last_decision_utc,

@@ -13,7 +13,7 @@ from .contracts import MarketBar
 from .currency import convert
 from .crt_orb import h4_m15_context
 from .directional_intelligence import decide
-from .execution_engine import ExecutionEngine, Intent
+from .execution_engine import ExecutionEngine, Intent, valid_max_holding_seconds
 from .entry_context import entry_context, validate_zone_entry
 from .integrated_research import assess
 from .internal_intelligence import ForecastScope, ModelEstimate, fx_friction_review
@@ -105,10 +105,18 @@ class UnifiedRuntime:
 
     def cycle(self, adapter, bars, *, now, forecast, rates, proposal, target,
               loss_history=(), cost_bps=6, version="paper-v1", directional_context=None,
-              trailing_distance=None, breakeven_after=None, trailing_activation=None, trailing_step=None, horizon_bars=1, h4_reference=None, higher_timeframes=None, require_top_down=False, require_valid_zone=False, trusted_intelligence_sources=(), session_matrix=None, require_session_affinity=False, reference_feed=(), require_crosscheck=False, primary_market=None, reference_market=None, crosscheck_tolerance_bps=5, reference_timestamp_verified=False, footprint_trades=(), footprint_window=None, footprint_bin=None, footprint_window_complete=False, require_footprint=False, m1_bars=(), require_precision_entry=False, macro_calendar=None, require_macro_evidence=False, strategy_rule=None, require_day_affinity=False, day_discovery=None, day_evaluation=None, require_pd_array=False, require_ote=False, model_pool_history=None, fx_friction=None, require_fx_model_review=False, require_entropy_review=False, max_normalized_entropy=.8, max_normalized_disagreement=.1):
+              trailing_distance=None, breakeven_after=None, trailing_activation=None, trailing_step=None, max_holding_seconds=None, horizon_bars=1, h4_reference=None, higher_timeframes=None, require_top_down=False, require_valid_zone=False, trusted_intelligence_sources=(), session_matrix=None, require_session_affinity=False, reference_feed=(), require_crosscheck=False, primary_market=None, reference_market=None, crosscheck_tolerance_bps=5, reference_timestamp_verified=False, footprint_trades=(), footprint_window=None, footprint_bin=None, footprint_window_complete=False, require_footprint=False, m1_bars=(), require_precision_entry=False, macro_calendar=None, require_macro_evidence=False, strategy_rule=None, require_day_affinity=False, day_discovery=None, day_evaluation=None, require_pd_array=False, require_ote=False, model_pool_history=None, fx_friction=None, require_fx_model_review=False, require_entropy_review=False, max_normalized_entropy=.8, max_normalized_disagreement=.1):
         if (now.utcoffset() != timedelta(0) or (self.last is not None and now <= self.last)
                 or (self._last_quote is not None and now < self._last_quote)):
             raise ValueError("nonmonotonic decision clock")
+        if not valid_max_holding_seconds(max_holding_seconds):
+            raise ValueError("invalid simulation holding period")
+        protection=dict(trailing_distance=trailing_distance,breakeven_after=breakeven_after,
+                        trailing_activation=trailing_activation,trailing_step=trailing_step)
+        # Preserve legacy receipt schema and policy identity when no cap is
+        # requested. Capped runs have their own configuration identity.
+        if max_holding_seconds is not None:
+            protection["max_holding_seconds"]=max_holding_seconds
         bars = tuple(bars)
         if not bars or any(not isinstance(b, MarketBar) or
                            (b.instrument, b.venue) != (self.instrument, self.venue) for b in bars):
@@ -147,8 +155,7 @@ class UnifiedRuntime:
                         risk_limits=asdict(self.book._limits),max_spread=self.engine._max_spread,
                         simulator_fixed_round_trip_cost=self.engine._cost,quote_currency=self.quote_currency,
                         account_currency=self.account_currency,
-                        protection=dict(trailing_distance=trailing_distance,breakeven_after=breakeven_after,
-                            trailing_activation=trailing_activation,trailing_step=trailing_step),
+                        protection=dict(protection),
                         required_gates=dict(top_down=require_top_down,valid_zone=require_valid_zone,session=require_session_affinity,
                             crosscheck=require_crosscheck,footprint=require_footprint,precision=require_precision_entry,
                             macro=require_macro_evidence,weekday=require_day_affinity,pd=require_pd_array,ote=require_ote,
@@ -365,8 +372,7 @@ class UnifiedRuntime:
                 python_source_sha256=attribution.python_source_sha256(),strategy=strategy,cost_bps=cost_bps,
                 risk_limits=asdict(self.book._limits),max_spread=self.engine._max_spread,
                 simulator_fixed_round_trip_cost=self.engine._cost,quote_currency=self.quote_currency,
-                account_currency=self.account_currency,protection=dict(trailing_distance=trailing_distance,
-                    breakeven_after=breakeven_after,trailing_activation=trailing_activation,trailing_step=trailing_step),
+                account_currency=self.account_currency,protection=dict(protection),
                 required_gates=dict(top_down=require_top_down,valid_zone=require_valid_zone,session=require_session_affinity,
                     crosscheck=require_crosscheck,footprint=require_footprint,precision=require_precision_entry,
                     macro=require_macro_evidence,weekday=require_day_affinity,pd=require_pd_array,ote=require_ote,
@@ -418,7 +424,8 @@ class UnifiedRuntime:
         p = replace(proposal, fx_to_account=fx)
         intent = Intent(oid, p, self.instrument, self.venue, version, oid, "limit", target,
                         now, now + timedelta(minutes=1), trailing_distance=trailing_distance,
-                        breakeven_after=breakeven_after, trailing_activation=trailing_activation, trailing_step=trailing_step)
+                        breakeven_after=breakeven_after, trailing_activation=trailing_activation, trailing_step=trailing_step,
+                        max_holding_seconds=max_holding_seconds)
         equity = self.book.snapshot.equity
         try:
             receipt=attribution.decision_receipt(key=key,candidate=candidate,bars=bars,members=members,now=now,

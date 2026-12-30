@@ -2,8 +2,8 @@
 
 No broker interface or strategy promotion. An independent ReservationBook
 must accept every Intent; no sizing, exposure increase or stop relaxation.
-Elapsed holding deadlines are part of the trial contract but are not yet
-enforced by ExecutionEngine; complete historical/forward replay remains a gate.
+Elapsed holding deadlines are enforced on observed simulator quotes;
+complete historical/forward replay, carry and durable recovery remain gates.
 """
 from __future__ import annotations
 from dataclasses import dataclass, asdict
@@ -16,7 +16,7 @@ from .risk_boundary import Proposal
 from .execution_engine import Intent
 from .structure_context import precision_entry_context
 
-VERSION="ict-smc-scalp-swing-shadow-v1"
+VERSION="ict-smc-scalp-swing-shadow-v2"
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,7 +29,7 @@ class HybridTrial:
     initial_price_risk: float
     scalp_max_hold_seconds: int = 1800
     hybrid_max_hold_seconds: int = 172800
-    time_exit_verified: bool = False
+    time_exit_verified: bool = True
     execution_authorized: bool = False
 
 
@@ -78,10 +78,13 @@ def simulation_intent(trial,policy,order_id):
     """Build one existing simulator intent; caller runs arms in separate books.
 
     This helper is intentionally not a broker or live-trading route.
-    No forecast/strategy approval or verified holding-time exit is implied.
+    No forecast/strategy approval or broker holding-time guarantee is implied.
     """
     if type(trial) is not HybridTrial or policy not in ("scalp","hybrid") or not isinstance(order_id,str) or not order_id.strip():
         raise ValueError("invalid simulated hybrid trial")
+    if (trial.scalp_max_hold_seconds!=1800 or trial.hybrid_max_hold_seconds!=172800
+            or trial.execution_authorized is not False or trial.time_exit_verified is not True):
+        raise ValueError("unbound hybrid holding policy")
     p=trial.proposal;d=1 if p.side=="buy" else -1
     r=trial.initial_price_risk
     swing=policy=="hybrid"
@@ -91,4 +94,5 @@ def simulation_intent(trial,policy,order_id):
                   trailing_distance=r if swing else None,
                   breakeven_after=r if swing else None,
                   trailing_activation=2*r if swing else None,
-                  trailing_step=.1*r if swing else None)
+                  trailing_step=.1*r if swing else None,
+                  max_holding_seconds=trial.hybrid_max_hold_seconds if swing else trial.scalp_max_hold_seconds)

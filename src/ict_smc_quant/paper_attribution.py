@@ -1,6 +1,6 @@
 """Canonical decision/outcome evidence for non-routing paper simulations."""
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from functools import lru_cache
 import hashlib
 import json
@@ -78,10 +78,33 @@ def decision_receipt(*, key, candidate, bars, members, now, policy, proposal, ta
     return seal(body)
 
 
+def _holding_cap(policy):
+    from .execution_engine import valid_max_holding_seconds
+    protection=policy.get("protection",{})
+    if not isinstance(protection,dict):
+        raise ValueError("invalid simulation protection policy")
+    cap=protection.get("max_holding_seconds")
+    if not valid_max_holding_seconds(cap):
+        raise ValueError("invalid simulation holding period")
+    return cap
+
+
 def outcome_receipt(decision_json, fill, exit_event):
     d=json.loads(decision_json)
     if fill.order_id!=d["setup_id"] or exit_event.order_id!=fill.order_id or not fill.at<exit_event.at:
         raise ValueError("unmatched simulation event")
+    cap=_holding_cap(d["policy"])
+    elapsed=(exit_event.at-fill.at).total_seconds()
+    if exit_event.state not in ("stop_exit","target_exit","time_exit"):
+        raise ValueError("unknown simulator exit")
+    if exit_event.state=="time_exit" and (cap is None or elapsed<cap):
+        raise ValueError("timed exit before the bound deadline")
+    # Legacy outcomes omit elapsed-cap fields entirely. Capped outcomes
+    # bind the exact fill-based deadline and any missing-quote delay.
+    holding={} if cap is None else dict(
+        holding_deadline=fill.at+timedelta(seconds=cap),
+        holding_duration_seconds=elapsed,
+        exit_after_deadline_seconds=max(0.,elapsed-cap))
     p=d["proposal"];units=p["quantity"]*p["multiplier"]*p["fx_to_account"]
     gross=(1 if p["side"]=="buy" else -1)*(exit_event.price-fill.price)*units
     net=exit_event.net_pnl;cost=d["simulator_fixed_round_trip_cost"]
@@ -91,7 +114,7 @@ def outcome_receipt(decision_json, fill, exit_event):
     fields=("evidence_mode","cohort_id","account_scope","strategy","strategy_version","configuration_id",
             "python_source_sha256","model_version","instrument","venue","timeframe","side","session",
             "regime","setup_type","setup_id","horizon_bars","primary_bars_sha256")
-    return seal({**{k:d[k] for k in fields}, "kind":"paper_outcome","schema":"paper-attribution-v1",
+    return seal({**{k:d[k] for k in fields}, **holding, "kind":"paper_outcome","schema":"paper-attribution-v1",
         "decision_receipt_id":d["receipt_id"],"issued_at":d["issued_at"],
         "account_currency":d["policy"]["account_currency"],"quote_currency":d["policy"]["quote_currency"],
         "simulated_fill_at":fill.at,"simulated_exit_at":exit_event.at,
@@ -158,6 +181,7 @@ def verify_decision(receipt):
             if not re.fullmatch(r"[0-9a-f]{64}",receipt[k]):
                 raise ValueError("invalid evidence digest")
         p=receipt["proposal"]; policy=receipt["policy"]
+        _holding_cap(policy)
         if (set(p)!={"side","entry","stop","quantity","multiplier","fx_to_account","cost_and_gap_reserve","required_margin"}
             or p["side"]!=receipt["side"] or p["side"] not in ("buy","sell")
             or receipt["configuration_id"]!=digest(policy) or receipt["model_artifact_verified"] is not False
@@ -194,7 +218,7 @@ def verify_outcome(receipt,decision):
         parent=verify_decision(decision)
         if not _time(decision["issued_at"])<_time(receipt["simulated_fill_at"])<_time(receipt["simulated_exit_at"]):
             raise ValueError("invalid paper outcome chronology")
-        if receipt["exit_reason"] not in ("stop_exit","target_exit"):
+        if receipt["exit_reason"] not in ("stop_exit","target_exit","time_exit"):
             raise ValueError("not a settled protective exit")
         fill=SimpleNamespace(order_id=decision["setup_id"],at=_time(receipt["simulated_fill_at"]),
             price=_number(receipt["simulated_entry_price"],positive=True),

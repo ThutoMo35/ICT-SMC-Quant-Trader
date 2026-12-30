@@ -294,7 +294,14 @@ class TelemetryStore:
                     raise ValueError("non-finite paper aggregates")
             except OverflowError as exc:
                 raise ValueError("non-finite paper aggregates") from exc
+            capped=[o for o in outcomes if "holding_deadline" in o]
+            exit_counts={reason:sum(o["exit_reason"]==reason for o in outcomes)
+                         for reason in ("stop_exit","target_exit","time_exit")}
             reports.append(dict(group,closed_count=n,unresolved_count=group["decision_count"]-n,
+                exit_reason_counts=exit_counts,capped_closed_count=len(capped),
+                delayed_capped_exit_count=sum(o["exit_after_deadline_seconds"]>0 for o in capped),
+                max_observed_holding_seconds=max((o["holding_duration_seconds"] for o in capped),default=None),
+                max_exit_after_deadline_seconds=max((o["exit_after_deadline_seconds"] for o in capped),default=None),
                 first_exit_utc=min((o["simulated_exit_at"] for o in outcomes),default=None),
                 last_exit_utc=max((o["simulated_exit_at"] for o in outcomes),default=None),
                 wins=len(wins),losses=len(losses),breakeven=n-len(wins)-len(losses),

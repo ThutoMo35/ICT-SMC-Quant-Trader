@@ -41,6 +41,11 @@ export default function PaperPerformancePanel(){
       <p>Decisions: {g.first_decision_utc} to {g.last_decision_utc} · Exits: {g.first_exit_utc??"Unavailable"} to {g.last_exit_utc??"Unavailable"}</p>
       <dl><dt>Recorded decisions / closed / unresolved</dt><dd>{g.decision_count} / {g.closed_count} / {g.unresolved_count}</dd>
        <dt>Wins / losses / breakeven</dt><dd>{g.wins} / {g.losses} / {g.breakeven}</dd>
+       {g.exit_reason_counts&&<><dt>Stop / target / time exits</dt><dd>{g.exit_reason_counts.stop_exit} / {g.exit_reason_counts.target_exit} / {g.exit_reason_counts.time_exit}</dd>
+        <dt>Capped closed / delayed exits</dt><dd>{g.capped_closed_count} / {g.delayed_capped_exit_count}</dd>
+        <dt>Maximum observed capped hold</dt><dd>{g.max_observed_holding_seconds==null?"Unavailable":g.max_observed_holding_seconds.toFixed(2)+" s"}</dd>
+        <dt>Maximum deadline delay</dt><dd>{g.max_exit_after_deadline_seconds==null?"Unavailable":g.max_exit_after_deadline_seconds.toFixed(2)+" s"}</dd></>}
+
        <dt>Win rate</dt><dd>{g.win_rate===null?"Unavailable":(g.win_rate*100).toFixed(2)+"%"}</dd>
        <dt>Simulated gross P&L</dt><dd>{fmt(g.gross_pnl)} {s.account_currency}</dd>
        <dt>Reported fixed round-trip cost</dt><dd>{fmt(g.fixed_cost)} {s.account_currency}</dd>

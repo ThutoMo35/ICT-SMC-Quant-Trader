@@ -96,6 +96,13 @@ def main():
         from test_paper_receipt_attribution import model
         from test_unified_runtime import T,STEP,candles,cycle,runtime,forbidden
         from ict_smc_quant.unified_runtime import UnifiedRuntime
+        # A real simulator time exit with a delayed observation. Not a broker fill.
+        from ict_smc_quant.order_simulation import Quote
+        timed=with_store(state.telemetry,"PAPER_SIMULATION","timed-fixture")
+        assert cycle(timed,forecast=model("v1"),max_holding_seconds=2)["status"]=="paper_pending"
+        timed.on_quote(Quote(T+timedelta(seconds=1),98.9,99))
+        out=timed.on_quote(Quote(T+timedelta(seconds=5),99.3,99.4))
+        assert out["paper_outcome_receipts"][0]["exit_reason"]=="time_exit"
         coverage=with_store(state.telemetry,"PROSPECTIVE_PAPER","coverage-fixture")
         cycle(coverage,bars=candles(None),forecast=forbidden)
         cycle(coverage,bars=candles(at=T+STEP),at=T+STEP,forecast=lambda *_:[])

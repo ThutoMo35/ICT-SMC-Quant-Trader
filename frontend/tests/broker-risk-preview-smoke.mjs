@@ -105,7 +105,7 @@ try{
  await dialog.getByRole('button',{name:'Close menu'}).click();
  await nav.getByRole('button',{name:/^Portfolio/}).click();
  const paper=dialog.getByRole('region',{name:'Persistent paper performance'});
- await paper.getByText('4 recorded decisions across 4 exact scopes.',{exact:false}).waitFor();
+ await paper.getByText('5 recorded decisions across 5 exact scopes.',{exact:false}).waitFor();
  const matched=paper.getByRole('region',{name:'Paper cohort matched-fixture'});
  await matched.getByText(/Matched declared scope across modes/).waitFor();
  for(const mode of ['Historical replay','Prospective paper','Hybrid forward']){
@@ -113,11 +113,22 @@ try{
   await modeRegion.getByText('39.00 USD',{exact:true}).first().waitFor();
   await modeRegion.getByText('Undefined: no losing episodes').waitFor();
  }
+ const timed=paper.getByRole('region',{name:'Paper cohort timed-fixture'});
+ await timed.getByText('0 / 0 / 1',{exact:true}).waitFor();
+ await timed.getByText('4.00 s',{exact:true}).first().waitFor();
+ await timed.getByText('2.00 s',{exact:true}).first().waitFor();
  const unresolved=paper.getByRole('region',{name:'Paper cohort unresolved-fixture'});
  await unresolved.getByText('1 / 0 / 1',{exact:true}).waitFor();
  const paperResponse=await page.request.get('http://127.0.0.1:8766/api/telemetry/paper-performance');
  const paperData=await paperResponse.json();
- if(!paperResponse.ok()||paperData.decision_count!==4||paperData.execution_authorized!==false||paperData.groups.some(g=>'proposal' in g||'receipt_json' in g))throw Error('Paper scorecard projection invalid');
+ if(!paperResponse.ok()||paperData.decision_count!==5||paperData.execution_authorized!==false||paperData.groups.some(g=>'proposal' in g||'receipt_json' in g))throw Error('Paper scorecard projection invalid');
+ const picked=paperData.groups.find(g=>g.scope.cohort_id==='timed-fixture');
+ if(picked.exit_reason_counts.time_exit!==1||picked.max_exit_after_deadline_seconds!==2||picked.capped_closed_count!==1)throw Error('Timed exit projection missing');
+ const corruptTiming=structuredClone(paperData);corruptTiming.groups.find(g=>g.scope.cohort_id==='timed-fixture').exit_reason_counts.time_exit=2;
+ await page.route('**/api/telemetry/paper-performance',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(corruptTiming)}));
+ await paper.getByRole('button',{name:'Refresh paper scorecards'}).click();
+ await paper.getByRole('alert').waitFor();
+ await page.unroute('**/api/telemetry/paper-performance');
  if((await page.request.get('http://127.0.0.1:8766/api/telemetry/paper-performance?unexpected=1')).status()!==400)throw Error('Unexpected paper filter accepted');
  await page.route('**/api/telemetry/paper-performance',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({...paperData,decision_count:99})}));
  await paper.getByRole('button',{name:'Refresh paper scorecards'}).click();
@@ -128,7 +139,7 @@ try{
  await matched.getByText(/Matched declared scope across modes/).waitFor();
  console.log('Paper ledger browser projection: matching, undefined metrics, unresolved outcomes and invalid refresh passed.');
  const coverage=dialog.getByRole('region',{name:'Paper decision coverage'});
- await coverage.getByText(/8 recorded evaluations across/).waitFor();
+ await coverage.getByText(/9 recorded evaluations across/).waitFor();
  await coverage.getByText('Observed scan: no setup',{exact:true}).waitFor();
  await coverage.getByText('Forecast returned no models',{exact:true}).waitFor();
  await coverage.getByText('Stale completed bars',{exact:true}).waitFor();
@@ -136,17 +147,17 @@ try{
  const coverageURL='http://127.0.0.1:8766/api/telemetry/paper-coverage';
  const coverResponse=await page.request.get(coverageURL);
  const coverData=await coverResponse.json();
- if(!coverResponse.ok()||coverData.attempt_count!==8||coverData.missed_opportunity_profit!==null||coverData.execution_authorized!==false||coverData.groups.some(g=>'policy' in g||'receipt_json' in g))throw Error('Paper coverage projection invalid');
- if(coverData.groups.reduce((n,g)=>n+g.accepted_intents,0)!==4||coverData.groups.reduce((n,g)=>n+g.risk_rejections,0)!==1)throw Error('Coverage counts mismatch');
+ if(!coverResponse.ok()||coverData.attempt_count!==9||coverData.missed_opportunity_profit!==null||coverData.execution_authorized!==false||coverData.groups.some(g=>'policy' in g||'receipt_json' in g))throw Error('Paper coverage projection invalid');
+ if(coverData.groups.reduce((n,g)=>n+g.accepted_intents,0)!==5||coverData.groups.reduce((n,g)=>n+g.risk_rejections,0)!==1)throw Error('Coverage counts mismatch');
  if((await page.request.get(coverageURL+'?unexpected=1')).status()!==400)throw Error('Unexpected coverage query accepted');
  const corruptCoverage=structuredClone(coverData);corruptCoverage.groups[0].scans_skipped+=1;
  await page.route('**/api/telemetry/paper-coverage',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(corruptCoverage)}));
  await coverage.getByRole('button',{name:'Refresh decision coverage'}).click();
  await coverage.getByRole('alert').waitFor();
- if(await coverage.getByText(/8 recorded evaluations across/).count())throw Error('Stale coverage shown after invalid refresh');
+ if(await coverage.getByText(/9 recorded evaluations across/).count())throw Error('Stale coverage shown after invalid refresh');
  await page.unroute('**/api/telemetry/paper-coverage');
  await coverage.getByRole('button',{name:'Refresh decision coverage'}).click();
- await coverage.getByText(/8 recorded evaluations across/).waitFor();
+ await coverage.getByText(/9 recorded evaluations across/).waitFor();
  console.log('Paper coverage browser: distinct reasons, exact counts, invalid refresh and no inferred P&L passed.');
 
 

@@ -1,6 +1,6 @@
 """Risk-gated quote-driven execution prototype. No broker calls."""
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from threading import RLock
 from math import isfinite
 from .reservations import ReservationBook
@@ -24,6 +24,7 @@ class Intent:
     breakeven_after: float | None = None
     trailing_activation: float | None = None
     trailing_step: float | None = None
+    max_holding_seconds: int | None = None
 
 @dataclass(frozen=True)
 class Event:
@@ -39,6 +40,11 @@ class Event:
     entry_risk_cash: float | None = None
     favorable_excursion_r: float | None = None
     adverse_excursion_r: float | None = None
+
+
+def valid_max_holding_seconds(value):
+    """Bounded whole-second simulation policy; None preserves the legacy path."""
+    return value is None or (type(value) is int and 1<=value<=31*86400)
 
 
 class ExecutionEngine:
@@ -84,6 +90,15 @@ class ExecutionEngine:
                    for x in (intent.trailing_distance, intent.breakeven_after, intent.trailing_activation, intent.trailing_step)) or (
                     intent.trailing_distance is None and (intent.trailing_activation is not None or intent.trailing_step is not None)):
                 return ("invalid_protection",)
+            if not valid_max_holding_seconds(intent.max_holding_seconds):
+                return ("invalid_holding_period",)
+            if intent.max_holding_seconds is not None:
+                try:
+                    # Any legal fill occurs before expiry, so its deadline
+                    # must be representable before reserving.
+                    intent.expires_at + timedelta(seconds=intent.max_holding_seconds)
+                except (OverflowError, ValueError):
+                    return ("invalid_holding_period",)
             if self._cost > p.cost_and_gap_reserve:
                 return ("insufficient_cost_reserve",)
             reasons = self._book.reserve(intent.order_id, p, now, series=self._key)
@@ -146,14 +161,16 @@ class ExecutionEngine:
             self._events.append(Event(oid, "cancelled", q.at, reasons=reasons))
             return
         self._book.mark(oid, q.at, mark, self._cost)
-        self._positions[oid] = (i, price, p.stop)
+        deadline = (q.at+timedelta(seconds=i.max_holding_seconds)
+                    if i.max_holding_seconds is not None else None)
+        self._positions[oid] = (i, price, p.stop, deadline)
         units=p.quantity*p.multiplier*p.fx_to_account
         risk_cash=abs(price-p.stop)*units+p.cost_and_gap_reserve
         initial=(1 if buy else -1)*(mark-price)*units/risk_cash
         self._excursions[oid]=(max(0.,initial),max(0.,-initial),risk_cash)
         self._events.append(Event(oid, "hypothetical_fill", q.at, price, entry_risk_cash=risk_cash))
 
-    def _protect(self, i, entry, stop, q):
+    def _protect(self, i, entry, stop, deadline, q):
         oid = i.order_id
         buy = i.proposal.side == "buy"
         mark = liquidation_price(i.proposal.side, q.bid, q.ask)
@@ -163,12 +180,17 @@ class ExecutionEngine:
         favorable=max(favorable,observed_r);adverse=max(adverse,-observed_r)
         self._excursions[oid]=(favorable,adverse,risk_cash)
         stopped, targeted = protection_crossings(p.side, q.bid, q.ask, stop=stop, target=i.target)
-        if stopped or targeted:
-            price = mark if stopped else i.target
+        # A clock alone never creates a fill. First observed quote at or
+        # after deadline can settle; existing SL/TP keeps priority, including
+        # adverse gaps. A timed exit uses the executable liquidation side.
+        timed = deadline is not None and q.at>=deadline
+        if stopped or targeted or timed:
+            price = i.target if targeted and not stopped else mark
+            reason = "stop_exit" if stopped else "target_exit" if targeted else "time_exit"
             net = self._book.settle(oid, q.at, price, self._cost)
             del self._positions[oid]
             del self._excursions[oid]
-            self._events.append(Event(oid, "stop_exit" if stopped else "target_exit",
+            self._events.append(Event(oid, reason,
                                       q.at, price, net, favorable_excursion_r=favorable, adverse_excursion_r=adverse))
             return
         self._book.mark(oid, q.at, mark, self._cost)
@@ -198,7 +220,7 @@ class ExecutionEngine:
                     distance=i.trailing_distance, activation_distance=i.trailing_activation,
                     minimum_step=i.trailing_step)
         if new != stop:
-            self._positions[oid] = (i, entry, new)
+            self._positions[oid] = (i, entry, new, deadline)
             self._events.append(Event(oid, "stop_updated", q.at, new))
 
     def on_quote(self, quote: Quote, *, instrument, venue):

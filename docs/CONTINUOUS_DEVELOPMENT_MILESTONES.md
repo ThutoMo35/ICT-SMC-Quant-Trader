@@ -852,3 +852,23 @@ crosswalk and remaining D0–D6 engineering/validation gates.
 v0.3.34: 1,131 full tests passed, five skipped; additional mirrored
 bearish test passed (11 focused profile tests). Compile, dependencies
 and wheel passed. Hosted CI pending.
+
+## D5.2 — observed holding-time settlement
+
+D4.16 exact required hosted checks all passed. Optional elapsed holding
+cap is bound at hypothetical fill, not order creation; SL/TP takes
+priority, else first observed quote at or after deadline settles at
+bid/ask liquidation side. Missing quote remains unresolved; late
+exit delay, holding duration and exit reason persist through existing
+decision/outcome scorecard. Scalp–swing v2 binds 30-minute/48-hour
+caps. Existing risk gate, no new-day entry, stop ratchet, cost
+accounting and uncapped behavior preserved. [Contract and fixtures](research/2026-12-30-simulation-holding-time-exits.md).
+No historical/forward efficacy, actual broker fills or restart-safe
+open timer claim. Next: repository-backed 54-topic AI architecture
+audit and one integration gap, plus preregistered hybrid data/quote
+replay, actual coverage and cost/carry stress as data permits.
+v0.3.35 local: 114 targeted, 1,150 full tests passed, five skipped.
+Compile, dependency check, offline wheel, locked frontend production
+build and npm audit green. Actual loopback API/Next Portfolio timing
+projection passed, including strict malformed-field rejection. Exact
+required hosted CI pending.

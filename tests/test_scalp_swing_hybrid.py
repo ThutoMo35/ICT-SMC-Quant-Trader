@@ -29,7 +29,7 @@ def test_aligned_same_entry_risk_two_distinct_intents():
     assert a.trailing_distance is None
     assert a.expires_at==b.expires_at==AT+timedelta(minutes=1)
     assert plan.scalp_max_hold_seconds==1800 and plan.hybrid_max_hold_seconds==172800
-    assert not plan.time_exit_verified
+    assert plan.time_exit_verified
     with pytest.raises(ValueError):simulation_intent(plan,"unknown","x")
 
 
