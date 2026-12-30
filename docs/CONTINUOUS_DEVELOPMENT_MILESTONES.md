@@ -1135,3 +1135,28 @@ Exact v0.3.43 parent `391f344` has all three required CI checks green
 (including credential browser), optional media remains quarantined.
 v0.3.44 hosted checks pending; actual OAuth/key, dataset and source
 commissioning separate. [Integration guide](institutional-programme/APIFY_CALENDAR_INTEGRATION.md).
+
+## M4.3 — PDCA Act evidence-bound recovery (v0.3.45)
+
+Existing SelfReengineeringPipeline now consumes PDCA Check IDs through
+the existing telemetry ledger, re-evaluating candidate and baseline
+receipts at current UTC within one SQLite transaction. Stale or
+re-sealed inconsistent Checks cannot create a recovery action. A typed,
+immutable action links Plan and Check, distinguishes missing/unresolved,
+no-trade, insufficient sample, unsuccessful and positive descriptive
+outcomes, and explicitly requires new development/independent validation.
+Identical evidence at different Check timestamps, concurrent requests
+and restarts create one action, not repeated recovery tasks. Historical
+actions remain historical. No automatic parameter selection, retraining,
+approval, promotion, holdout reuse, risk changes or order authority.
+
+Ten initial failing tests on v0.3.44, thirteen new Act cases and 55
+focused Plan/Do/Check/Act/self-improvement regressions passed. Full
+local 1,328 passed, five skipped, 18 warnings; compile/pip check passed.
+Wheel SHA-256 fcf8f85616371fb2e1fa8cf4abcae2f037b024413be8e8cd664597e38b83f73e.
+Exact v0.3.44 Apify parent 4f57dc6 passed research, APEX Windows
+(including credential/calendar browser tests) and installer CI; the
+optional media audit remains quarantined. v0.3.45 exact hosted checks
+pending. F30 backup schema qualification must now include pdca_actions.
+See [PDCA Act](institutional-programme/PDCA_ACT.md). No economic or
+broker qualification is claimed.

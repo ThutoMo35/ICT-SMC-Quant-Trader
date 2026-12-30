@@ -435,3 +435,61 @@ def verify_check(plan, receipt):
         return paper.canonical(receipt)
     except (KeyError,TypeError,AttributeError,OverflowError) as exc:
         raise ValueError("invalid PDCA Check receipt") from exc
+
+
+ACT_SCHEMA = "pdca-act-v1"
+# A descriptive threshold is not a promotion gate. Every disposition is a
+# research/recovery proposal, not a new configuration or permission.
+ACT_DISPOSITIONS = {
+    "awaiting_settlement_window": "await_settlement",
+    "no_attempt_evidence": "recover_evidence",
+    "unresolved_candidate_evidence": "recover_evidence",
+    "no_candidate_trades": "investigate_no_trade",
+    "baseline_unavailable": "recover_evidence",
+    "baseline_scope_mismatch": "recover_evidence",
+    "unresolved_baseline_evidence": "recover_evidence",
+    "unmatched_attempt_evidence": "recover_evidence",
+    "no_baseline_trades": "investigate_no_trade",
+    "unmatched_closed_trades": "recover_evidence",
+    "insufficient_closed_sample": "extend_fresh_research",
+    "descriptive_threshold_met": "independent_validation_required",
+    "descriptive_threshold_not_met": "investigate_underperformance",
+}
+
+
+def check_evidence_key(check):
+    """Ignore review time only, not any evidence, summary or disposition."""
+    return paper.digest({k:v for k,v in check.items() if k not in ("check_id","as_of")})
+
+
+def make_action(plan, check, *, actor, acted_at):
+    """Create a typed, content-addressed recovery/validation proposal."""
+    verify_check(plan,check)
+    if not isinstance(actor,str) or not actor.strip() or len(actor)>128:
+        raise ValueError("PDCA Act reviewer identity required")
+    stamp=paper._time(json.loads(paper.canonical(acted_at)))
+    if stamp < paper._time(check["as_of"]):
+        raise ValueError("PDCA Act precedes Check")
+    body=dict(schema=ACT_SCHEMA,kind="pdca_act",plan_id=plan["plan_id"],
+              check_id=check["check_id"],action_key=check_evidence_key(check),
+              candidate_evidence_sha256=check["candidate_evidence_sha256"],
+              baseline_evidence_sha256=check["baseline_evidence_sha256"],
+              check_status=check["status"],action=ACT_DISPOSITIONS[check["status"]],
+              actor=actor,acted_at=stamp.isoformat(),
+              decision_basis="historical_local_simulation_only",
+              fresh_development_required=True,holdout_reuse_authorized=False,
+              statistical_qualification="unverified",
+              actual_broker_fill_verified=False,execution_authorized=False,
+              promotion_authorized=False)
+    return dict(body,act_id=paper.digest(body))
+
+
+def verify_action(plan, check, receipt):
+    """Reconstruct from its original Check; stored actions are historical."""
+    try:
+        expected=make_action(plan,check,actor=receipt["actor"],acted_at=receipt["acted_at"])
+        if paper.canonical(receipt)!=paper.canonical(expected):
+            raise ValueError("PDCA Act receipt integrity failure")
+        return paper.canonical(expected)
+    except (KeyError,TypeError,AttributeError,OverflowError) as exc:
+        raise ValueError("PDCA Act receipt integrity failure") from exc

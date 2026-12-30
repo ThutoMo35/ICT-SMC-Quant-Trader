@@ -170,6 +170,14 @@ class TelemetryStore:
                     plan_id TEXT NOT NULL REFERENCES pdca_plans(plan_id),
                     check_json TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS pdca_actions (
+                    act_id TEXT PRIMARY KEY,
+                    action_key TEXT NOT NULL UNIQUE,
+                    plan_id TEXT NOT NULL REFERENCES pdca_plans(plan_id),
+                    check_id TEXT NOT NULL REFERENCES pdca_checks(check_id),
+                    act_json TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_pdca_actions_plan ON pdca_actions(plan_id);
                 CREATE TABLE IF NOT EXISTS paper_cycles (
                     receipt_id TEXT PRIMARY KEY,
                     attempt_key TEXT NOT NULL UNIQUE,
@@ -291,19 +299,23 @@ class TelemetryStore:
                 outcomes.append(o)
         return cycles,decisions,observed_entries,outcomes
 
+    def _evaluate_pdca_check(self, db, plan, *, as_of):
+        """Use one transaction snapshot for both Check and Act."""
+        baseline_id=pdca.PREFIX+plan["baseline_ref"]
+        baseline_plan=None
+        if db.execute("SELECT 1 FROM pdca_plans WHERE plan_id=?",(baseline_id,)).fetchone():
+            baseline_plan=self._pdca_plan(db,baseline_id)
+        evidence=self._pdca_evidence(db,plan)
+        base_evidence=None if baseline_plan is None else self._pdca_evidence(db,baseline_plan)
+        return pdca.evaluate_check(plan,evidence,as_of=as_of,
+                                   baseline_plan=baseline_plan,baseline=base_evidence)
+
     def check_pdca_plan(self, plan_id, *, as_of):
         """Seal a descriptive Check from registered plan and actual ledger records."""
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             plan=self._pdca_plan(db,plan_id)
-            baseline_id=pdca.PREFIX+plan["baseline_ref"]
-            baseline_plan=None
-            if db.execute("SELECT 1 FROM pdca_plans WHERE plan_id=?",(baseline_id,)).fetchone():
-                baseline_plan=self._pdca_plan(db,baseline_id)
-            evidence=self._pdca_evidence(db,plan)
-            base_evidence=None if baseline_plan is None else self._pdca_evidence(db,baseline_plan)
-            receipt=pdca.evaluate_check(plan,evidence,as_of=as_of,
-                                       baseline_plan=baseline_plan,baseline=base_evidence)
+            receipt=self._evaluate_pdca_check(db,plan,as_of=as_of)
             raw=pdca.verify_check(plan,receipt)
             db.execute("INSERT INTO pdca_checks VALUES (?,?,?) ON CONFLICT(check_id) DO NOTHING",
                        (receipt["check_id"],plan_id,raw))
@@ -334,6 +346,72 @@ class TelemetryStore:
                     raise ValueError("PDCA Check receipt index integrity failure")
                 receipts.append(receipt)
             return sorted(receipts,key=lambda r:(r["as_of"],r["check_id"]))
+
+    @staticmethod
+    def _stored_pdca_check(db, plan, check_id):
+        row=db.execute("SELECT plan_id,check_json FROM pdca_checks WHERE check_id=?",
+                       (check_id,)).fetchone()
+        if row is None or row["plan_id"]!=plan["plan_id"]:
+            raise ValueError("PDCA Act requires a registered Check for this plan")
+        receipt=json.loads(row["check_json"])
+        if pdca.verify_check(plan,receipt)!=row["check_json"] or receipt["check_id"]!=check_id:
+            raise ValueError("PDCA Check receipt index integrity failure")
+        return receipt
+
+    @classmethod
+    def _stored_pdca_action(cls, db, plan, row):
+        try:
+            check=cls._stored_pdca_check(db,plan,row["check_id"])
+            act=json.loads(row["act_json"])
+            if (pdca.verify_action(plan,check,act)!=row["act_json"]
+                    or act["act_id"]!=row["act_id"]
+                    or act["action_key"]!=row["action_key"]
+                    or act["plan_id"]!=row["plan_id"]):
+                raise ValueError("PDCA Act receipt index integrity failure")
+            return act
+        except (ValueError,KeyError,TypeError) as exc:
+            raise ValueError("PDCA Act receipt index integrity failure") from exc
+
+    def record_pdca_action(self, plan_id, check_id, *, actor):
+        """Recompute evidence at the current UTC time before proposing recovery.
+
+        A previous Check is a historical receipt. Changed evidence/status needs
+        a fresh Check; repeated checks of identical evidence share one action.
+        Neither this method nor its result can change an active configuration.
+        """
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            plan=self._pdca_plan(db,plan_id)
+            check=self._stored_pdca_check(db,plan,check_id)
+            now=datetime.now(timezone.utc)
+            if paper._time(check["as_of"])>now:
+                raise ValueError("PDCA Act refuses future Check")
+            current=self._evaluate_pdca_check(db,plan,as_of=now)
+            if pdca.check_evidence_key(current)!=pdca.check_evidence_key(check):
+                raise ValueError("stale PDCA Check; recompute before Act")
+            proposal=pdca.make_action(plan,check,actor=actor,acted_at=now)
+            key=proposal["action_key"]
+            prior=db.execute("SELECT * FROM pdca_actions WHERE action_key=?",(key,)).fetchone()
+            if prior is not None:
+                return self._stored_pdca_action(db,plan,prior)
+            db.execute("INSERT INTO pdca_actions VALUES (?,?,?,?,?)",
+                       (proposal["act_id"],key,plan_id,check_id,
+                        pdca.verify_action(plan,check,proposal)))
+            return proposal
+
+    def pdca_actions(self, plan_id, *, bound=1000):
+        """Durable historical recovery queue, not current qualification."""
+        if type(bound) is not int or not 1<=bound<=20000:
+            raise ValueError("invalid PDCA Act report bound")
+        with self._connect() as db:
+            db.execute("BEGIN")
+            plan=self._pdca_plan(db,plan_id)
+            rows=db.execute("SELECT * FROM pdca_actions WHERE plan_id=? LIMIT ?",
+                            (plan_id,bound+1)).fetchall()
+            if len(rows)>bound:
+                raise ValueError("PDCA Act report exceeds bound")
+            receipts=[self._stored_pdca_action(db,plan,row) for row in rows]
+            return sorted(receipts,key=lambda r:(r["acted_at"],r["act_id"]))
 
     def record_paper_decision(self, receipt: dict) -> bool:
         """Claim a setup once per simulation account, series, mode and cohort."""

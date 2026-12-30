@@ -196,6 +196,19 @@ class SelfReengineeringPipeline:
                     "Measured broker telemetry captured; flags: " + (", ".join(flags) or "none"))
         return observation
 
+    def observe_pdca_check(self, telemetry_store, plan_id: str, check_id: str,
+                           *, actor: str) -> dict:
+        """Close the PDCA feedback loop with a durable recovery proposal.
+
+        The store verifies the current evidence, not an arbitrary Check dict.
+        A proposal is not a strategy candidate, validation or promotion.
+        """
+        action=telemetry_store.record_pdca_action(plan_id,check_id,actor=actor)
+        if not any(event.candidate_id==action["act_id"] for event in self.audit_log):
+            self._audit(action["act_id"], ImprovementStage.OBSERVED, action["actor"],
+                        "PDCA research recovery: "+action["action"], action["act_id"])
+        return action
+
     @property
     def protected_baseline_sha256(self) -> str:
         return self._baseline_hash
