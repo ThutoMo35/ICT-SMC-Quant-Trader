@@ -10,6 +10,8 @@ from importlib.metadata import version
 import os
 from pathlib import Path
 from urllib.parse import urlsplit
+from .secret_broker import (FINANCIAL_DATASETS_ADAPTER, FINANCIAL_DATASETS_ENV,
+                            FINANCIAL_DATASETS_PROVIDER)
 
 
 @dataclass(frozen=True)
@@ -63,6 +65,13 @@ class MCPServer:
             raise ValueError("invalid secret reference")
 
 
+FINANCIAL_DATASETS_SERVER = MCPServer(
+    FINANCIAL_DATASETS_PROVIDER, "streamable_http",
+    url="https://mcp.financialdatasets.ai/api", token_env=FINANCIAL_DATASETS_ENV,
+    auth_header="X-API-KEY",
+)
+
+
 def _require_approval(config, approved, approved_server):
     # This check precedes imports, environment access and process/network activity.
     if approved is not True or type(approved_server) is not MCPServer:
@@ -109,8 +118,10 @@ def _http_client(http, config, headers, **kwargs):
 
 
 @asynccontextmanager
-async def connect(config: MCPServer, *, approved=False, approved_server=None):
+async def connect(config: MCPServer, *, approved=False, approved_server=None, provider_keys=None):
     _require_approval(config, approved, approved_server)
+    if provider_keys is not None and config != FINANCIAL_DATASETS_SERVER:
+        raise PermissionError("Managed credential not bound to this destination")
     from mcp import ClientSession, StdioServerParameters
 
     async with AsyncExitStack() as stack:
@@ -130,9 +141,12 @@ async def connect(config: MCPServer, *, approved=False, approved_server=None):
             http = _http_library()
             headers = {}
             if config.token_env:
+                value = (provider_keys.resolve(
+                    trusted_adapter=FINANCIAL_DATASETS_ADAPTER,
+                    provider=FINANCIAL_DATASETS_PROVIDER, scope="market_data",
+                ) if provider_keys is not None else os.environ[config.token_env])
                 headers[config.auth_header] = (
-                    ("Bearer " if config.auth_header == "Authorization" else "")
-                    + os.environ[config.token_env]
+                    ("Bearer " if config.auth_header == "Authorization" else "") + value
                 )
             client = await stack.enter_async_context(_http_client(http, config, headers))
             streams = await stack.enter_async_context(
@@ -143,8 +157,9 @@ async def connect(config: MCPServer, *, approved=False, approved_server=None):
         yield session
 
 
-async def discover(config, *, approved=False, approved_server=None):
-    async with connect(config, approved=approved, approved_server=approved_server) as session:
+async def discover(config, *, approved=False, approved_server=None, provider_keys=None):
+    async with connect(config, approved=approved, approved_server=approved_server,
+                       provider_keys=provider_keys) as session:
         from mcp.types import PaginatedRequestParams
         tools = []
         cursor = None
@@ -164,3 +179,10 @@ async def discover(config, *, approved=False, approved_server=None):
                 raise ValueError("repeated cursor")
             seen.add(cursor)
         raise ValueError("discovery page limit exceeded")
+
+
+async def discover_financial_datasets(provider_keys, *, approved=False):
+    """Known provider's read-only discovery, only after operator approval."""
+    return await discover(FINANCIAL_DATASETS_SERVER, approved=approved,
+                          approved_server=FINANCIAL_DATASETS_SERVER,
+                          provider_keys=provider_keys)

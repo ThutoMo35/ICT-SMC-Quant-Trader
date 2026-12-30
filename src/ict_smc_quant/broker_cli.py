@@ -147,9 +147,52 @@ def check_interactive(adapter,config,state_dir):
         else:os.environ["ICTSMC_TASK_HISTORY_DB"]=old
 
 
+def discover_provider_interactive(*, broker=None) -> int:
+    """Prompt for a missing known provider key; explicit discovery only."""
+    import asyncio
+    import sys
+    from .secret_broker import provider_key_broker, FINANCIAL_DATASETS_PROVIDER
+    from .mcp_gateway import discover_financial_datasets
+    broker = broker if broker is not None else provider_key_broker()
+    row = broker.key_status()[0]
+    if row["state"] == "missing":
+        if not sys.stdin.isatty():
+            print("API key required. Open the local Credentials panel or use an interactive terminal.")
+            return 4
+        try:
+            import warnings
+            from getpass import GetPassWarning
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", GetPassWarning)
+                broker.save_key(FINANCIAL_DATASETS_PROVIDER, getpass("Financial Datasets API key (save to native OS keychain): "))
+        except (ValueError, RuntimeError, EOFError, KeyboardInterrupt, GetPassWarning):
+            print("API key not saved; check input and native OS keychain.")
+            return 4
+    elif row["state"] not in ("stored", "environment"):
+        print("Credential unavailable or invalid. Check the local Credentials panel.")
+        return 4
+    if not sys.stdin.isatty():
+        print("Interactive operator approval required for provider discovery.")
+        return 4
+    try:
+        approved = input("Run read-only discovery at https://mcp.financialdatasets.ai/api? [y/N] ").strip().lower() == "y"
+        if not approved:
+            print("Discovery cancelled; no connection made.")
+            return 0
+        result = asyncio.run(asyncio.wait_for(discover_financial_datasets(broker, approved=True), timeout=15))
+        print(json.dumps({"status": "discovery_ready", "tools_advertised": len(result["tools"]),
+                          "execution_authorized": False}))
+        return 0
+    except (Exception, KeyboardInterrupt):
+        # Provider or dependency errors can contain externally supplied text.
+        # Never echo exceptions or remote tool metadata.
+        print("Provider discovery failed. Check key, provider availability and MCP dependencies.")
+        return 4
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="ict-smc-broker")
-    parser.add_argument("command", choices=("connect","discover","check","diagnose","diagnose-mcp","native-prepare","native-verify","native-risk-prepare","native-risk-verify","native-check-prepare","native-check-verify","native-service-install","native-service-status","native-service-run","native-service-evidence","native-market-install","native-market-status","native-market-run","native-market-verify"), nargs="?", default="connect")
+    parser.add_argument("command", choices=("connect","discover","check","diagnose","diagnose-mcp","provider-key-discover","native-prepare","native-verify","native-risk-prepare","native-risk-verify","native-check-prepare","native-check-verify","native-service-install","native-service-status","native-service-run","native-service-evidence","native-market-install","native-market-status","native-market-run","native-market-verify"), nargs="?", default="connect")
     parser.add_argument("--state-dir",type=Path,help="Local persistent check evidence directory (required for check)")
     parser.add_argument("--terminal-path", help="Exact MT5 executable path for credential-free IPC diagnosis")
     parser.add_argument("--timeout-ms", type=int, default=15000, help="IPC diagnostic timeout (1000–60000 ms)")
@@ -162,6 +205,8 @@ def main() -> None:
     parser.add_argument("--side",choices=("buy","sell"),default="buy",help="Hypothetical service check direction")
     parser.add_argument("--timeframe",choices=("D1","H4","H1","M30","M15","M1","all"),default="all",help="Native closed-candle timeframe")
     args = parser.parse_args()
+    if args.command == "provider-key-discover":
+        raise SystemExit(discover_provider_interactive())
     if args.command == "discover":
         from .terminal_inventory import discover_terminals,native_server_hint
         result = discover_terminals()

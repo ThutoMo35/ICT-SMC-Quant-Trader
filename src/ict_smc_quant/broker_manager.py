@@ -28,6 +28,7 @@ from .workstation import historical_chart, native_chart
 from .demo_readiness import readiness
 from .temporal import session_schedule
 from .timezone_preferences import timezone_view
+from .secret_broker import provider_key_broker, FINANCIAL_DATASETS_PROVIDER
 
 UI_PATH = Path(__file__).with_name("broker_manager.html")
 PAIRING_REF = "mt4-readonly-bridge-pairing-token"
@@ -70,6 +71,8 @@ class BrokerManagerState:
         self.mt5_adapter = MetaTrader5ReadOnlyAdapter()
         self.mt5_config: BrokerConnectionConfig | None = None
         self.vault = SERVICE()
+        self.provider_keys = provider_key_broker()
+        self.provider_key_lock = threading.Lock()
         db_path = os.environ.get("ICTSMC_TELEMETRY_DB", str(Path.home() / ".ict_smc_quant" / "telemetry.sqlite3"))
         self.telemetry = telemetry_store or TelemetryStore(db_path)
         self.demo_ledger = DemoLedger(self.telemetry.path)
@@ -555,6 +558,16 @@ def make_handler(state: BrokerManagerState):
                 if urlparse(self.path).query:
                     return self._json(400, {"error":"Terminal inventory accepts no parameters"})
                 self._json(200, state.terminal_inventory())
+            elif path == "/api/provider-keys":
+                if urlparse(self.path).query:
+                    return self._json(400, {"error": "Provider key status accepts no query"})
+                if not state.provider_key_lock.acquire(blocking=False):
+                    return self._json(409, {"error": "Credential operation in progress"})
+                try:
+                    return self._json(200, {"providers": state.provider_keys.key_status(),
+                                            "execution_authorized": False})
+                finally:
+                    state.provider_key_lock.release()
             elif path == "/api/timezone":
                 if urlparse(self.path).query:
                     return self._json(400, {"error":"Timezone preference accepts no query parameters"})
@@ -641,6 +654,52 @@ def make_handler(state: BrokerManagerState):
                         return self._json(409, {"code": "broker_busy",
                             "error": "Broker operation in progress; check status before requesting another.",
                             "execution_authorized": False})
+                if path == "/api/provider-keys":
+                    # This route accepts only an explicit operator action and
+                    # known provider ID. No arbitrary destination or tool invocation.
+                    if urlparse(self.path).query or not isinstance(payload, dict):
+                        return self._json(400, {"error": "Invalid provider key request"})
+                    action = payload.get("action")
+                    expected = ({"action", "provider", "api_key"} if action == "save"
+                                else {"action", "provider", "approved"} if action == "discover"
+                                else {"action", "provider"})
+                    if action not in ("save", "forget", "discover") or set(payload) != expected:
+                        return self._json(400, {"error": "Invalid provider key request"})
+                    if action == "discover":
+                        if payload["provider"] != FINANCIAL_DATASETS_PROVIDER or payload["approved"] is not True:
+                            return self._json(403, {"error": "Explicit known-provider discovery approval required"})
+                        if not state.provider_key_lock.acquire(blocking=False):
+                            return self._json(409, {"error": "Credential operation in progress"})
+                        try:
+                            import asyncio
+                            from .mcp_gateway import discover_financial_datasets
+                            result = asyncio.run(asyncio.wait_for(
+                                discover_financial_datasets(state.provider_keys, approved=True), timeout=12
+                            ))
+                            if result.get("execution_authorized") is not False:
+                                raise ValueError("Unexpected discovery authority")
+                            return self._json(200, {"providers": state.provider_keys.key_status(),
+                                "discovery": {"status": "discovery_ready", "tools_advertised": len(result["tools"])},
+                                "execution_authorized": False})
+                        except Exception:
+                            return self._json(503, {"error": "Provider discovery unavailable; check key and provider"})
+                        finally:
+                            state.provider_key_lock.release()
+                    if not state.provider_key_lock.acquire(blocking=False):
+                        return self._json(409, {"error": "Credential operation in progress"})
+                    try:
+                        if action == "save":
+                            state.provider_keys.save_key(payload["provider"], payload["api_key"])
+                        else:
+                            state.provider_keys.forget_key(payload["provider"])
+                        return self._json(200, {"providers": state.provider_keys.key_status(),
+                                                "execution_authorized": False})
+                    except ValueError:
+                        return self._json(400, {"error": "Unknown provider or invalid API key"})
+                    except Exception:
+                        return self._json(503, {"error": "Native OS keychain unavailable"})
+                    finally:
+                        state.provider_key_lock.release()
                 if path == "/api/timezone":
                     if urlparse(self.path).query or not isinstance(payload,dict) or set(payload)!={"display_zone"}:
                         return self._json(400,{"error":"Explicit display_zone required"})

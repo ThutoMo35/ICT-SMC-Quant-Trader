@@ -169,8 +169,9 @@ class OSKeyringSecretProvider:
     """
     SERVICE_NAME = "ict-smc-quant-trader"
 
-    def __init__(self, keyring_module=None) -> None:
+    def __init__(self, keyring_module=None, *, require_native=False) -> None:
         self._keyring_module = keyring_module
+        self._require_native = require_native
 
     def _keyring(self):
         if self._keyring_module is None:
@@ -182,7 +183,20 @@ class OSKeyringSecretProvider:
         backend = self._keyring_module.get_keyring()
         if getattr(backend, "priority", 0) <= 0:
             raise RuntimeError("No secure OS keychain backend is available; refusing plaintext fallback")
+        if self._require_native and type(backend).__module__ not in {
+            "keyring.backends.Windows", "keyring.backends.macOS",
+            "keyring.backends.SecretService", "keyring.backends.kwallet",
+            "keyring.backends.libsecret",
+        }:
+            # Positive priority alone does not rule out a third-party plaintext
+            # backend or a chainer that can fall back to one.
+            raise RuntimeError("No recognized native OS keychain available")
         return self._keyring_module
+
+    def find_secret(self, credential_ref: str) -> str | None:
+        if not credential_ref.strip():
+            raise ValueError("credential_ref is required")
+        return self._keyring().get_password(self.SERVICE_NAME, credential_ref)
 
     def store_secret(self, credential_ref: str, secret: str) -> None:
         if not credential_ref.strip() or not secret:
@@ -192,7 +206,7 @@ class OSKeyringSecretProvider:
     def get_secret(self, credential_ref: str) -> str:
         if not credential_ref.strip():
             raise ValueError("credential_ref is required")
-        secret = self._keyring().get_password(self.SERVICE_NAME, credential_ref)
+        secret = self.find_secret(credential_ref)
         if not secret:
             raise RuntimeError("No saved broker credential exists for this reference")
         return secret

@@ -98,3 +98,21 @@ jobs:
             Stop-Process -Id $frontend.Id,$backend.Id -ErrorAction SilentlyContinue
             Get-Content native-fixture.err,native-frontend.err
           }
+      - name: Provider API-key prompt and discovery fixture (no real key or network)
+        shell: pwsh
+        run: |
+          $backend = Start-Process python -ArgumentList 'tests/fixtures/provider_key_browser_host.py' -PassThru -RedirectStandardOutput key-fixture.log -RedirectStandardError key-fixture.err
+          $frontend = Start-Process node -ArgumentList 'frontend/node_modules/next/dist/bin/next','start','frontend','--hostname','127.0.0.1','--port','8766' -PassThru -RedirectStandardOutput key-frontend.log -RedirectStandardError key-frontend.err
+          try {
+            $ready = $false
+            for ($i=0; $i -lt 60; $i++) {
+              if ($backend.HasExited -or $frontend.HasExited) { throw 'Key fixture service exited' }
+              try { $s = Invoke-RestMethod http://127.0.0.1:8766/api/provider-keys -TimeoutSec 2; $ready=$true; break } catch { Start-Sleep -Seconds 1 }
+            }
+            if (-not $ready) { throw 'Key fixture API not ready' }
+            node frontend/tests/provider-keys-smoke.mjs
+            if ($LASTEXITCODE -ne 0) { throw 'Provider API-key browser fixture failed' }
+          } finally {
+            Stop-Process -Id $frontend.Id,$backend.Id -ErrorAction SilentlyContinue
+            Get-Content key-fixture.err,key-frontend.err
+          }

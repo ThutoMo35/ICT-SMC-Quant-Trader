@@ -1065,3 +1065,36 @@ Gateway coverage on that wheel: 97/107 statements (90.65%) and 39/50
 branches (78.0%), versus zero measured execution in the fitness baseline.
 Wheel SHA-256: f504e66bf0ee22d82988ee687fcadb6236c42b988fefb5d47a74efa8ce921a09.
 Exact hosted checks pending; no production-provider credential verification.
+
+## M1 / M5 — provider credential prompts and local keychain (v0.3.43)
+
+User requested API-key prompts where not already implemented. Existing
+Credentials panel did not configure a provider key vault, although
+SecretBroker supported environment references and the MT5 CLI prompted
+for its terminal key. Reused SecretBroker and the existing native keychain
+provider to add a single managed Financial Datasets market-data credential
+at its exact approved endpoint. APEX Credentials / Market data leads
+to the masked local prompt, safe status, save/replace/forget, and explicitly
+approved read-only discovery. Additional providers must have reviewed,
+bound adapters; they are not advertised as currently connected. No API
+key is exposed in responses, tool metadata or SQLite. Test saving alone
+does not initiate discovery; existing MT5 prompt remains. No trading,
+deployment, or remote tool invocation authority.
+
+The nine initial targeted cases failed against the original SecretBroker.
+Final focused groups: 73 passed, including native-backend refusal,
+environment precedence, unknown provider, exact origin and busy rejection,
+real SDK synthetic transport, masked CLI prompt and no-network denial.
+The production frontend build/type check and seven real loopback
+Next.js→Python proxy checks passed. The local Chromium executable was
+absent and browser download was denied; added a dedicated Windows CI
+browser fixture with synthetic key and mocked discovery. Local rendered
+browser proof remains pending hosted CI. See
+[provider API keys](institutional-programme/PROVIDER_API_KEYS.md).
+
+Final full regression: 1,293 passed, five skipped, 18 warnings.
+Compile and dependency checks passed. Wheel SHA-256:
+42506b3628d796e030642b45f07d1a61b3ce5a9bbf0ca59f46d3962cd9f1764e.
+The exact v0.3.42 parent `615a2c6` passed all three required hosted checks;
+optional media remains quarantined. The v0.3.43 exact hosted checks are
+pending. No actual credential or provider authentication was exercised.
