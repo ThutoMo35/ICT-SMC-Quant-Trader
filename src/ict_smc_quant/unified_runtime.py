@@ -33,6 +33,7 @@ from . import paper_coverage as coverage
 
 STEP = timedelta(minutes=15)
 MAX_MODELS = 8
+SETUP_SELECTION_POLICY = "scanner_evidence_desc_v1"
 
 
 def _forecast_problem(estimates, scope, bar, received, now):
@@ -140,6 +141,7 @@ class UnifiedRuntime:
             if self._telemetry is not None:
                 try:
                     profile=dict(runtime_version=version,python_source_sha256=attribution.python_source_sha256(),
+                        setup_selection_policy=SETUP_SELECTION_POLICY,
                         strategy="ict_smc" if strategy_rule is None else "ict_smc+"+strategy_rule,
                         cost_bps=cost_bps,side=proposal.side,horizon_bars=horizon_bars,
                         risk_limits=asdict(self.book._limits),max_spread=self.engine._max_spread,
@@ -316,9 +318,13 @@ class UnifiedRuntime:
             return finish("abstain", "no_setup")
         if {c.direction for c in candidates} != {"bullish" if scope.side == "buy" else "bearish"}:
             return finish("abstain", "direction_conflict")
-        candidate = min(candidates, key=lambda c: c.setup_id)
+        # Match the exact historical replay's evidence-score/type/direction
+        # ordering. The stable ID is only a final tie-breaker, never a
+        # quality signal. Opposing setups already abstained above.
+        candidate = min(candidates, key=lambda c: (-c.evidence_score, c.setup_type, c.direction, c.setup_id))
         oid = candidate.setup_id
-        trace.update(selected_id=oid, setup_type=candidate.setup_type)
+        trace.update(selected_id=oid, setup_type=candidate.setup_type,
+                     selected_evidence_score=candidate.evidence_score,setup_selection_policy=SETUP_SELECTION_POLICY)
         if require_session_affinity:
             affinity=affinity_review(session_matrix,instrument=self.instrument,venue=self.venue,strategy=candidate.setup_type,at=now,
                                      crypto=self.venue=="BINANCE_FUTURES_USDM")
@@ -355,6 +361,7 @@ class UnifiedRuntime:
             trace["validated_model_version"]=model_version
             strategy="ict_smc" if strategy_rule is None else "ict_smc+"+strategy_rule
             policy=dict(runtime_version=version,scanner_rule_version=candidate.rule_version,
+                setup_selection_policy=SETUP_SELECTION_POLICY,
                 python_source_sha256=attribution.python_source_sha256(),strategy=strategy,cost_bps=cost_bps,
                 risk_limits=asdict(self.book._limits),max_spread=self.engine._max_spread,
                 simulator_fixed_round_trip_cost=self.engine._cost,quote_currency=self.quote_currency,

@@ -759,3 +759,15 @@ scenario evaluations. No promotion, no holdout access.
 See [gold review and results](research/2026-12-30-ema20-xau-development-matrix.md).
 Local v0.3.28: 1,065 passed, four optional skipped; compile,
 dependency and wheel passed. Hosted checks pending.
+
+## D4.13 — independent review, runtime selection parity
+
+Owner-forwarded review rechecked against exact v0.3.28 (all three required
+hosted checks passed). Reproduced 442/961 same-direction multi-candidate
+BTC candles where ID order picked lower evidence; fixed runtime ranking
+to match historical replay while preserving protected scanner.
+New trace/policy receipt distinguishes the repair. Confirmed missing
+verified simulation day rollover and volume/FVG scoring portability
+issues; queued independently tested changes without resetting risk
+history or tuning prior evaluation samples.
+See [independent review](research/2026-12-30-independent-review-followup.md).

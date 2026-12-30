@@ -521,3 +521,35 @@ def test_runtime_model_error_breadth_remains_advisory_and_cannot_authorize():
     r=cycle(rt,require_fx_model_review=True,model_pool_history=bad)
     assert r["trace"]["reason"]=="invalid_model_pool_evidence"
     assert not rt.engine.events
+
+
+def test_same_direction_setup_selection_matches_historical_priority(monkeypatch):
+    from ict_smc_quant.scanner import scan_bars
+    bars=candles()
+    base=next(c for c in scan_bars(bars) if c.detected_at==bars[-1].timestamp)
+    weak=replace(base,setup_id="a-weak",evidence_score=55)
+    strong=replace(base,setup_id="z-strong",evidence_score=70)
+    tie=replace(strong,setup_id="y-tie")
+    # Same direction, different ranks: ID alone should never win.
+    for options, expected in [([weak,strong],strong),([strong,weak],strong),
+                               ([strong,tie,weak],tie)]:
+        monkeypatch.setattr("ict_smc_quant.unified_runtime.scan_bars",lambda _:options)
+        rt=runtime()
+        r=cycle(rt,bars=bars)
+        assert r["status"]=="paper_pending"
+        assert r["trace"]["selected_id"]==expected.setup_id
+        assert r["trace"]["selected_evidence_score"]==expected.evidence_score
+        assert r["paper_decision_receipt"]["setup_id"]==expected.setup_id
+        assert r["paper_decision_receipt"]["policy"]["setup_selection_policy"]=="scanner_evidence_desc_v1"
+
+
+def test_scanner_priority_does_not_override_direction_conflict(monkeypatch):
+    from ict_smc_quant.scanner import scan_bars
+    bars=candles()
+    base=next(c for c in scan_bars(bars) if c.detected_at==bars[-1].timestamp)
+    bearish=replace(base,setup_id="opposing",direction="bearish",evidence_score=100)
+    monkeypatch.setattr("ict_smc_quant.unified_runtime.scan_bars",lambda _:[base,bearish])
+    rt=runtime()
+    r=cycle(rt,bars=bars,forecast=forbidden)
+    assert r["trace"]["reason"]=="direction_conflict"
+    assert rt.book.snapshot.reserved_loss==0
