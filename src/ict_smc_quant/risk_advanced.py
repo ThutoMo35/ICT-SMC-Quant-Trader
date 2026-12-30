@@ -6,11 +6,12 @@ historical estimators, not guarantees; use representative, point-in-time data.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from datetime import date, datetime, timedelta
 from collections import defaultdict
 from math import ceil, erfc, exp, expm1, isfinite, log, sqrt
 from statistics import mean
+from numbers import Real
 from typing import Iterable
 
 
@@ -84,17 +85,43 @@ def risk_adjusted_metrics(returns: Iterable[float], periods_per_year: int = 252,
                           risk_free_per_period: float = 0.0,
                           minimum_acceptable_return: float = 0.0) -> RiskAdjustedMetrics:
     """Compute return, volatility and path-dependent drawdown diagnostics."""
-    data = _series(returns, "returns")
-    if periods_per_year < 1 or not isfinite(risk_free_per_period) or not isfinite(minimum_acceptable_return):
+    data = list(returns)
+    if not data or not all(_finite_real(x) for x in data):
+        raise ValueError("returns must be a non-empty finite real series")
+    if (type(periods_per_year) is not int or periods_per_year < 1
+            or not _finite_real(periods_per_year)
+            or not _finite_real(risk_free_per_period)
+            or not _finite_real(minimum_acceptable_return)):
         raise ValueError("invalid annualization or return threshold")
     if any(x <= -1 for x in data):
         raise ValueError("simple returns must be greater than -100%")
+    try:
+        result = _risk_path([float(x) for x in data], periods_per_year,
+                            float(risk_free_per_period), float(minimum_acceptable_return))
+        if not all(v is None or isfinite(v) for v in
+                   (getattr(result, f.name) for f in fields(result))):
+            raise ValueError("non-finite risk-adjusted performance")
+        return result
+    except (OverflowError, ZeroDivisionError) as exc:
+        raise ValueError("unrepresentable risk-adjusted performance") from exc
+
+
+def _finite_real(value):
+    try:
+        return isinstance(value, Real) and not isinstance(value, bool) and isfinite(value)
+    except (TypeError, OverflowError):
+        return False
+
+
+def _risk_path(data, periods_per_year, risk_free_per_period, minimum_acceptable_return):
     wealth = peak = 1.0
     max_dd = 0.0
     duration = current_duration = 0
     squared_drawdowns = []
     for ret in data:
         wealth *= 1 + ret
+        if not isfinite(wealth) or wealth <= 0:
+            raise ValueError("non-finite or non-positive compounded equity path")
         peak = max(peak, wealth)
         dd = (peak - wealth) / peak if peak else 0.0
         squared_drawdowns.append(dd * dd)
@@ -105,7 +132,10 @@ def risk_adjusted_metrics(returns: Iterable[float], periods_per_year: int = 252,
             current_duration = 0
         max_dd = max(max_dd, dd)
     total = wealth - 1
-    annualized = wealth ** (periods_per_year / len(data)) - 1 if wealth > 0 else -1.0
+    annualized_wealth = wealth ** (periods_per_year / len(data))
+    if not isfinite(annualized_wealth) or annualized_wealth <= 0:
+        raise ValueError("unrepresentable annualized equity")
+    annualized = annualized_wealth - 1.0
     excess = [x - risk_free_per_period for x in data]
     avg = mean(data)
     vol = (sum((x - avg) ** 2 for x in data) / (len(data) - 1)) ** 0.5 if len(data) > 1 else 0.0
@@ -236,33 +266,45 @@ def closed_replay_metrics(outcomes, start_day: date, end_day: date, *, minimum_d
             or not 1 <= (end_day-start_day).days+1 <= 36600
             or type(minimum_days) is not int or minimum_days < 2
             or type(minimum_trades) is not int or minimum_trades < 2
-            or not isfinite(kelly_cap) or not 0 <= kelly_cap <= 0.005):
+            or not _finite_real(kelly_cap) or not 0 <= kelly_cap <= 0.005):
         raise ValueError("invalid replay metrics window or sizing cap")
     logs = defaultdict(float)
     simple=[]; last=None
     for stamp, value in outcomes:
         if (not isinstance(stamp, datetime) or stamp.utcoffset() != timedelta(0)
                 or not start_day <= stamp.date() <= end_day
-                or (last is not None and stamp < last) or not isfinite(value)):
+                or (last is not None and stamp < last) or not _finite_real(value)):
             raise ValueError("outcome is unavailable, out of range, invalid or out of order")
-        logs[stamp.date()] += value
-        simple.append(expm1(value))
+        logs[stamp.date()] += float(value)
+        simple.append(_simple_from_log(value))
         last=stamp
     days=(end_day-start_day).days+1
-    daily=[expm1(logs[start_day+timedelta(days=i)]) for i in range(days)]
-    if any(not isfinite(x) or x <= -1 for x in daily+simple):
-        raise ValueError("nonfinite or nonpositive equity return")
-    risk=risk_adjusted_metrics(daily, periods_per_year=365)
-    wins=[x for x in simple if x>0]; losses=[-x for x in simple if x<0]
+    daily=[_simple_from_log(logs[start_day+timedelta(days=i)]) for i in range(days)]
     n=len(simple)
+    ratio_ok=days>=minimum_days and n>=minimum_trades
+    # Short windows cannot report annualized ratios; do not extrapolate them
+    # internally just to discard the result.
+    risk=risk_adjusted_metrics(daily, periods_per_year=365 if ratio_ok else 1)
+    wins=[x for x in simple if x>0]; losses=[-x for x in simple if x<0]
     kelly=fractional_kelly(len(wins)/n, mean(wins), mean(losses),
                            fraction=.25,max_fraction=kelly_cap) if wins and losses else None
     trade_path=risk_adjusted_metrics(simple,periods_per_year=1) if simple else None
-    ratio_ok=days>=minimum_days and n>=minimum_trades
-    return dict(calendar_days=days,trades=n,wins=len(wins),losses=len(losses),
+    cdar, cdar_status = None, "insufficient_sample"
+    if n > MAX_TRADES:
+        cdar_status = "above_diagnostic_sample_limit"
+    elif n >= 20:
+        cdar = conditional_drawdown_at_risk(simple, return_unit="simple_fraction", confidence=.95)
+        cdar_status = "computed_closed_trade_proxy"
+    result = dict(calendar_days=days,trades=n,wins=len(wins),losses=len(losses),
                 win_rate=len(wins)/n if n else None,
                 mean_net_trade_return=mean(simple) if simple else None,
                 profit_factor=sum(wins)/sum(losses) if losses else None,
+                profit_factor_status="FINITE" if losses else ("NO_LOSSES" if wins else
+                    ("NO_WINS_OR_LOSSES" if n else "NO_TRADES")),
+                breakevens=n-len(wins)-len(losses),
+                closed_trade_cdar_95=cdar.conditional_drawdown_at_risk if cdar else None,
+                closed_trade_cdar_status=cdar_status,
+                closed_trade_cdar_observations=n,
                 compounded_return=risk.total_return,
                 daily_closed_mark_drawdown=risk.max_drawdown,
                 daily_drawdown_duration_days=risk.max_drawdown_duration,
@@ -280,7 +322,20 @@ def closed_replay_metrics(outcomes, start_day: date, end_day: date, *, minimum_d
                 periods_per_year=365,risk_free_per_period=0.,minimum_acceptable_return=0.,
                 equity_basis="closed-trade unit-notional proxy; no mark-to-market or actual account equity",
                 execution_authorized=False)
+    if not all(v is None or isinstance(v, str) or isfinite(v) for v in result.values()):
+        raise ValueError("non-finite closed replay metric")
+    return result
+
+
+def _simple_from_log(value):
+    try:
+        result = expm1(value)
+    except OverflowError as exc:
+        raise ValueError("unrepresentable log return") from exc
+    if not isfinite(result) or result <= -1:
+        raise ValueError("nonfinite or nonpositive equity return")
+    return result
 
 
 # Shared research-only CDaR and sequence stress diagnostics.
-from .drawdown_stress import conditional_drawdown_at_risk, trade_sequence_stress
+from .drawdown_stress import MAX_TRADES, conditional_drawdown_at_risk, trade_sequence_stress

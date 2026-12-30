@@ -109,3 +109,73 @@ def test_kelly_rejects_nonfinite_payoffs_and_replay_rejects_bad_dates():
         fractional_kelly(.6,float('inf'),1.)
     with pytest.raises(ValueError):
         closed_replay_metrics([(datetime(2026,1,3,tzinfo=timezone.utc),.01)],date(2026,1,1),date(2026,1,2))
+
+
+def test_strict_path_metrics_reject_invalid_sample_and_annualization():
+    import pytest
+    for values, kwargs in [
+        ([True, .01], {}),
+        ([.01], {"periods_per_year": True}),
+        ([.01], {"periods_per_year": 2.5}),
+        ([.01], {"risk_free_per_period": True}),
+        ([.01], {"minimum_acceptable_return": float("nan")}),
+        ([1e200, 1e200], {"periods_per_year": 1}),
+        ([-.999999999999] * 40, {"periods_per_year": 1}),
+        ([100.0], {"periods_per_year": 365}),
+    ]:
+        with pytest.raises(ValueError):
+            risk_adjusted_metrics(values, **kwargs)
+
+
+def test_closed_replay_explicit_profit_factor_and_cdar_availability():
+    from datetime import datetime, date, timedelta, timezone
+    from math import log1p
+    import json
+    import pytest
+    from ict_smc_quant.risk_advanced import closed_replay_metrics
+    t = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    end = date(2026, 1, 30)
+    empty = closed_replay_metrics([], t.date(), end)
+    assert empty["profit_factor"] is None and empty["profit_factor_status"] == "NO_TRADES"
+    assert empty["closed_trade_cdar_95"] is None
+    assert empty["closed_trade_cdar_status"] == "insufficient_sample"
+    flat = closed_replay_metrics([(t, 0.)], t.date(), end)
+    assert flat["profit_factor_status"] == "NO_WINS_OR_LOSSES"
+    winners = closed_replay_metrics([(t, .001)], t.date(), end)
+    assert winners["profit_factor_status"] == "NO_LOSSES"
+    losing = closed_replay_metrics([(t + timedelta(days=i), log1p(-.01)) for i in range(30)], t.date(), end)
+    assert losing["profit_factor_status"] == "FINITE" and losing["profit_factor"] == 0.
+    # Worst 1.5 trade-closure drawdown samples, fractional weighting.
+    expected = ((1 - .99**30) + .5 * (1 - .99**29)) / 1.5
+    assert losing["closed_trade_cdar_95"] == pytest.approx(expected)
+    assert losing["closed_trade_cdar_status"] == "computed_closed_trade_proxy"
+    assert losing["closed_trade_cdar_observations"] == 30
+    assert losing["execution_authorized"] is False
+    json.dumps(losing, allow_nan=False)
+
+
+def test_closed_replay_rejects_invalid_log_returns_before_scoring():
+    from datetime import datetime, timezone
+    import pytest
+    from ict_smc_quant.risk_advanced import closed_replay_metrics
+    t = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    for invalid in [True, "0.01", float("inf"), 1000.0, -1000.0]:
+        with pytest.raises(ValueError):
+            closed_replay_metrics([(t, invalid)], t.date(), t.date())
+    # Same-day accumulation overflow must fail as a validation error.
+    with pytest.raises(ValueError):
+        closed_replay_metrics([(t, 400.), (t, 400.)], t.date(), t.date())
+
+
+def test_cdar_does_not_downsample_long_sequence_and_short_extrapolation_is_omitted():
+    from datetime import datetime, timezone
+    from ict_smc_quant.risk_advanced import closed_replay_metrics
+    t = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    long = closed_replay_metrics([(t, 0.)] * 5001, t.date(), t.date())
+    assert long["closed_trade_cdar_95"] is None
+    assert long["closed_trade_cdar_status"] == "above_diagnostic_sample_limit"
+    assert long["closed_trade_cdar_observations"] == 5001
+    short = closed_replay_metrics([(t, 4.)], t.date(), t.date())
+    assert short["compounded_return"] > 50.
+    assert short["annualized_return"] is None
+    assert short["ratio_status"] == "insufficient_sample"
