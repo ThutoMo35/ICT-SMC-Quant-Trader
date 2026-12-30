@@ -153,6 +153,11 @@ def evaluate_session_matrix(bars, *, start, split, end, crypto=False):
         selection={"status":"unqualified","reason":"insufficient_observations","execution_authorized":False}
     selection.update(training_only=True,period=[start.isoformat(),split.isoformat()],cost_bps=12,funding_included=False,
                      equity_basis="closed-trade unit-notional proxy, not actual NAV")
+    if "covariance_stress" in selection:
+        selection["covariance_stress"].update(
+            training_only=True, period=selection["period"], cost_bps=12,
+            instrument=b[0].instrument, venue=b[0].venue, funding_included=False,
+            market_coverage_verified=False)
     return dict(instrument=b[0].instrument,venue=b[0].venue,rows=len(b),segments=len(segments),first=b[0].timestamp.isoformat(),last=b[-1].timestamp.isoformat(),
                 period=[start.isoformat(),split.isoformat(),end.isoformat()],cells=rows,conflicts=dict(conflicts),boundary_rejections=dict(boundary),selection_bias_diagnostic=selection,
                 promotion_allowed=False,execution_authorized=False)

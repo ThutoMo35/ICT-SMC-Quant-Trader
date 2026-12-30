@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import erf, exp, isfinite, log, sqrt
+from math import erf, exp, fsum, hypot, isfinite, log, sqrt
+from numbers import Real
 from typing import Iterable, Sequence
 
 
@@ -183,9 +184,15 @@ def _aligned_trials(paths):
     x={k:list(v) for k,v in paths.items()}
     if len({len(v) for v in x.values()})!=1 or not x or len(next(iter(x.values())))<2:
         raise ValueError("aligned equal-length paths required")
-    if any(not all(isfinite(r) and r>-1 for r in v) for v in x.values()):
-        raise ValueError("invalid simple account-proxy returns")
-    return x
+    try:
+        valid = all(isinstance(r, Real) and not isinstance(r, bool) and
+                    isfinite(r) and -1 < r <= 1e6
+                    for v in x.values() for r in v)
+    except (TypeError, OverflowError):
+        valid = False
+    if not valid:
+        raise ValueError("invalid or unrepresentable simple account-proxy returns")
+    return {k:[float(r) for r in v] for k,v in x.items()}
 
 
 def cscv_overfitting(paths,*,blocks=8):
@@ -228,12 +235,71 @@ def cscv_overfitting(paths,*,blocks=8):
         partitions=parts,execution_authorized=False)
 
 
+def _covariance_stress(paths):
+    """Evaluate the same predeclared aligned *daily closure proxies*.
+
+    All paths receive fixed equal weight; no model selection or capital
+    allocation. Portfolio variance is w'Σw, computed from the weighted
+    period series rather than constructing a potentially singular matrix.
+    Compare it with a diagonal covariance target, a fixed 25% diagonal
+    shrinkage, and a 50% blend toward perfect positive comovement. These
+    convex covariance mixtures hold marginal sample variances fixed.
+    """
+    from statistics import stdev
+    from .risk_advanced import historical_tail_risk
+    ids = sorted(paths)
+    n = len(paths[ids[0]])
+    k = len(ids)
+    result = dict(status="insufficient_observations", observations=n,
+                  paths=k, constant_paths=None,
+                  basis="equal-weight daily closed-return proxy, not account NAV",
+                  return_unit="simple_fraction", volatility_unit="per_day_simple_fraction",
+                  diagonal_shrinkage_fraction=.25, comovement_stress_fraction=.5,
+                  sample_daily_volatility=None, diagonal_volatility=None,
+                  diagonal_shrink_25pct_volatility=None,
+                  halfway_comovement_stress_volatility=None,
+                  perfect_positive_comovement_volatility=None,
+                  empirical_equal_weight_var_95=None,
+                  empirical_equal_weight_expected_shortfall_95=None,
+                  empirical_tail_observation_mass=None,
+                  time_alignment="caller-supplied common calendar grid; no independent verification",
+                  limitation="fixed equal weights; no actual NAV, missing-data coverage, leverage, stress P&L or trading authority inferred",
+                  promotion_allowed=False, execution_authorized=False)
+    if n < 30:
+        return result
+    if n > 5000 or k > 128:
+        return dict(result, status="above_diagnostic_sample_limit")
+    sd = [stdev(paths[name]) for name in ids]
+    constants = [name for name, v in zip(ids, sd) if v == 0]
+    result["constant_paths"] = constants
+    if len(constants) == k:
+        return dict(result, status="all_paths_constant")
+    # Daily rebalance proxy, not a claim these strategies could be traded
+    # concurrently or that the same capital was ever allocated this way.
+    equal = [fsum(paths[name][i]/k for name in ids) for i in range(n)]
+    sample = stdev(equal)
+    diagonal = hypot(*(v/k for v in sd))
+    perfect = fsum(v/k for v in sd)
+    shrunk = hypot(sqrt(.75)*sample, sqrt(.25)*diagonal)
+    stressed = hypot(sqrt(.5)*sample, sqrt(.5)*perfect)
+    tail = historical_tail_risk(equal)
+    return dict(result, status="computed_with_constant_paths" if constants else "computed_proxy_only",
+                sample_daily_volatility=sample, diagonal_volatility=diagonal,
+                diagonal_shrink_25pct_volatility=shrunk,
+                halfway_comovement_stress_volatility=stressed,
+                perfect_positive_comovement_volatility=perfect,
+                empirical_equal_weight_var_95=tail.var_loss,
+                empirical_equal_weight_expected_shortfall_95=tail.expected_shortfall,
+                empirical_tail_observation_mass=tail.empirical_tail_observation_mass)
+
+
 def selection_bias_report(paths,*,blocks=8):
     """Conservative raw-trial-count stress on comparable daily closed-return paths."""
     from statistics import mean,stdev,pstdev
     x=_aligned_trials(paths);n=len(next(iter(x.values())))
     result=dict(status="unqualified",observations=n,raw_trial_count=len(x),
-                dependence_verified=False,promotion_allowed=False,execution_authorized=False)
+                dependence_verified=False,promotion_allowed=False,execution_authorized=False,
+                covariance_stress=_covariance_stress(x))
     if n<30:return dict(result,reason="insufficient_observations")
     if len({tuple(v) for v in x.values()})!=len(x):return dict(result,reason="duplicate_trial_paths")
     sr={k:_period_sharpe(v) for k,v in x.items()}

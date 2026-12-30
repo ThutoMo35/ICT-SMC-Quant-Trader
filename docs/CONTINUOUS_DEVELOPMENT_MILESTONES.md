@@ -551,3 +551,61 @@ tail masses also covered. Hosted CI pending; no strategy promotion.
 Local verification: 1,030 passed, four optional skipped; compile,
 dependency consistency and v0.3.22 wheel build passed. Wheel SHA-256:
 `8527a6649b6e047bfbfae906543c35adec3bbfaadbb1503cd9abfba019e594ea`.
+
+Exact v0.3.22 `815b413006a4add5ed3c876732d740b65002c567` subsequently
+passed [APEX](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52708154128),
+[Windows installer](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52708154230)
+and [research engine](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52708154191).
+Optional media remains quarantined.
+
+## D4.7 — covariance and comovement stress of aligned strategy proxies
+
+The canonical selection-bias report previously assessed trial Sharpe and
+CSCV ranks but did not quantify the risk of multiple strategy paths moving
+together. This bounded diagnostic consumes the same aligned, named daily
+closed-return proxy paths (30–5,000 days; at most 128 paths). It uses fixed
+equal weights, no optimization, no selection of winning paths, and no
+replacement of missing data. The selection report rejects Boolean,
+nonnumeric, nonfinite or unsupported extreme returns.
+
+Sample portfolio variance is w'Σw, measured from the weighted series.
+The diagonal target keeps sample variances and removes covariance.
+Report the fixed 25% diagonal-shrink covariance blend and separately
+the 50% blend toward the perfect-positive-comovement covariance target,
+which preserves each marginal variance. Also report the all-positive
+limit, and empirical VaR/ES of the *observed* equal-weight proxy using the
+corrected D4.6 estimator. These scenarios are volatility diagnostics;
+a stressed covariance alone does not determine a tail distribution.
+Diagonal shrinkage can reduce measured risk for correlated paths and
+must not be treated as a conservative bound. No covariance inversion,
+leverage, candidate sizing or authorization is performed.
+
+Identical strategies retain their individual sample volatility even
+when counted as two paths. Exactly opposing paths cancel on the observed
+sample, but the 50% comovement stress restores about 70.7% of the same
+individual volatility. Orthogonal controlled paths match the diagonal
+variance; all-constant paths are unqualified, partial constant paths
+explicitly listed. Bounds return null rather than downsampling or fitting
+a selected subset.
+
+The existing session/pair matrix calls this report with unrestricted,
+training-only strategy paths at its fixed 12 bps cost assumption, and now
+records the instrument, venue, period and funding exclusion in the nested
+stress receipt. A synthetic integration test proves appending later
+holdout candles does not change that receipt. Existing closure proxies
+do not prove complete market coverage; missing market data and no-trade
+days can be indistinguishable, and costs are not fully broker-calibrated.
+No claims of actual portfolio NAV, diversification, forward profits, or
+independent model skill are made. Actual synchronized broker or eligible
+out-of-sample net mark-to-market paths remain required for those claims.
+
+Five red baseline regressions reproduced; fixed duplicate/opposite/
+orthogonal covariance behavior, insufficient or constant samples, and
+invalid inputs. Further scope invariance and diagnostic bounds tests.
+Existing selection-bias acceptance remains unchanged; no broker orders,
+deployment, or use of sealed forward receipts.
+
+Local v0.3.23 verification: 1,037 passed, four optional skipped; compile,
+dependency consistency and wheel passed. Wheel SHA-256
+`bd9a7a40d75387a7bd88031071b6a6f90bce31653efbc3b770d720dad659d58b`.
+Exact hosted checks pending.

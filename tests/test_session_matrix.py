@@ -84,3 +84,22 @@ def test_london_orb_locked_result_reported_without_promotion():
     assert a["gross_expectancy_bps"]<0 and not a["qualified"] and not a["execution_authorized"]
     assert not a["actual_bid_ask_verified"] and not a["promotion_allowed"]
     assert "eurusd_london_orb_locked_cost_adjusted_edge_unqualified" in r["needs"]
+
+
+def test_covariance_stress_is_linked_to_training_scope_and_cannot_see_holdout():
+    split=T+timedelta(days=32)
+    end=split+timedelta(days=3)
+    training=bars(80)
+    holdout=[replace(b,timestamp=b.timestamp+timedelta(days=33),
+                      received_at=b.received_at+timedelta(days=33)) for b in bars(80)]
+    before=evaluate_session_matrix(training,start=T,split=split,end=end)
+    after=evaluate_session_matrix(training+holdout,start=T,split=split,end=end)
+    a=before["selection_bias_diagnostic"]["covariance_stress"]
+    z=after["selection_bias_diagnostic"]["covariance_stress"]
+    assert a==z
+    assert a["observations"]==32 and a["paths"]==15
+    assert a["training_only"] is True and a["market_coverage_verified"] is False
+    assert a["period"]==[T.isoformat(),split.isoformat()]
+    assert a["cost_bps"]==12 and a["funding_included"] is False
+    assert a["instrument"]=="X" and a["venue"]=="SIM"
+    assert a["execution_authorized"] is False
