@@ -210,3 +210,70 @@ def test_kelly_rejects_boolean_and_unrepresentable_payoff_ratio():
                  (.5, 1e-308, 1e308)]:
         with pytest.raises(ValueError):
             fractional_kelly(*args)
+
+
+def test_tail_risk_exact_and_fractional_empirical_mass():
+    import pytest
+    # Binary floating point rounding previously included a second observation
+    # at n=20, confidence=.95, and averaged -20% with -1%.
+    exact = historical_tail_risk([-.20, -.01] + [.005]*18)
+    assert exact.expected_shortfall == pytest.approx(.20)
+    assert exact.var_loss == pytest.approx(.01)
+    assert exact.empirical_tail_observation_mass == pytest.approx(1)
+    fractional = historical_tail_risk([-.20, -.02] + [.005]*28)
+    assert fractional.expected_shortfall == pytest.approx((.20+.5*.02)/1.5)
+    assert fractional.var_loss == pytest.approx(.02)
+    assert fractional.empirical_tail_observation_mass == pytest.approx(1.5)
+
+
+def test_tail_risk_uses_unfloored_losses_before_final_nonnegative_floor():
+    import pytest
+    # The worst half of this distribution comprises one loss and one gain.
+    report = historical_tail_risk([-.04, .01, .08, .09, .12], .51)
+    assert report.expected_shortfall == 0.
+    assert historical_tail_risk([-.04,.01,.08], .51).expected_shortfall == pytest.approx((.04-.47*.01)/1.47)
+
+
+def test_tail_risk_strict_finite_inputs():
+    import pytest
+    for values in ([True,.1], ["0.1"], [float("nan")], [-1.01], [complex(1,2)], [10**400]):
+        with pytest.raises(ValueError):
+            historical_tail_risk(values)
+    for confidence in (True, ".95", float("inf"), .5, 1.):
+        with pytest.raises(ValueError):
+            historical_tail_risk([.1], confidence)
+
+
+def test_replay_scorecard_reports_tail_loss_only_with_empirical_support():
+    import pytest
+    from datetime import datetime, timedelta, timezone
+    from math import log1p
+    from ict_smc_quant.risk_advanced import closed_replay_metrics
+    start = datetime(2026,1,1,tzinfo=timezone.utc)
+    rets = [-.2,-.01]+[.005]*28
+    events = [(start+timedelta(days=i),log1p(r)) for i,r in enumerate(rets)]
+    report = closed_replay_metrics(events,start.date(),events[-1][0].date())
+    assert report["closed_trade_expected_shortfall_95"] == pytest.approx((.2+.005)/1.5)
+    assert report["closed_trade_var_95"] == pytest.approx(.01)
+    assert report["closed_trade_tail_status"] == "computed_closed_trade_proxy"
+    assert report["closed_trade_tail_observation_mass"] == pytest.approx(1.5)
+    small = closed_replay_metrics(events[:19],start.date(),events[-1][0].date())
+    assert small["closed_trade_expected_shortfall_95"] is None
+    assert small["closed_trade_var_95"] is None
+    assert small["closed_trade_tail_status"] == "insufficient_sample"
+    assert report["execution_authorized"] is False
+
+
+def test_tail_risk_ties_and_sub_one_tail_mass():
+    import pytest
+    import json
+    from dataclasses import asdict
+    report = historical_tail_risk([-.03]*20,.95)
+    assert report.var_loss == pytest.approx(.03)
+    assert report.expected_shortfall == pytest.approx(.03)
+    one = historical_tail_risk([-1.], .9999999999999999)
+    assert one.expected_shortfall == 1.
+    assert one.var_loss == 1.
+    assert 0 < one.empirical_tail_observation_mass < 1
+    assert one.execution_authorized is False
+    json.dumps(asdict(one),allow_nan=False)

@@ -508,3 +508,46 @@ historical/forward/hybrid comparison using compatible version, time,
 currency, costs, horizon and evidence mode. Do not convert manual or
 unattributed MT5 episode receipts to strategy evidence. Do not use sealed
 forward controls for training. Final deployment remains on hold.
+
+## D4.5 — effective model error breadth (hosted verified)
+
+Exact v0.3.21 `0a78e61f976429291ece32499e40ff14d73b9fb0`:
+1,025 local tests passed, four optional skips; required
+[APEX](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52699784076),
+[Windows installer](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52699784054),
+and [research engine](https://github.com/ThutoMo35/ICT-SMC-Quant-Trader/actions/runs/52699784058)
+all passed. Optional media remains quarantined. Forecast-error breadth is
+not a portfolio return covariance or actual demonstrated diversification.
+
+## D4.6 — empirical tail risk and closure scorecard (v0.3.22)
+
+The existing historical expected-shortfall calculation averaged the worst
+ceiling of the tail sample count. In particular, 20 observations at 95%
+confidence had a floating-point tail mass of 1.0000000000000009, so a
+20% loss and a 1% loss were averaged to 10.5% instead of the correct 20%.
+For 30 observations at 95%, exactly 1.5 observations belong to the tail,
+not two equally weighted observations. VaR now uses the empirical inverse
+CDF; expected shortfall (CVaR) uses fractional boundary weighting, with
+signed losses averaged before flooring the final reported risk at zero.
+Invalid, nonnumeric, boolean and nonfinite inputs are rejected explicitly.
+The standalone estimate is descriptive even for small samples and reports
+its empirical tail mass.
+
+The canonical closed-replay metrics used by historical and hybrid research
+now additionally expose 95% VaR and expected shortfall on the net
+closed-trade simple-return proxy, with explicit tail mass, unit and
+availability status. Like the existing CDaR diagnostic, the report needs
+20–5,000 closures; outside this range it is null, never silently downsampled.
+One tail observation is still not robust evidence or a confidence interval.
+This is distinct from intra-trade or account mark-to-market exposure,
+portfolio covariance, or future loss forecasts. Existing sealed receipts,
+risk authorization and protected strategies are unchanged.
+
+Four targeted baseline tests failed (tail arithmetic, signed fractional
+weighting, strict input validation, missing closure scorecard fields); all
+pass after implementation. Ties, total loss and tiny positive empirical
+tail masses also covered. Hosted CI pending; no strategy promotion.
+
+Local verification: 1,030 passed, four optional skipped; compile,
+dependency consistency and v0.3.22 wheel build passed. Wheel SHA-256:
+`8527a6649b6e047bfbfae906543c35adec3bbfaadbb1503cd9abfba019e594ea`.

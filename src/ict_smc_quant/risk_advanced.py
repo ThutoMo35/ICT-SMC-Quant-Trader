@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, fields
 from datetime import date, datetime, timedelta
 from collections import defaultdict
-from math import ceil, erfc, exp, expm1, isfinite, log, sqrt
+from math import erfc, exp, expm1, floor, fsum, isfinite, log, sqrt
 from statistics import mean
 from numbers import Real
 from typing import Iterable
@@ -20,14 +20,6 @@ def _series(values: Iterable[float], name: str) -> list[float]:
     if not data or not all(isfinite(x) for x in data):
         raise ValueError(f"{name} must be a non-empty finite series")
     return data
-
-
-def _quantile(values: list[float], q: float) -> float:
-    ordered = sorted(values)
-    pos = (len(ordered) - 1) * q
-    lo = int(pos)
-    hi = min(lo + 1, len(ordered) - 1)
-    return ordered[lo] + (ordered[hi] - ordered[lo]) * (pos - lo)
 
 
 def _chi2_sf_1(stat: float) -> float:
@@ -45,26 +37,45 @@ class TailRisk:
     var_loss: float
     expected_shortfall: float
     observations: int
-    method: str = "historical"
+    method: str = "empirical inverse-CDF VaR; fractional worst-tail ES"
+    empirical_tail_observation_mass: float = 0.0
+    execution_authorized: bool = False
 
 
 def historical_tail_risk(returns: Iterable[float], confidence: float = 0.95) -> TailRisk:
-    """Historical one-period VaR/ES using the worst empirical tail observations.
+    """Empirical one-period loss VaR and ES, in simple-return fractions.
 
-    VaR uses linear-interpolated empirical quantiles. ES averages the worst
-    ceil((1-confidence)*n) realized losses, avoiding an empty tail when every
-    observation is profitable and avoiding a VaR interpolation/tail mismatch.
-    Reported risk magnitudes are floored at zero.
+    VaR uses the empirical inverse CDF. ES averages exactly the worst
+    (1-confidence)*n probability mass, fractionally weighting the boundary
+    observation. Floor the final signed risk estimates at zero, not each
+    individual loss. Small-sample estimates are descriptive, not qualified.
     """
-    data = _series(returns, "returns")
-    if not 0.5 < confidence < 1:
-        raise ValueError("confidence must be between 0.5 and 1")
-    losses = [-x for x in data]
-    var = max(0.0, _quantile(losses, confidence))
-    tail_count = max(1, ceil((1.0 - confidence) * len(losses)))
-    worst_losses = sorted(losses, reverse=True)[:tail_count]
-    expected_shortfall = max(0.0, mean(worst_losses))
-    return TailRisk(confidence, var, expected_shortfall, len(data))
+    data = list(returns)
+    if (not data or not all(_finite_real(x) and x >= -1 for x in data)
+            or not _finite_real(confidence) or not .5 < confidence < 1):
+        raise ValueError("finite simple returns >= -1 and confidence in (0.5, 1) required")
+    confidence = float(confidence)
+    losses = sorted((-float(x) for x in data), reverse=True)
+    mass = (1.0 - confidence) * len(losses)
+    # Avoid counting another sample because e.g. 20*(1-.95) is
+    # represented as 1.0000000000000009. Never round positive mass to zero.
+    rounded = round(mass)
+    if rounded > 0 and abs(mass - rounded) < 1e-10:
+        mass = float(rounded)
+    whole = floor(mass)
+    part = mass - whole
+    var = max(0.0, losses[whole])
+    terms = [loss / mass for loss in losses[:whole]]
+    if part:
+        terms.append(losses[whole] * (part / mass))
+    try:
+        es = max(0.0, fsum(terms))
+    except OverflowError as exc:
+        raise ValueError("unrepresentable tail loss") from exc
+    if not isfinite(es):
+        raise ValueError("nonfinite tail loss")
+    return TailRisk(confidence, var, es, len(data),
+                    empirical_tail_observation_mass=mass)
 
 
 @dataclass(frozen=True, slots=True)
@@ -299,10 +310,12 @@ def closed_replay_metrics(outcomes, start_day: date, end_day: date, *, minimum_d
     kelly_ok = ratio_ok and nonflat >= minimum_trades and kelly is not None
     trade_path=risk_adjusted_metrics(simple,periods_per_year=1) if simple else None
     cdar, cdar_status = None, "insufficient_sample"
+    tail = None
     if n > MAX_TRADES:
         cdar_status = "above_diagnostic_sample_limit"
     elif n >= 20:
         cdar = conditional_drawdown_at_risk(simple, return_unit="simple_fraction", confidence=.95)
+        tail = historical_tail_risk(simple, confidence=.95)
         cdar_status = "computed_closed_trade_proxy"
     result = dict(calendar_days=days,trades=n,wins=len(wins),losses=len(losses),
                 win_rate=len(wins)/n if n else None,
@@ -314,6 +327,11 @@ def closed_replay_metrics(outcomes, start_day: date, end_day: date, *, minimum_d
                 closed_trade_cdar_95=cdar.conditional_drawdown_at_risk if cdar else None,
                 closed_trade_cdar_status=cdar_status,
                 closed_trade_cdar_observations=n,
+                closed_trade_var_95=tail.var_loss if tail else None,
+                closed_trade_expected_shortfall_95=tail.expected_shortfall if tail else None,
+                closed_trade_tail_observation_mass=tail.empirical_tail_observation_mass if tail else None,
+                closed_trade_tail_status=cdar_status,
+                closed_trade_tail_unit="positive simple-return fraction; closed-trade proxy",
                 compounded_return=risk.total_return,
                 daily_closed_mark_drawdown=risk.max_drawdown,
                 daily_drawdown_duration_days=risk.max_drawdown_duration,
