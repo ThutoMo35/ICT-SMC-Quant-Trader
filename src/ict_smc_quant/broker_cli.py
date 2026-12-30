@@ -154,7 +154,7 @@ def discover_provider_interactive(*, broker=None) -> int:
     from .secret_broker import provider_key_broker, FINANCIAL_DATASETS_PROVIDER
     from .mcp_gateway import discover_financial_datasets
     broker = broker if broker is not None else provider_key_broker()
-    row = broker.key_status()[0]
+    row = next(x for x in broker.key_status() if x["provider"] == FINANCIAL_DATASETS_PROVIDER)
     if row["state"] == "missing":
         if not sys.stdin.isatty():
             print("API key required. Open the local Credentials panel or use an interactive terminal.")

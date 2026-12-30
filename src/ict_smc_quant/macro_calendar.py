@@ -31,7 +31,7 @@ def _countries(symbol):
     return set()
 
 
-def calendar_context(snapshot, *, as_of, instrument):
+def _primary_calendar_context(snapshot, *, as_of, instrument):
     result=dict(status="unavailable",paper_review_clear=False,calendar_verified=False,
                 news_clear_for_live=False,execution_authorized=False,events=[],blackout=[])
     try:
@@ -85,4 +85,93 @@ def calendar_context(snapshot, *, as_of, instrument):
                     paper_review_clear=not blackout,
                     limitation="provider observation only; severity name proxy and actual/forecast surprise are not forecasts")
     except (KeyError,TypeError,ValueError,AttributeError,OverflowError):
+        return result
+
+
+# Conservative exact aliases only. Core CPI, preliminary/final GDP and
+# household/employment reports must not be silently treated as identical.
+_CATEGORY_ALIASES = {
+    "non-farm payrolls": "NFP", "nonfarm payrolls": "NFP",
+    "consumer price index": "CPI", "cpi": "CPI",
+    "unemployment rate": "UNEMPLOYMENT_RATE",
+    "initial jobless claims": "INITIAL_JOBLESS_CLAIMS",
+    "producer price index": "PPI", "ppi": "PPI",
+    "retail sales": "RETAIL_SALES", "industrial production": "INDUSTRIAL_PRODUCTION",
+    "core pce price index": "CORE_PCE_PRICE_INDEX",
+    "housing starts": "HOUSING_STARTS", "durable goods orders": "DURABLE_GOODS_ORDERS",
+    "average hourly earnings": "AVERAGE_HOURLY_EARNINGS",
+}
+
+
+def calendar_context(snapshot, *, as_of, instrument):
+    """Existing Impact gate with an optional Apify corroboration/veto overlay.
+
+    Supplemental data can add a blackout but never clear the primary gate,
+    verify completeness, or provide a predictive feature. Shared FRED/ONS
+    origins are corroboration, not independent statistical replication.
+    """
+    if not isinstance(snapshot, dict) or snapshot.get("provider") != "macro_calendar_overlay":
+        return _primary_calendar_context(snapshot, as_of=as_of, instrument=instrument)
+    result = _primary_calendar_context(snapshot.get("primary"), as_of=as_of, instrument=instrument)
+    review = dict(status="supplemental_unavailable", matched=0, time_disagreements=0,
+                  unmatched=0, reference_only=0, verified=False)
+    result["apify_overlay"] = review
+    try:
+        from .apify_calendar import verify_snapshot
+        supplemental = verify_snapshot(snapshot.get("apify"))
+        if as_of.utcoffset() != timedelta(0):
+            return result
+        observed = _utc(supplemental["retrieved_at"])
+        finished = _utc(supplemental["run_finished_at"])
+        if not finished <= observed <= as_of <= finished + timedelta(minutes=15):
+            review["status"] = "supplemental_stale_or_future"
+            return result
+        countries = _countries(instrument)
+        review["status"] = "supplemental_observation"
+        review["snapshot_sha256"] = snapshot["apify"]["snapshot_sha256"]
+        primary_notes = list(result["events"])
+        notes = list(primary_notes)
+        blackout = list(result["blackout"])
+        for event in supplemental["events"]:
+            if event["country"] not in countries:
+                continue
+            if event["timing"] != "provider_reported_release":
+                review["reference_only"] += 1
+                continue
+            timestamp = _utc(event["time_utc"])
+            if abs((timestamp-as_of).total_seconds()) > 86400:
+                continue
+            candidates = [
+                e for e in primary_notes if e["country"] == event["country"]
+                and _CATEGORY_ALIASES.get(e["name"].strip().casefold()) == event["category"]
+                and _utc(e["time_utc"]).date() == timestamp.date()
+            ]
+            exact = [e for e in candidates
+                     if abs((_utc(e["time_utc"])-timestamp).total_seconds()) <= 60]
+            if len(exact) == 1 and len(candidates) == 1:
+                match = exact[0]
+                match["apify_time_corroborated"] = True
+                review["matched"] += 1
+                if abs((timestamp-as_of).total_seconds()) <= 1800 and match not in blackout:
+                    blackout.append(match)
+                continue
+            if candidates:
+                review["time_disagreements"] += 1
+            else:
+                review["unmatched"] += 1
+            # Supplemental time only: no revised actual/previous value,
+            # unverified first-print, forecast or surprise enters decisions.
+            note = dict(release_id=event["release_id"], name=event["name"],
+                        country=event["country"], time_utc=event["time_utc"],
+                        impact="supplemental_time_unverified", actual=None, forecast=None,
+                        surprise=None, released=False, direction="not_inferred",
+                        known_at=observed.isoformat(), source="apify_economic_calendar")
+            notes.append(note)
+            if abs((timestamp-as_of).total_seconds()) <= 1800:
+                blackout.append(note)
+        result["events"] = notes
+        result["blackout"] = blackout
+        result["paper_review_clear"] = bool(result["paper_review_clear"] and not blackout)
+        return result
+    except (KeyError, TypeError, ValueError, OverflowError, AttributeError):
         return result

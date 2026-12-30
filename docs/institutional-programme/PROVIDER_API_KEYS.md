@@ -9,11 +9,13 @@ explicit confirmation before sending the authorized credential to the exact
 approved HTTPS endpoint. Discovery only initializes and lists tools; it never
 invokes a remotely advertised tool. The result is a count, not remote text.
 
-The first managed provider is Financial Datasets (market-data scope only);
-its existing MCP gateway authenticates with X-API-KEY at
-`https://mcp.financialdatasets.ai/api`. Other authenticated financial feeds
-need separately reviewed adapter implementations and binding before being
-added to this registry. Public data does not require a secret. The existing
+Managed providers are Financial Datasets and Apify (market-data scope only).
+Financial Datasets uses X-API-KEY at `https://mcp.financialdatasets.ai/api`.
+Apify uses a bearer token at the fixed `https://api.apify.com` host and
+only imports completed runs of the reviewed economic calendar Actor;
+see [Apify calendar integration](APIFY_CALENDAR_INTEGRATION.md).
+Other authenticated financial feeds need reviewed adapters and bindings
+before being added to this registry. Public data does not require a secret. The existing
 MT5 native MCP diagnostic still prompts for its terminal-specific API key;
 the broker password/pairing management is unchanged.
 
@@ -21,7 +23,8 @@ The existing SecretBroker is the scope gate. The provider key is stored
 under a provider-specific reference in the existing OS keychain service,
 using a recognized native backend; no fallback to plaintext/chainer or
 SQLite. The trusted environment bootstrap `ICT_SECRET_FINANCIAL_DATASETS_API_KEY`
-takes precedence over the saved credential when explicitly set. An invalid
+takes precedence over the saved credential when explicitly set.
+The corresponding Apify override is `ICT_SECRET_APIFY_TOKEN`. An invalid
 environment value is not silently replaced by a saved value. Remove that
 environment variable locally to use the saved credential. No secret values
 should be posted in chat, CLI arguments, logs, URLs, or Git. API responses

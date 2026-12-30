@@ -10,6 +10,9 @@ from dataclasses import dataclass
 FINANCIAL_DATASETS_PROVIDER = "financial-datasets"
 FINANCIAL_DATASETS_ADAPTER = "financial-datasets-mcp"
 FINANCIAL_DATASETS_ENV = "ICT_SECRET_FINANCIAL_DATASETS_API_KEY"
+APIFY_PROVIDER = "apify"
+APIFY_ADAPTER = "apify-calendar-import"
+APIFY_ENV = "ICT_SECRET_APIFY_TOKEN"
 
 
 @dataclass(frozen=True)
@@ -115,7 +118,9 @@ def provider_key_broker(vault=None):
         vault = OSKeyringSecretProvider(require_native=True)
     return SecretBroker(
         [CredentialRef(FINANCIAL_DATASETS_PROVIDER, FINANCIAL_DATASETS_ENV,
-                       frozenset({"market_data"}))],
-        {FINANCIAL_DATASETS_ADAPTER: {(FINANCIAL_DATASETS_PROVIDER, "market_data")}},
+                       frozenset({"market_data"})),
+         CredentialRef(APIFY_PROVIDER, APIFY_ENV, frozenset({"market_data"}))],
+        {FINANCIAL_DATASETS_ADAPTER: {(FINANCIAL_DATASETS_PROVIDER, "market_data")},
+         APIFY_ADAPTER: {(APIFY_PROVIDER, "market_data")}},
         vault=vault,
     )

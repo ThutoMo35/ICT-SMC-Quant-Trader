@@ -28,7 +28,7 @@ from .workstation import historical_chart, native_chart
 from .demo_readiness import readiness
 from .temporal import session_schedule
 from .timezone_preferences import timezone_view
-from .secret_broker import provider_key_broker, FINANCIAL_DATASETS_PROVIDER
+from .secret_broker import provider_key_broker, FINANCIAL_DATASETS_PROVIDER, APIFY_PROVIDER
 
 UI_PATH = Path(__file__).with_name("broker_manager.html")
 PAIRING_REF = "mt4-readonly-bridge-pairing-token"
@@ -662,9 +662,30 @@ def make_handler(state: BrokerManagerState):
                     action = payload.get("action")
                     expected = ({"action", "provider", "api_key"} if action == "save"
                                 else {"action", "provider", "approved"} if action == "discover"
+                                else {"action", "provider", "approved", "run_id"} if action == "import_calendar"
                                 else {"action", "provider"})
-                    if action not in ("save", "forget", "discover") or set(payload) != expected:
+                    if action not in ("save", "forget", "discover", "import_calendar") or set(payload) != expected:
                         return self._json(400, {"error": "Invalid provider key request"})
+                    if action == "import_calendar":
+                        if payload["provider"] != APIFY_PROVIDER or payload["approved"] is not True:
+                            return self._json(403, {"error": "Explicit Apify completed-run import approval required"})
+                        root = os.environ.get("ICT_SMC_DATA_DIR")
+                        if not root or not Path(root).is_dir() or Path(root).is_symlink():
+                            return self._json(503, {"error": "Configured system data directory unavailable"})
+                        if not state.provider_key_lock.acquire(blocking=False):
+                            return self._json(409, {"error": "Credential operation in progress"})
+                        try:
+                            from .apify_calendar import read_completed_run, store_snapshot
+                            receipt = read_completed_run(state.provider_keys, payload["run_id"], approved=True)
+                            store_snapshot(receipt, root)
+                            return self._json(200, {"providers": state.provider_keys.key_status(),
+                                "calendar_import": {"status": "supplemental_imported",
+                                    "events": len(receipt["events"]), "calendar_verified": False},
+                                "execution_authorized": False})
+                        except Exception:
+                            return self._json(503, {"error": "Completed Apify calendar import unavailable"})
+                        finally:
+                            state.provider_key_lock.release()
                     if action == "discover":
                         if payload["provider"] != FINANCIAL_DATASETS_PROVIDER or payload["approved"] is not True:
                             return self._json(403, {"error": "Explicit known-provider discovery approval required"})

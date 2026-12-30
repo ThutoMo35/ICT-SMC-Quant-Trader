@@ -1098,3 +1098,40 @@ Compile and dependency checks passed. Wheel SHA-256:
 The exact v0.3.42 parent `615a2c6` passed all three required hosted checks;
 optional media remains quarantined. The v0.3.43 exact hosted checks are
 pending. No actual credential or provider authentication was exercised.
+
+## M2 / M3 / M5 — Apify economic-calendar overlay (v0.3.44)
+
+User approved connecting Apify in ChatGPT and the trading system. ChatGPT
+connector requires the user's custom connector OAuth; instructions
+provided after checking the official docs and directory. No Actor run was
+started or actual credentials supplied. The Actor documentation describes
+usage-based pricing, US/UK only, no consensus estimate, and UK reference
+dates/rate-change detection rather than reliable scheduled release coverage.
+
+Reused the local provider keychain and macro gate. Explicit import of a
+completed, successful, exact Actor run via fixed Apify HTTPS GET requests
+checks identity, dataset completeness, response and row bounds, strict
+UTC/source/value metadata, deduplication and conflicting duplicates.
+Known provider/token/scope only; redirects and arbitrary URLs rejected.
+The separate content-hashed local receipt cannot replace newer run
+evidence with older. The existing daily plan and guarded UnifiedRuntime
+compare exact-known indicator/country timing, note discrepancies and
+add conservative near-release vetoes without ever clearing a failed
+primary gate. UK/reference and change-date rows do not cause time
+blackouts. Revised values separated from claimed first prints and
+future values stripped; supplemental actual/forecast/surprise all null
+in decision payloads. No calendar certification or trading authority.
+
+Prior commit had no Apify calendar adapter (focused import failed).
+22 new focused module tests passed, including actual guarded runtime
+abstention before forecast/reservation, HTTP redirect rejection and
+read-only completed run identity/cap checks. Full local regression
+1,315 passed, five skipped, 18 warnings. Compile/pip-check, production
+Next.js build/type check and seven real production Next/Python checks
+including daily-plan task and supplemental veto passed with mock data;
+no real provider call. Wheel SHA-256:
+742150bb2078804b7052e69c49abd56d6522e47e07b647a3828eb1ae8018a09a.
+Exact v0.3.43 parent `391f344` has all three required CI checks green
+(including credential browser), optional media remains quarantined.
+v0.3.44 hosted checks pending; actual OAuth/key, dataset and source
+commissioning separate. [Integration guide](institutional-programme/APIFY_CALENDAR_INTEGRATION.md).

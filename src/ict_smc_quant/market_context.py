@@ -191,5 +191,13 @@ def daily_plan_from_local_receipt(*, display_zone=DEFAULT_DISPLAY_ZONE):
                 data=json.loads(macro_path.read_text(encoding="utf-8"))
                 macro_snapshot=data if isinstance(data,dict) else None
             except (ValueError,OSError,AttributeError):pass
+        from .apify_calendar import FILENAME, MAX_BYTES
+        apify_path=Path(root)/FILENAME
+        if apify_path.is_file() and not apify_path.is_symlink() and apify_path.stat().st_size<=MAX_BYTES:
+            try:
+                supplemental=json.loads(apify_path.read_text(encoding="utf-8"))
+                macro_snapshot={"provider":"macro_calendar_overlay", "primary":macro_snapshot,
+                                "apify":supplemental}
+            except (ValueError,OSError,AttributeError):pass
     # Provider observation is not an authenticated broker calendar or account snapshot.
     return daily_trading_plan(datetime.now(timezone.utc),observations,macro_calendar_snapshot=macro_snapshot,display_zone=display_zone)
