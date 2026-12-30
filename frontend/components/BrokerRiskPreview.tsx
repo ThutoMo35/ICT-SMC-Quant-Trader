@@ -5,12 +5,13 @@ import {brokerClientTimeout,brokerRequestError} from "@/lib/broker-deadlines";
 type Valuation={symbol:string;side:string;volume:number;currency:string;observed_at:string;entry:number;stop:number;target:number;gross_stop_loss:number;gross_target_reward:number;gross_reward_risk:number;gross_stop_fraction:number;estimated_margin:number;gross_notional_account:number|null;blockers:string[];execution_authorized:false;valuation_receipt_id?:string;inventory_receipt_id?:string|null};
 type Decision={status:string;blockers:string[];eligibility_receipt_id:string;projection?:{aggregate_gross_stop_loss?:number|null;aggregate_gross_stop_fraction?:number|null;projected_gross_leverage?:number|null;free_margin_after_estimate?:number|null}|null;persistent_risk_reservation_created:false;execution_authorized:false};
 type Check={check_status:string;check_retcode:number|null;broker_check_passed:boolean;execution_authorized:false;order_submitted:false;fill_verified:false;order_check_receipt_id:string};
-export default function BrokerRiskPreview({connected,blocked=false}:{connected:boolean;blocked?:boolean}){
+export default function BrokerRiskPreview({connected,blocked=false,canStart=()=>true}:{connected:boolean;blocked?:boolean;canStart?:()=>boolean}){
  const [busy,setBusy]=useState(false),[result,setResult]=useState<Valuation|null>(null),[error,setError]=useState(""),[decision,setDecision]=useState<Decision|null>(null),[check,setCheck]=useState<Check|null>(null);
  const pending=useRef<AbortController|null>(null);
  useEffect(()=>{if(!connected){pending.current?.abort();setResult(null);setError("");setBusy(false);setDecision(null);setCheck(null);}return()=>{pending.current?.abort()}},[connected]);
  async function submit(e:React.FormEvent<HTMLFormElement>){
     e.preventDefault();if(!connected||blocked||busy||pending.current)return;
+    if(!canStart()){setError("Broker status refresh in progress; wait for current status before retrying.");return;}
     const data=new FormData(e.currentTarget);const mode=(e.nativeEvent as SubmitEvent).submitter?.getAttribute("value");const checked=mode==="check";const combined=checked||mode==="combined";setResult(null);setDecision(null);setCheck(null);setError("");setBusy(true);const controller=new AbortController();pending.current=controller;
     try{
       const response=await fetch("/api/brokers",{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.any([controller.signal,AbortSignal.timeout(brokerClientTimeout(checked?"check-demo-order":combined?"evaluate-combined-risk":"preview-risk"))]),

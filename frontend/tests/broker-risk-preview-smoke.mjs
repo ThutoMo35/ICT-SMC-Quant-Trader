@@ -19,9 +19,29 @@ try{
  const inventory=await receipt(response,'reconcile-demo');
  if(!inventory.reconciliation.receipt_id||inventory.reconciliation.broker_risk_ledger_reconciled)throw Error('unexpected fixture inventory gate');
  await dialog.getByText(/Read-only broker inventory recorded/).waitFor();
+ // The message is set before the post-reconciliation status refresh ends.
+ // Require the real status projection to contain this exact receipt.
+ await dialog.getByRole('region',{name:'Broker reconciliation receipt'}).getByText(inventory.reconciliation.receipt_id,{exact:true}).waitFor();
  await dialog.getByRole('button',{name:'Close menu'}).click();
  await nav.getByRole('button',{name:/^Risk governor/}).click();
  await dialog.getByRole('heading',{name:'Broker risk preview (read-only)'}).waitFor();
+ // Hold one actual background status transport, without faking healthy data
+ // or retrying POSTs. The previous healthy snapshot must not enable risk work.
+ let releaseStatus,observedStatus,continuedStatus;
+ const release=new Promise(resolve=>{releaseStatus=resolve});
+ const observed=new Promise(resolve=>{observedStatus=resolve});
+ const continued=new Promise(resolve=>{continuedStatus=resolve});
+ const holdStatus=async route=>{observedStatus();await release;try{await route.continue()}finally{continuedStatus()}};
+ await page.route('**/api/status',holdStatus);
+ try{
+  await Promise.race([observed,new Promise((_,reject)=>{const t=setTimeout(()=>reject(Error('Background status refresh not observed')),15000);t.unref()})]);
+  await dialog.getByText('Broker busy or status unavailable; no new request.').first().waitFor();
+  for(const name of ['Calculate hypothetical broker risk','Reconcile broker-account risk','Evaluate combined account risk (read-only)','Check hypothetical demo order (no send)']){
+   if(!await dialog.getByRole('button',{name}).isDisabled())throw Error('Risk request enabled during pending status transport: '+name);
+  }
+ } finally {releaseStatus();await page.unroute('**/api/status',holdStatus);}
+ await continued;
+ await dialog.getByText('Broker busy or status unavailable; no new request.').first().waitFor({state:'hidden'});
  await dialog.getByLabel('Exact symbol').fill('EURUSD.a');
  await dialog.getByLabel('Lots').fill('0.01');
  await dialog.getByLabel('Stop price').fill('1.199');
@@ -43,6 +63,8 @@ try{
  const accountReceipt=(await receipt(accountRisk,'reconcile-account-risk')).account_risk;
  if(!accountReceipt.risk_receipt_id||accountReceipt.execution_authorized!==false||accountReceipt.position_count!==1||Math.abs(accountReceipt.gross_stop_loss-1)>1e-8||accountReceipt.official_baseline_verified!==false)throw Error('Incorrect account-risk receipt or unsafe authorization');
  await dialog.getByRole('heading',{name:'Account risk receipt'}).waitFor();
+ // Do not launch while reconciliation's follow-up status refresh is pending.
+ await dialog.getByText('Broker busy or status unavailable; no new request.').first().waitFor({state:'hidden'});
  const combinedRisk=postResponse('evaluate-combined-risk');
  await dialog.getByRole('button',{name:'Evaluate combined account risk (read-only)'}).click();
  const combined=(await receipt(combinedRisk,'evaluate-combined-risk')).decision;

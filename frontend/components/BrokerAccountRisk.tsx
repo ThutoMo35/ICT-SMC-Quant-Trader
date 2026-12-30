@@ -3,7 +3,7 @@ import {useEffect,useState,useRef} from "react";
 import {brokerClientTimeout,brokerRequestError} from "@/lib/broker-deadlines";
 
 export type AccountRisk={status:string;fresh:boolean;execution_authorized:false;risk_receipt_id?:string;inventory_receipt_id?:string;observed_at?:string;currency?:string;policy_day?:string;policy_timezone?:string;equity?:number;balance?:number;free_margin?:number;margin_used?:number|null;position_count?:number;order_count?:number;gross_stop_loss?:number|null;gross_stop_fraction?:number|null;gross_notional_account?:number|null;estimated_pending_margin?:number|null;opening_equity_observed?:number|null;observed_policy_day_peak_equity?:number|null;observed_daily_loss_fraction?:number|null;observed_drawdown_lower_bound_fraction?:number|null;blockers?:string[];valuations?:{kind:string;ticket:string;symbol:string;gross_stop_loss:number|null;blockers:string[]}[];day_deal_classification?:{reported_trade_net:number;nontrade_deals:number;unknown_deals:number}};
-export default function BrokerAccountRisk({connected,blocked=false,receipt,onRefresh}:{connected:boolean;blocked?:boolean;receipt?:AccountRisk;onRefresh:()=>void}){
+export default function BrokerAccountRisk({connected,blocked=false,canStart=()=>true,receipt,onRefresh}:{connected:boolean;blocked?:boolean;canStart?:()=>boolean;receipt?:AccountRisk;onRefresh:()=>void}){
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[current,setCurrent]=useState<AccountRisk|null>(null);
  const pending=useRef<AbortController|null>(null);
  useEffect(()=>{if(!connected){pending.current?.abort();setCurrent(null);setMessage("");setBusy(false);}return()=>{pending.current?.abort()}},[connected]);
@@ -13,6 +13,7 @@ export default function BrokerAccountRisk({connected,blocked=false,receipt,onRef
  const data=receipt?.risk_receipt_id===current?.risk_receipt_id||serverHasNewer?receipt:current?{...current,fresh:false}:receipt;
  async function reconcile(){
   if(!connected||blocked||busy||pending.current)return;
+  if(!canStart()){setMessage("Broker status refresh in progress; wait for current status before retrying.");return;}
   const controller=new AbortController();pending.current=controller;setBusy(true);setMessage("");setCurrent(null);
   try{
     const response=await fetch("/api/brokers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"reconcile-account-risk"}),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(brokerClientTimeout("reconcile-account-risk"))])});

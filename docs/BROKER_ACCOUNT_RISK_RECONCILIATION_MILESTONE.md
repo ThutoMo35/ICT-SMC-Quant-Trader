@@ -82,3 +82,19 @@ Primary sources: [MetaQuotes order types](https://www.mql5.com/en/docs/constants
 - Production npm audit reported zero known vulnerabilities in its scope;
   no new runtime dependency introduced. Optional media remains quarantined.
 - New exact-head Windows CI remains pending until pushed and verified.
+
+### Status refresh and risk controls (v0.3.20)
+
+A hosted browser run on the documentation-only result commit exposed
+a timing race: the reconciliation success message appeared before the
+follow-up status request finished; an immediately requested preview
+received the legitimate MT5 lock-conflict HTTP 409. Existing broker
+locking and no-retry policy remain unchanged. Risk controls now block
+while the page's status refresh is pending, including a synchronous
+check before initiating a read-only POST. The real browser fixture
+waits for the exact inventory receipt in the status projection and
+deliberately holds an actual status transport to verify the controls
+stay unavailable until it completes. It still verifies a competing
+status poll during a long account-risk operation, archived evidence on
+outage, and the real read-only success receipts without automatic
+POST retries. No broker authority is relaxed.
