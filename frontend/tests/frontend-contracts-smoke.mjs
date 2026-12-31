@@ -37,3 +37,38 @@ test("trace deduplicates identical polling payloads, updates on changed helper o
   assert.deepEqual(traceIdsForRoster(key,[["node4","Portfolio"]]),[]);
   assert.equal(traceEventKey(null),null);
 });
+
+import {advanceAnchoredFlock,createAnchoredFlock,FLOCK_LIMITS} from "../lib/anchored-flock.mjs";
+const nodes=Array.from({length:19},(_,i)=>({x:340+235*Math.cos(i*2*Math.PI/19),y:240+185*Math.sin(i*2*Math.PI/19)}));
+test("anchored flock is capped, deterministic, finite, local and bounded through long frame gaps",()=>{
+ const initial=createAnchoredFlock(nodes,340,240);
+ assert.equal(initial.length,12);
+ assert.deepEqual(initial,createAnchoredFlock(nodes,340,240));
+ assert.equal(createAnchoredFlock([],340,240).length,0);
+ assert.equal(createAnchoredFlock(nodes.slice(0,1),340,240).length,4);
+ let a=initial;
+ for(let i=0;i<1000;i++){
+  const state={active:true,phase:i/30,pointer:{x:initial[0].x+30,y:initial[0].y}};
+  a=advanceAnchoredFlock(a,i===500?900:1/60,state);
+  for(const p of a){
+   assert.ok([p.x,p.y,p.vx,p.vy].every(Number.isFinite));
+   assert.ok(Math.hypot(p.x-p.homeX,p.y-p.homeY)<=FLOCK_LIMITS.maxOffset+1e-9);
+   assert.ok(Math.hypot(p.vx,p.vy)<=FLOCK_LIMITS.maxSpeed+1e-9);
+  }
+ }
+ assert.notDeepEqual(a,initial);
+ assert.deepEqual(advanceAnchoredFlock(initial,100,{active:true}),advanceAnchoredFlock(initial,FLOCK_LIMITS.maxDt,{active:true}));
+ assert.deepEqual(advanceAnchoredFlock(initial,NaN,{active:true}),initial);
+ for(let i=0;i<600;i++)a=advanceAnchoredFlock(a,1/60);
+ assert.deepEqual(a,initial,"idle flock must settle into its original positions");
+});
+test("neighbor separation, alignment and cohesion steer locally; pointer is a visual input",()=>{
+ const agent=(x,vx,group=0)=>({group,x,y:0,homeX:x,homeY:0,vx,vy:0});
+ const run=(a,b)=>advanceAnchoredFlock([a,b],.05,{pointer:{x:1000,y:0}})[0];
+ assert.ok(run(agent(0,0),agent(3,0)).vx<0,"near neighbor repels");
+ assert.ok(run(agent(0,0),agent(15,0)).vx>0,"local cohesion attracts");
+ assert.ok(run(agent(0,0),agent(15,6)).vx>run(agent(0,0),agent(15,0)).vx,"alignment follows velocity");
+ assert.equal(run(agent(0,0),agent(3,6,1)).vx,0,"other clusters do not steer this particle");
+ assert.equal(run(agent(0,0),agent(40,6)).vx,0,"outside neighbor radius");
+ assert.ok(advanceAnchoredFlock([agent(0,0)],.05,{pointer:{x:20,y:0}})[0].vx>0);
+});

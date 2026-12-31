@@ -1948,3 +1948,42 @@ with optional extras), compileall and pip check passed. Wheel build
 `ict_smc_quant_trader-0.3.70-py3-none-any.whl` SHA256
 `0b1f4a6c54b7e925ebb3766b670b9eedf7b62c2bb8d0c346013a0395a64c347f`.
 Exact hosted CI pending. No deployment, order authority or broker change.
+
+## F62 / UI-A2 — anchored flock-inspired interface motion (v0.3.71)
+
+F60 passed all four hosted checks. Preserve the separately authored, green
+F61 paper-limit cancellation reconciliation commit
+`a62617475418744a2459dadcd43dd516f5123f8a` as the exact parent.
+
+- Apply [Craig Reynolds' original boids principles](https://www.red3d.com/cwr/boids/)
+  to the existing SVG decoration using local repulsion, neighboring velocity
+  matching, and attraction toward neighboring positions, plus a home spring,
+  damping and pointer attraction. No additional animation library or rAF loop.
+  This is an anchored adaptation, not unconstrained flock dynamics or a
+  guarantee of collision-free paths.
+- Replace random ambient spoke motes with three deterministic four-particle
+  clusters inside fixed graph anchors. Limit each particle to 8 viewBox units
+  from home, speed 18 units/s, step at most 50ms, and 26-unit neighbor radius.
+  Pointer attraction is cosmetic; active motion also uses the existing
+  verified-task activity state. At idle the decoration settles to its home
+  positions and does not write particle transforms until re-engaged. Calm,
+  OS reduced motion, and offscreen/hidden state reuse the existing motion
+  controller and reset decoration; listeners are scoped and removed on cleanup.
+- Real observed task-path animations remain separate. Semantic nodes, labels,
+  hit targets, price/risk controls, keyboard order and backend polling are
+  unchanged. The caption explicitly distinguishes decoration from observed
+  task paths. No model, forecast, financial, execution or permission claim.
+- Parent production browser failed because no bounded flock existed.
+  Candidate browser verified all 12 particles, idle stability, pointer-induced
+  continuous displacement and return, reduced-motion override, fixed 19 node
+  targets, focus restoration, no page errors or API writes. Two new pure
+  contracts exercised deterministic bounds under frame gaps, local separation,
+  alignment, cohesion, cross-cluster isolation and idle convergence. Five
+  contracts, strict lint, production build/typecheck, shared motion, branding
+  and viewport tests passed locally. Native physical GPU/DPI/60fps performance
+  and cohesive panel transitions remain separate acceptance work.
+
+Existing production 19-cockpit loopback browser suite passed too. Strict full
+**1733 passed, 5 skipped, 18 warnings**; compileall, pip check and wheel build
+passed. Wheel SHA256 `80888e37a4ed7a9ff39538c63b704e45ca565d509a727c55486332fd24f5f0d8`.
+Exact hosted CI pending. No broker orders, execution authority or deployment.

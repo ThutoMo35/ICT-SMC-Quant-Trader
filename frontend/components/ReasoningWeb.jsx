@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import { traceEventKey, traceIdsForRoster } from '../lib/trace-event.mjs'
 import { BRAIN_NAME, NETWORK_NAME } from '../lib/branding'
+import { createAnchoredFlock, advanceAnchoredFlock } from '../lib/anchored-flock.mjs'
 
 // Apex's reasoning web — the lean-orchestrator brain. Two modes:
 //   mode="full"  → the whole circuit-brain constellation (front / overview). Orbit rings + PCB
@@ -67,6 +68,27 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
     const NODES = roster || ROSTER
     let running = false
     let latestIds = []
+    let pointer = null, flock = [], flockStart = [], flockElements = []
+    const pointerHost=svg.closest('.network')||svg.parentElement
+    const movePointer=e=>{
+      if(!running||mode!=='full')return
+      const matrix=svg.getScreenCTM()
+      if(!matrix)return
+      const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY
+      const q=p.matrixTransform(matrix.inverse())
+      if(Number.isFinite(q.x)&&Number.isFinite(q.y))pointer={x:q.x,y:q.y}
+    }
+    const leavePointer=()=>{pointer=null}
+    pointerHost?.addEventListener('pointermove',movePointer,{passive:true})
+    pointerHost?.addEventListener('pointerleave',leavePointer)
+    pointerHost?.addEventListener('pointercancel',leavePointer)
+    const paintFlock=(next)=>{
+      next.forEach((a,i)=>{
+        const label=`translate(${a.x.toFixed(3)} ${a.y.toFixed(3)})`
+        if(flockElements[i].getAttribute('transform')!==label)flockElements[i].setAttribute('transform',label)
+      })
+      flock=next
+    }
     let resetTrace = () => {}
     let markStatic = () => {}
     const timers = new Set()
@@ -91,8 +113,9 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
     const mk = (t, a = {}) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e }
     const defs = mk('defs')
     defs.innerHTML = '<filter id="rw-glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="rw-soft" x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="9"/></filter><filter id="rw-line" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
+    const flockG=mk('g',{'data-flock':'','aria-hidden':'true','pointer-events':'none'})
     const ringsG = mk('g'), pcbG = mk('g'), fillG = mk('g'), meshG = mk('g'), spokesG = mk('g'), pulsesG = mk('g'), nodesG = mk('g'), coreG = mk('g')
-    svg.append(defs, pcbG, ringsG, fillG, meshG, spokesG, pulsesG, nodesG, coreG)
+    svg.append(defs, pcbG, ringsG, fillG, meshG, spokesG, flockG, pulsesG, nodesG, coreG)
     // Soft glow on the connective tissue (lines/traces) so the whole web shimmers (ref look). Text
     // labels live in nodesG (unfiltered) so they stay crisp.
     // Dark mode: glow the connective tissue (the shimmer look). Light mode: NO blur — crisp thin
@@ -248,6 +271,15 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
           schedule(() => ln.remove(), 2400)
         }
       }
+      // Decorative flock groups orbit near fixed semantic anchors; their
+      // location never represents a prediction, action, or additional agent.
+      flockStart=createAnchoredFlock(pts,AX,AY)
+      flockElements=flockStart.map((_,i)=>{
+        const e=mk('g',{'data-flock-agent':String(i),'aria-hidden':'true','pointer-events':'none'})
+        e.append(mk('circle',{r:2.2,fill:P.mote,opacity:.58}),mk('circle',{r:4.2,fill:'none',stroke:P.mote,'stroke-width':.6,opacity:.23}))
+        flockG.append(e);return e
+      })
+      paintFlock(flockStart)
       allNodes = pts
       apiRef.current = { fire, liveNodes: pts.filter((p) => p.live), allSpokes: pts.map((p) => p.spoke) }
     } else {
@@ -286,7 +318,7 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
       apiRef.current = { fire, liveNodes: [] }
     }
 
-    let raf = 0, last = performance.now(), phase = 0, nextAmbient = last + 1200
+    let raf = 0, last = performance.now(), phase = 0
     const loop = (t) => {
       if (!running) return
       const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t
@@ -309,13 +341,13 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
         n.halo.setAttribute('opacity', (n.live ? 0.16 : 0.09) + (n.live ? 0.30 : 0.18) * kk)
         n.halo.setAttribute('r', n.haloR + 2 * kk)
       }
-      // Ambient "thinking" — a constant gentle drift of faint motes from the core out to ALL parts.
-      // Denser + faster when Apex is awake (two at a time), so the whole web feels alive.
-      if (running && mode === 'full' && t > nextAmbient && live.length < (awake ? 18 : 8)) {
-        const sp = apiRef.current.allSpokes
-        if (sp.length) { spawn(sp[(Math.random() * sp.length) | 0], true); if (awake && Math.random() < 0.6) spawn(sp[(Math.random() * sp.length) | 0], true) }
-        const base = 470 - 330 * lvl
-        nextAmbient = t + base * (0.5 + Math.random() * 0.7)
+      // Reuse the existing frame loop. Replace random ambient spoke
+      // particles with bounded anchored decoration. Actual receipt-driven
+      // trace particles remain separate and are never spawned by the cursor.
+      if(mode==='full'&&flock.length&&(awake||pointer||flock.some((a,i)=>a!==flockStart[i]))){
+        const next=advanceAnchoredFlock(flock,dt,{pointer,active:awake,phase})
+        // Use the original objects once settled, eliminating idle writes.
+        paintFlock(next.map((a,i)=>a.x===a.homeX&&a.y===a.homeY&&a.vx===0&&a.vy===0?flockStart[i]:a))
       }
       for (let i = live.length - 1; i >= 0; i--) {
         const p = live[i], pr = (t - p.born) / 620
@@ -329,6 +361,7 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
     const stop = () => {
       running = false; cancelAnimationFrame(raf); raf = 0
       timers.forEach(clearTimeout); timers.clear(); live.length = 0; pulsesG.replaceChildren()
+      pointer=null;paintFlock(flockStart)
     }
     apiRef.current.fire = (ids) => {
       latestIds = ids
@@ -338,10 +371,10 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
     apiRef.current.setMotion = (enabled) => {
       if (enabled === running) return
       if (!enabled) { stop(); markStatic(latestIds); return }
-      resetTrace(); running = true; last = performance.now(); nextAmbient = last + 1200
+      resetTrace(); running = true; last = performance.now()
       raf = requestAnimationFrame(loop)
     }
-    return () => { stop(); apiRef.current = null; svg.replaceChildren() }
+    return () => { stop(); pointerHost?.removeEventListener('pointermove',movePointer);pointerHost?.removeEventListener('pointerleave',leavePointer);pointerHost?.removeEventListener('pointercancel',leavePointer);apiRef.current = null; svg.replaceChildren() }
   }, [mode, coreless, roster, anchor, viewBox, traces, light])
 
   // The parent recreates trace objects on status polling. Use the value
