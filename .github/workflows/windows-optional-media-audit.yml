@@ -5,11 +5,15 @@ on:
     paths:
       - pyproject.toml
       - src/ict_smc_quant/multimedia.py
+      - src/ict_smc_quant/image_metadata.py
+      - tests/test_safe_image_metadata.py
       - .github/workflows/windows-optional-media-audit.yml
   push:
     paths:
       - pyproject.toml
       - src/ict_smc_quant/multimedia.py
+      - src/ict_smc_quant/image_metadata.py
+      - tests/test_safe_image_metadata.py
       - .github/workflows/windows-optional-media-audit.yml
 jobs:
   windows:
@@ -22,8 +26,10 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install --upgrade pip 'setuptools>=84.1.0'
-      - run: python -m pip install ".[test,media]"
-      # This deliberately fails while optional media has an unresolved advisory.
+      - run: python -m pip install ".[test,ml,parquet,documents,broker,media]"
+      - name: Verify full test dependencies and quarantine boundary
+        run: python -c "from importlib.util import find_spec; import numpy, sklearn, pyarrow, pypdf; assert find_spec('PIL') is None, 'Quarantined Pillow must not be installed'"
+      # Gate audits the actual replacement profile; no ignored advisories.
       - run: python -m pip check
       - run: python -m pip install pip-audit
       - name: Audit optional dependencies

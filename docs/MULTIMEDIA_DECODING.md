@@ -5,12 +5,12 @@
 - JSON, CSV, XML and HTML text extraction
 - PDF text extraction when the optional `pypdf` dependency is installed
 - DOCX, XLSX and PPTX text/cell/slide extraction using bounded in-memory ZIP/XML parsing
-- Image type recognition; dimensions, format, colour mode, frame count and EXIF-presence metadata when Pillow is installed
+- Image type recognition and bounded header metadata for PNG/APNG, JPEG, GIF, BMP, classic TIFF and WebP: declared dimensions, colour encoding, container frame count where established, and EXIF-marker/directory-pointer presence
 - WAV header metadata; audio/video container type and safe basic metadata for other AV formats
 
 ## Optional extras
 - `pip install -e ".[documents]"` enables PDF text extraction.
-- `pip install -e ".[media]"` enables image metadata via Pillow.
+- Image header metadata is available in the core without an external codec. The legacy `media` extra is an empty compatibility alias; the vulnerable Pillow dependency is not installed or imported.
 
 ## Batch behavior
 `decode_batch` accepts an iterable of (filename, bytes), decodes mixed formats
@@ -24,7 +24,7 @@ metadata and warnings. Batch and per-file byte limits prevent unbounded input.
   links, run shell commands, access network services or call broker/order APIs.
 - ZIP entry count and total uncompressed size are bounded.
 - Unsupported formats are retained as metadata-only results or explicit failures.
-- Core image support is metadata only, not OCR. Core audio/video support is
+- Core image support is bounded container/header inspection only, not OCR, pixel validation, image transformation, EXIF-value decoding or safety certification. Unsupported containers remain metadata-only or fail explicitly. JPEG multi-picture frame count may be unavailable. Colour encoding is declared rather than a guarantee of decoded pixel mode. Header and frame counts, input size, dimensions, offsets and CRC/lengths where supported are checked; no compressed pixels are decompressed. Core audio/video support is
   metadata only, not speech recognition, decoding into frames or transcription.
   Those require a separately reviewed optional processing pipeline.
 - Extracted content is untrusted evidence. It must never be executed or treated

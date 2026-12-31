@@ -1520,3 +1520,29 @@ Wheel SHA-256 f3ad75e495f389e809cdea0d0e184bf173deeb204852c26bf4eb2b9c7209b51f.
 Exact v0.3.57 parent required CI green (52921187067 research,
 52921187064 APEX, 52921187090 installer); optional media 52921187050
 remains quarantined. Candidate hosted CI pending.
+
+### M1/M9 / F49 — repair PR media and security workflow, v0.3.59
+
+Direct request 31 Dec: fix all failing PR runs. Exact v0.3.58 parent
+8e8a63979f9c800553d116c1ff0e9c87a9416fe8 required CI passed (52928838223
+research, 52928838220 APEX, 52928838203 installer); separate media run
+52928838194 failed nine tests due to missing ML dependencies and its
+dependency security gate due to CVE-2026-137940 in Pillow. Both root
+causes addressed, not waived: provide the full relevant test profile,
+replace the unneeded Pillow metadata import with bounded standard-library
+image header inspection across the six supported detected container
+families. Legacy media extra now requires no external codec; no pixels,
+EXIF values, OCR or frame decoding, no upstream Pillow CVE fix claimed.
+Full media and security gate remains, same workflow name, actual
+replacement profile asserted Pillow-free, no ignored advisories.
+F32 document-XML review remains independent and incomplete.
+
+Clean installed replacement profile: 9 dependency-based red failures
+reproduced on parent, 16 image metadata red cases, 22 new regressions;
+43 combined focused; 1600 passed / 5 skipped / 18 warnings with strict
+unraisable warnings, compile and pip check pass; pip-audit 83 external
+distributions, zero known findings, one project package not on PyPI
+explicitly unauditable. Wheel SHA-256
+fef9446352bf20691f95dab30a19ce27e6937626740a24d9beabe614ddc2aaa0.
+Candidate exact hosted runs pending. No broker, installer activation
+or deployment authority. See institutional-programme/PR_MEDIA_GATE_REPAIR.md.

@@ -189,22 +189,12 @@ def _decode_office(data: bytes, kind: str) -> tuple[str, dict[str, object]]:
 
 
 def _decode_image(data: bytes, media_type: str) -> tuple[str, dict[str, object], tuple[str, ...]]:
-    try:
-        from PIL import Image
-    except ImportError:
-        return "", {"media_type": media_type}, ("Image metadata decoder is unavailable; enable only a separately security-audited media dependency.",)
-    with Image.open(io.BytesIO(data)) as image:
-        metadata = {
-            "format": image.format,
-            "width": image.width,
-            "height": image.height,
-            "mode": image.mode,
-            "frames": getattr(image, "n_frames", 1),
-        }
-        exif = image.getexif()
-        if exif:
-            metadata["exif_tags"] = len(exif)
-    return "", metadata, ("Image pixels are not OCR-decoded by the core decoder.",)
+    from .image_metadata import inspect_image
+    metadata = inspect_image(data, media_type)
+    if metadata is None:
+        return "", {"media_type": media_type, "metadata_only": True, "pixel_validated": False}, (
+            "Unsupported image container; no metadata or pixels inferred.",)
+    return "", metadata, ("Bounded image headers only; pixels, EXIF values and OCR are not decoded.",)
 
 
 def _decode_av(data: bytes, media_type: str, filename: str) -> tuple[str, dict[str, object], tuple[str, ...]]:

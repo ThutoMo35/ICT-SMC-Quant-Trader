@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ict-smc-quant-trader"
-version = "0.3.58"
+version = "0.3.59"
 description = "Adaptive AI-powered quantitative trading and financial intelligence system"
 requires-python = ">=3.11"
 dependencies = ["tzdata>=2025.2"]
@@ -18,7 +18,8 @@ test = ["pytest>=8", "nltk>=3.9,<4", "mcp>=1.30,<3"]
 broker = ["keyring>=25"]
 mt5 = ["MetaTrader5>=5.0.45", "keyring>=25"]
 documents = ["pypdf>=5.0"]
-media = ["Pillow>=10.0"]
+# Compatibility extra: bounded core image headers need no external codec.
+media = []
 parquet = ["pyarrow>=17.0"]
 orchestration = ["langchain[mcp]>=1.4.0", "langgraph>=1.0"]
 
