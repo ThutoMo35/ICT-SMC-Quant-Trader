@@ -57,3 +57,34 @@ Compile, package consistency, wheel and diff checks passed. Wheel contains
 the replacement inspector and declares no Pillow requirement. Wheel SHA-256
 `fef9446352bf20691f95dab30a19ce27e6937626740a24d9beabe614ddc2aaa0`.
 New exact-head Windows runs must verify the combined profile independently.
+
+## Windows-only follow-up v0.3.60
+
+The v0.3.59 hosted media audit 52931446637 **passed dependency audit**
+(CVE removed from installed graph), as did installer dependency audit
+52931446634. Both full strict Windows test suites had precisely one
+remaining failure (1,600 passed, four skipped): a one-byte truncated
+`a.webp` was classified as plain text because the OS MIME registry did
+not map WebP. Research 52931446698 and APEX 52931446627 passed.
+The previous nine NumPy errors were absent.
+
+Reproduced directly with the MIME registry returning no mapping.
+Add explicit portable suffix mappings for all six supported image container
+families plus ICO (unknown container metadata-only), case-insensitive,
+with real content signatures still taking priority. This prevents a
+malformed named image from silently becoming text purely because of OS
+registry differences. Ten new no-registry regressions verify all
+extensions, invalid-header rejection, unknown ICO behavior and signature
+precedence. The original Windows truncation test stays unchanged.
+No dependency audit rules or tests relaxed.
+
+Final local profile v0.3.60: direct repro red, portable fallback and all
+40 focused media tests passed; strict full suite 1,610 passed, five
+skipped, 18 warnings. Compile/pip check/wheel/diff succeeded. Installed
+profile still contains no Pillow and pip-audit reports zero known
+vulnerabilities in 83 external distributions (local unpublished project
+explicitly skipped). Audit SHA-256
+`09910b5efa1f8b984db8e7ae3ab7574057913409766e7460b76d70c041fcda5c`;
+wheel SHA-256
+`b5f6572ceb24000e7d729662619ef147faa277238feffc8b815452590ad678dd`.
+The exact new Windows checks must pass to close F49.

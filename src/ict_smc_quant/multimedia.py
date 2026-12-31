@@ -126,7 +126,11 @@ def detect_media_type(filename: str, data: bytes) -> str:
         return "application/zip"
     # Explicit portable mappings before platform-dependent MIME registry lookup.
     portable = {".csv": "text/csv", ".html": "text/html", ".htm": "text/html",
-                ".xml": "application/xml", ".json": "application/json", ".svg": "image/svg+xml"}
+                ".xml": "application/xml", ".json": "application/json", ".svg": "image/svg+xml",
+                ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+                ".jpe": "image/jpeg", ".gif": "image/gif", ".bmp": "image/bmp",
+                ".tif": "image/tiff", ".tiff": "image/tiff", ".webp": "image/webp",
+                ".ico": "image/vnd.microsoft.icon"}
     suffix = Path(filename).suffix.lower()
     if suffix in portable:
         return portable[suffix]

@@ -165,3 +165,23 @@ def test_legacy_media_extra_has_no_vulnerable_codec():
     from importlib.metadata import requires
     dependencies=requires("ict-smc-quant-trader") or []
     assert not any(req.lower().startswith("pillow") for req in dependencies)
+
+
+@pytest.mark.parametrize("suffix,expected",[
+    (".png","image/png"),(".jpg","image/jpeg"),(".jpeg","image/jpeg"),
+    (".jpe","image/jpeg"),(".gif","image/gif"),(".bmp","image/bmp"),
+    (".tiff","image/tiff"),(".tif","image/tiff"),(".webp","image/webp"),
+    (".ico","image/vnd.microsoft.icon")
+])
+def test_image_suffix_fallback_is_portable_when_os_registry_missing(monkeypatch,suffix,expected):
+    from ict_smc_quant import multimedia
+    monkeypatch.setattr(multimedia.mimetypes,"guess_type",lambda _: (None,None))
+    filename="malformed"+suffix.upper()
+    assert multimedia.detect_media_type(filename,b"R")==expected
+    if suffix!=".ico":
+        with pytest.raises(ValueError):
+            decode_bytes(filename,b"R")
+    else:
+        assert decode_bytes(filename,b"R").metadata["pixel_validated"] is False
+    # A recognized signature wins even if the suffix and OS registry disagree.
+    assert multimedia.detect_media_type(filename,b"%PDF-1.7")=="application/pdf"

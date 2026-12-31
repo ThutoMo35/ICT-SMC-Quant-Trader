@@ -1546,3 +1546,20 @@ explicitly unauditable. Wheel SHA-256
 fef9446352bf20691f95dab30a19ce27e6937626740a24d9beabe614ddc2aaa0.
 Candidate exact hosted runs pending. No broker, installer activation
 or deployment authority. See institutional-programme/PR_MEDIA_GATE_REPAIR.md.
+
+### F49 follow-up — portable image classification, v0.3.60
+
+v0.3.59 exact Windows audit passed security (zero known findings) and
+all original missing-dependency tests. The installer and media strict
+runs each found the same single Windows-specific failure: missing WebP
+MIME registry entry classified a truncated named image as text.
+Root cause reproduced with a missing MIME registry; explicit, portable
+image extension fallback for PNG/JPEG/GIF/BMP/TIFF/WebP/ICO, signature
+precedence preserved. Ten new no-registry cases; 40 focused media and
+1,610 full strict local tests passed (5 skipped, 18 warnings), audit zero
+known external findings; compile, pip check, wheel and diff passed.
+Wheel SHA-256 b5f6572ceb24000e7d729662619ef147faa277238feffc8b815452590ad678dd.
+Parent research 52931446698 and APEX 52931446627 passed; media
+52931446637 and installer 52931446634 failed only the one reproduced
+Windows MIME assertion. Candidate exact all four hosted runs pending.
+Same F49 milestone, not an additional completed acceptance gate.
