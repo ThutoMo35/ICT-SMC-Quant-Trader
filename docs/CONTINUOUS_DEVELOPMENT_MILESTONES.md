@@ -1712,3 +1712,43 @@ Exact v0.3.63 parent all four hosted CI passed: 52953919022 research,
 Candidate hosted CI pending. Account authentication, local direct receipt,
 reset-epoch reconciliation, continuous streaming and actual fills unverified.
 No broker orders, deployment, holdout or prospective access.
+
+### F45/F54 — real public delayed-OI expiry source, v0.3.65
+
+Official Deribit ticker OI is already underlying coin amount and always
+reported eight hours late; separate exact measurement time absent. New
+bounded public `deribit_options.py` receipt normalizer checks production
+linear USDC BTC/ETH one-expiry metadata, exact unchanged inventory bracket
+source clocks around every ticker, per-ticker forward/Greek/receipt and
+source SHA; fail closed on stale/cache, missing, wrong or duplicate rows,
+wrong venue/settlement/underlying, inverse/testnet, HTTP/provider/rate
+failures or malformed data. Existing `options_exposure.py` shared algebra
+and advisory `options_snapshot` runtime path, distinct delayed status,
+not strict synchronized `observed_chain`. Fractional base-coin amounts
+never multiplied again by contract size; no signed inventory or dealer
+inference; no strategy vote, actual order, current/full-chain proof.
+Reusable bounded public curl collector and offline digest reviewer; no
+secrets, private endpoint, redirects, retry or production execution.
+Capture CLI with curlrc disabled fixture-tested, not commissioned locally.
+
+Actual read-only public configured cloud egress: 95 HTTP 200 responses
+across BTC_USDC Jan4 (34 tickers, 37 receipts) and nearest Jan1 (56 tickers,
+58 receipts). Jan4 initial end source clock did not cover tickers, later
+actual inventory did; exact scope matched, all reported delayed OI 0 base
+coins, gross measures zero in this expiry only. Jan1 had three ticker
+source events after final provider inventory clock; refresh unavailable
+(configured curl timeout), expiry rejected and no aggregate published.
+No current aggregate exposure, positive edge or signed dealer evidence.
+Exact raw manifest SHA Jan4 a09c8d34571d81610e5b3ec8e8d9b4a68f506f9f3fc3ba62498bbc566c4e158d,
+Jan1 b85c8a0d9ac318386291f47ce43160b0b17ee3a2d96d23ff87c111d34aae579d;
+Jan4 normalized snapshot SHA 678f5d79e5d206ff1c514e1a18aeaf0445baebeeb64200c7b5f30b9362a66cf7.
+See DERIBIT_DELAYED_EXPIRY.md and research/2026-12-31-deribit-delayed-expiries.json
+(summary SHA b6fa5350e0e3f8eeea7c76d780920149e23fa2ee05203eccf60b6f40cecf7e06).
+Parent red missing module; 20 new cases, 103 focused, 1,680 strict full
+passed, 5 skipped, 18 warnings; compile, pip consistency, wheel and diff
+passed, no new dependency. Wheel SHA
+efdb139f7e345ac7e129e7d4c2d835e8c6610d3b86cf9bdde746910748020914.
+Exact parent v0.3.64 all four green 52961109467 research, 52961109609 APEX,
+52961109333 installer, 52961109348 media. Candidate hosted checks pending.
+Open F45: genuine depth/flow, current/full options chain and performance.
+No holdout/prospective access, broker action or deployment.
