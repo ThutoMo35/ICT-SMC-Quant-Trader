@@ -14,7 +14,7 @@ _WITHDRAWALS = {
     "unresolved_volatility", "crosscheck_unqualified", "footprint_unqualified",
     "precision_entry_unqualified", "macro_calendar_unqualified", "weekday_not_validated",
     "strategy_rule_unqualified", "top_down_not_aligned", "pd_array_unqualified",
-    "invalid_entry_zone", "session_affinity_unqualified",
+    "invalid_entry_zone", "session_affinity_unqualified", "spread_forecast_unqualified",
 }
 _RISK_REJECTIONS = {
     "account_renewal_pending", "day_baseline_unverified", "stale_position_mark",

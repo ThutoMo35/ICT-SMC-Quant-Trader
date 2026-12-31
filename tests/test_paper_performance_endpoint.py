@@ -112,3 +112,49 @@ def test_entry_state_aggregates_only_and_rejects_corruption(endpoint):
     with sqlite3.connect(store.path) as db:
         db.execute("UPDATE paper_entries SET receipt_id='corrupt'")
     assert get()[0] == 503
+
+
+@pytest.mark.parametrize("age,reason", [(2, "spread_forecast_unqualified"), (60, "expiry")])
+def test_spread_veto_reconciles_prior_limit_once(endpoint, age, reason):
+    from ict_smc_quant.order_simulation import Quote
+    from ict_smc_quant.unified_runtime import UnifiedRuntime
+    from test_paper_ledger import reseal
+    from test_unified_runtime import SEC, STEP, candles, runtime
+
+    store, get = endpoint
+    now = T + STEP
+    issued = now - age * SEC
+    rt = UnifiedRuntime(runtime(issued).book, "X", "SIM", quote_currency="USD",
+                        account_currency="USD", max_spread=.2, round_trip_cost=1, telemetry=store)
+    # The prior bar was processed late. The next closed bar triggers a new
+    # setup, but its required spread forecast is unavailable.
+    decision = cycle(rt, at=issued)["paper_decision_receipt"]
+    assert rt.book.snapshot.reserved_loss > 0
+    bars = candles() + [candles("sell", at=now)[-1]]
+    result = cycle(rt, "sell", at=now, bars=bars, require_spread_forecast=True)
+    assert result["trace"]["reason"] == "spread_forecast_unqualified"
+    assert result["trace"]["withdrawn_ids"] == [decision["setup_id"]]
+    assert rt.engine.events[-1].reasons == (reason,)
+    assert rt.book.snapshot.reserved_loss == 0
+    assert result["unmatched_paper_entry_events"] == 0
+    entry, = result["paper_entry_receipts"]
+    assert entry["decision_receipt_id"] == decision["receipt_id"]
+    assert entry["reasons"] == [reason] and entry["price"] is None
+    assert not result["paper_entry_persistence_failures"]
+    assert not TelemetryStore(store.path).record_paper_entry(entry)
+    if reason != "expiry":
+        with pytest.raises(ValueError, match="invalid strategy withdrawal"):
+            store.record_paper_entry(reseal(entry, reasons=["invented_unqualified"]))
+        with pytest.raises(ValueError, match="invalid fill rejection"):
+            store.record_paper_entry(reseal(entry, bid=98.9, ask=99))
+    assert not rt.on_quote(Quote(now + SEC, 98.9, 99))["paper_entry_receipts"]
+    assert not rt.issued and not rt.outcomes
+
+    status, report = get()
+    assert status == 200 and report["decision_count"] == 1
+    group, = report["groups"]
+    summary = group["entry_summary"]
+    assert summary["nonfill_reasons"] == {reason: 1}
+    assert summary["expired_count" if age == 60 else "cancelled_count"] == 1
+    assert summary["unknown_count"] == group["unresolved_count"] == group["closed_count"] == 0
+    assert group["net_pnl"] is group["win_rate"] is None
