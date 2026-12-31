@@ -169,6 +169,7 @@ class TradePlan:
     trailing_distance: float
     risk_amount: float
     position_units: float
+    break_even_stop: float
 
 
 def build_trade_plan(*, direction: str, entry: float, structural_invalidation: float,
@@ -177,29 +178,68 @@ def build_trade_plan(*, direction: str, entry: float, structural_invalidation: f
                      round_trip_cost_per_unit: float = 0.0,
                      break_even_at_r: float = 1.0, trail_activate_at_r: float = 1.5,
                      trail_atr_multiple: float = 1.0) -> TradePlan:
-    """Build a candidate plan from structural invalidation; never a live instruction."""
+    """Build an advisory, positive-price plan; never an execution instruction.
+
+    Inputs and derived values must be finite and representable. R is the
+    initial stop distance plus estimated round-trip cost per unit. Retain
+    the existing target-R gross price-distance convention; reward_risk is
+    the resulting net reward / cost-inclusive risk. Break-even trigger is
+    the favorable activation price, distinct from the cost-aware stop.
+    A trigger beyond the target is inactive if the target exits first.
+    """
     if direction not in ("long", "short"):
         raise ValueError("direction must be long or short")
-    if min(entry, structural_invalidation, atr, account_equity, risk_fraction, target_r) <= 0:
-        raise ValueError("prices, ATR, equity, risk_fraction and target_r must be positive")
-    if risk_fraction >= 1 or round_trip_cost_per_unit < 0 or stop_atr_buffer < 0:
-        raise ValueError("invalid risk or cost parameters")
+
+    def numeric(name, value, *, allow_zero=False):
+        try:
+            if not isinstance(value, Real) or isinstance(value, bool):
+                raise ValueError
+            value = float(value)
+            if not isfinite(value) or value < 0 or (not allow_zero and value == 0):
+                raise ValueError
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f"{name} must be a finite {'nonnegative' if allow_zero else 'positive'} number") from exc
+        return value
+
+    entry = numeric("entry", entry)
+    structural_invalidation = numeric("structural_invalidation", structural_invalidation)
+    atr = numeric("atr", atr)
+    account_equity = numeric("account_equity", account_equity)
+    risk_fraction = numeric("risk_fraction", risk_fraction)
+    target_r = numeric("target_r", target_r)
+    stop_atr_buffer = numeric("stop_atr_buffer", stop_atr_buffer, allow_zero=True)
+    round_trip_cost_per_unit = numeric("round_trip_cost_per_unit", round_trip_cost_per_unit, allow_zero=True)
+    break_even_at_r = numeric("break_even_at_r", break_even_at_r)
+    trail_activate_at_r = numeric("trail_activate_at_r", trail_activate_at_r)
+    trail_atr_multiple = numeric("trail_atr_multiple", trail_atr_multiple)
+    if risk_fraction >= 1:
+        raise ValueError("risk_fraction must be below one")
     sign = 1 if direction == "long" else -1
-    raw_stop = structural_invalidation - sign * atr * stop_atr_buffer
-    if (entry - raw_stop) * sign <= 0:
+    if (entry - structural_invalidation) * sign <= 0:
         raise ValueError("structural invalidation is on the wrong side of entry")
-    risk_unit = abs(entry - raw_stop) + round_trip_cost_per_unit
-    risk_cash = account_equity * risk_fraction
-    units = risk_cash / risk_unit
-    # Cost-aware break-even includes estimated round-trip costs.
-    be = entry + sign * round_trip_cost_per_unit
-    tp = entry + sign * (risk_unit * target_r)
-    activation = entry + sign * (risk_unit * trail_activate_at_r)
-    trail_distance = max(atr * trail_atr_multiple, round_trip_cost_per_unit)
-    reward = abs(tp - entry) - round_trip_cost_per_unit
+    raw_stop = numeric("stop_loss", structural_invalidation - sign * atr * stop_atr_buffer)
+    if (entry - raw_stop) * sign <= 0:
+        raise ValueError("stop_loss is on the wrong side of entry")
+    risk_unit = numeric("risk_per_unit", abs(entry - raw_stop) + round_trip_cost_per_unit)
+    risk_cash = numeric("risk_amount", account_equity * risk_fraction)
+    units = numeric("position_units", risk_cash / risk_unit)
+
+    be_stop = numeric("break_even_stop", entry + sign * round_trip_cost_per_unit)
+    be_trigger = numeric("break_even_trigger", entry + sign * (risk_unit * break_even_at_r))
+    tp = numeric("take_profit", entry + sign * (risk_unit * target_r))
+    activation = numeric("trailing_activation", entry + sign * (risk_unit * trail_activate_at_r))
+    trail_distance = numeric("trailing_distance", max(atr * trail_atr_multiple, round_trip_cost_per_unit))
+    # Strict direction checks also catch collapsed float increments, and
+    # preclude activation before the estimated break-even stop is reached.
+    if ((round_trip_cost_per_unit > 0 and (be_stop - entry) * sign <= 0)
+            or (be_trigger - be_stop) * sign <= 0
+            or (tp - entry) * sign <= 0 or (activation - entry) * sign <= 0):
+        raise ValueError("invalid or unrepresentable profit-side price geometry")
+    reward = numeric("reward_per_unit", abs(tp - entry) - round_trip_cost_per_unit)
+    rr = numeric("reward_risk", reward / risk_unit)
     return TradePlan(direction, entry, raw_stop, tp, risk_unit, reward,
-                     reward / risk_unit, be, activation, trail_distance,
-                     risk_cash, units)
+                     rr, be_trigger, activation, trail_distance,
+                     risk_cash, units, be_stop)
 
 
 def pretrade_validation_metrics(result, proposal, target, latest_bar, now):

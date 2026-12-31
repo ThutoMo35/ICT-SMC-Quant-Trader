@@ -1160,3 +1160,27 @@ optional media audit remains quarantined. v0.3.45 exact hosted checks
 pending. F30 backup schema qualification must now include pdca_actions.
 See [PDCA Act](institutional-programme/PDCA_ACT.md). No economic or
 broker qualification is claimed.
+
+## F29 / M6 — strict advisory trade-plan validation (v0.3.46)
+
+The existing public helper formerly accepted NaN/infinite inputs,
+wrong-side structural invalidation masked by ATR buffer, invalid trailing
+multipliers and unrepresentable trade plans. It ignored break_even_at_r.
+The corrected helper validates every input and derived quantity, preserves
+the existing cost-inclusive R and gross target-distance convention, and
+separates the favorable activation threshold from the estimated stop
+price. Long/short, zero cost/buffer, independent trailing, invalid numeric
+types, negative settings and overflow/underflow geometry are tested.
+The existing break_even_trigger field now returns the activation price;
+callers needing the cost-aware stop should use break_even_stop instead.
+No production in-repo call sites were found and the independent risk
+governor/routing/position-sizing authority are unchanged.
+
+78 failures and 22 passes reproduced on exact v0.3.45 parent with 100
+new cases; all 100 now pass. 123 focused tests and full local 1,428
+passed/5 skipped/18 warnings; compile/pip check passed. Wheel SHA-256
+b2b5ce88ae7f13a4cecfabb82454fdd967d054783360ee7800d818fcf8eb0b6c.
+Exact v0.3.45 PDCA Act parent 826790e passed research, APEX Windows and
+installer hosted CI; optional media remains quarantined. v0.3.46 hosted
+checks pending. See [Advisory trade plan](institutional-programme/ADVISORY_TRADE_PLAN_VALIDATION.md).
+No actual broker fill or profitability evidence.
