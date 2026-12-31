@@ -1677,3 +1677,38 @@ Exact v0.3.62 parent all four green: 52945611697 research,
 52945611747 APEX, 52945611800 installer, 52945611721 media.
 Candidate exact hosted checks pending. No broker/deployment,
 prospective or holdout access.
+
+### D3/D5 F53 — distinct Binance sandbox public preflight, v0.3.64
+
+Existing supplied USD-M historical parser remains isolated from virtual
+Spot testnet and USD-M demo data. New package CLI and diagnostic use exact
+product-bound HTTPS GET time, exchangeInfo and five-level depth routes only;
+no credentials, account calls, redirects/proxies, production fallback or
+orders. Fail closed on invalid scope, duplicate JSON, clock/transport errors,
+HTTP failure/rate limits, unavailable symbol, invalid filters/depth, crossed
+book, exhausted request budget, or stale/future USD-M timestamp. Spot depth
+transaction time is unavailable; no freshness assertion. Raw body hashes,
+UTC milliseconds and observed filter/rate metadata retained without any
+account or order authority; no ledger continuity or full order eligibility.
+
+Actual public BTCUSDT source captures through normal cloud curl egress:
+2026-12-31 11:59:01.544Z Spot, 11:59:10.240Z USD-M, six HTTP 200 responses,
+normalized independently; direct Python verified TLS attempt had DNS
+`gaierror -3`, so direct transport remains blocked. Exact stored bytes
+replayed through final normalizer; every original common result identical.
+Spot tick 0.01/step 0.00001/min notional 5 USDT; USD-M tick 0.10/step
+0.0001/min notional 50 USDT. Spot freshness unknown; sampled USD-M T/E
+clock predicate passed. Only sandbox observations, not production quotes,
+profitability or actual account execution. Summary SHA-256
+531faca6f690f294f394abcc1b4dee9dc0d1a1acf1caa92e78468244d7700e26.
+See BINANCE_SANDBOX_PREFLIGHT.md and research/2026-12-31-binance-sandbox-preflight.json.
+
+Parent red missing-module import; 22 new tests and 33 focused including
+existing Binance parser/research tests; 1,660 strict full passed, 5 skipped,
+18 warnings; compile/pip consistency/wheel/diff pass. No new dependency.
+Wheel SHA-256 55f190b5e182363b7f20b85e31d512771147b38286371fd7929852952bf80119.
+Exact v0.3.63 parent all four hosted CI passed: 52953919022 research,
+52953918874 APEX, 52953918871 installer, 52953918995 media.
+Candidate hosted CI pending. Account authentication, local direct receipt,
+reset-epoch reconciliation, continuous streaming and actual fills unverified.
+No broker orders, deployment, holdout or prospective access.

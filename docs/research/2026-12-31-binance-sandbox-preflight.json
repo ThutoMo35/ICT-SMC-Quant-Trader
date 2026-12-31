@@ -1,0 +1,308 @@
+{
+  "schema": "sandbox_preflight_development_v1",
+  "purpose": "read-only sandbox observations, never production market evidence or actual demo execution",
+  "capture_method": "independent public HTTPS GET curl via configured cloud egress; default direct Python TLS DNS unavailable; injected transport parsed actual bytes, no direct connection claim",
+  "account_verified": false,
+  "order_authority": false,
+  "order_submitted": false,
+  "sources": [
+    "https://developers.binance.com/docs/binance-spot-api-docs/testnet/general-info",
+    "https://developers.binance.com/docs/derivatives/usds-margined-futures/general-info",
+    "https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Order-Book",
+    "https://developers.binance.com/docs/binance-spot-api-docs/rest-api/market-data-endpoints"
+  ],
+  "reports": [
+    {
+      "product": "spot_testnet",
+      "captured_at_utc": "2026-12-31T11:59:01.544000+00:00",
+      "direct_preflight": {
+        "product": "spot_testnet",
+        "symbol": "BTCUSDT",
+        "environment": "sandbox",
+        "host": "testnet.binance.vision",
+        "status": "sandbox_preflight_blocked",
+        "account_verified": false,
+        "order_authority": false,
+        "order_submitted": false,
+        "production_market_evidence": false,
+        "quote_freshness": "unverified",
+        "receipts": [
+          {
+            "path": "/api/v3/time",
+            "started_ms": 1798718404843,
+            "received_ms": 1798718404849,
+            "http_status": null,
+            "body_bytes": null,
+            "body_sha256": null,
+            "used_weight_1m": null,
+            "retry_after_seconds": null
+          }
+        ],
+        "transport": "public_https_get",
+        "observed_transport": true,
+        "filter_scope": "metadata_only_not_order_eligibility",
+        "ledger_continuity_verified": false,
+        "failed_stage": "time",
+        "reason": "transport_unavailable"
+      },
+      "public_egress_normalization": {
+        "product": "spot_testnet",
+        "symbol": "BTCUSDT",
+        "environment": "sandbox",
+        "host": "testnet.binance.vision",
+        "status": "sandbox_preflight_observed",
+        "account_verified": false,
+        "order_authority": false,
+        "order_submitted": false,
+        "production_market_evidence": false,
+        "quote_freshness": "timestamp_unavailable",
+        "receipts": [
+          {
+            "path": "/api/v3/time",
+            "started_ms": 1798718336551,
+            "received_ms": 1798718338274,
+            "http_status": 200,
+            "body_bytes": 28,
+            "body_sha256": "6dc82b1d7db2107cfa6e9d3b4384f0d34336c45c68573b6c11f20eaeb7df5e7a",
+            "used_weight_1m": 1,
+            "retry_after_seconds": null
+          },
+          {
+            "path": "/api/v3/exchangeInfo?symbol=BTCUSDT",
+            "started_ms": 1798718338274,
+            "received_ms": 1798718340028,
+            "http_status": 200,
+            "body_bytes": 2316,
+            "body_sha256": "3d2bae455c8c9f6efe974eb112e4d7de67620aef875ef7866f85526b856314cc",
+            "used_weight_1m": 21,
+            "retry_after_seconds": null
+          },
+          {
+            "path": "/api/v3/depth?symbol=BTCUSDT&limit=5",
+            "started_ms": 1798718340029,
+            "received_ms": 1798718341543,
+            "http_status": 200,
+            "body_bytes": 364,
+            "body_sha256": "6d30bc7571f2ec61abf7d12e847e27c809f93f5a9e65270fff1e6147a5f29872",
+            "used_weight_1m": 5,
+            "retry_after_seconds": null
+          }
+        ],
+        "transport": "public_https_get",
+        "observed_transport": false,
+        "server_time_ms": 1798718337996,
+        "clock_offset_bounds_ms": [
+          -278,
+          1445
+        ],
+        "filters": {
+          "base_asset": "BTC",
+          "quote_asset": "USDT",
+          "tick_size": "0.01000000",
+          "step_size": "0.00001000",
+          "min_price": "0.01000000",
+          "max_price": "1000000.00000000",
+          "min_qty": "0.00001000",
+          "max_qty": "9000.00000000",
+          "min_notional": "5.00000000",
+          "minute_weight_limit": 6000
+        },
+        "last_update_id": 12170565,
+        "bids": [
+          [
+            "51080.46000000",
+            "30.54384000"
+          ],
+          [
+            "51080.45000000",
+            "0.00040000"
+          ],
+          [
+            "51080.13000000",
+            "0.00111000"
+          ],
+          [
+            "51080.12000000",
+            "0.00088000"
+          ],
+          [
+            "51080.11000000",
+            "0.10524000"
+          ]
+        ],
+        "asks": [
+          [
+            "51080.47000000",
+            "2.13436000"
+          ],
+          [
+            "51080.48000000",
+            "0.00478000"
+          ],
+          [
+            "51080.73000000",
+            "0.00044000"
+          ],
+          [
+            "51080.76000000",
+            "0.00239000"
+          ],
+          [
+            "51080.81000000",
+            "0.01693000"
+          ]
+        ],
+        "spread": "0.01000000",
+        "capture_method": "curl_public_configured_cloud_egress_no_redirects",
+        "capture_observed_at_ms": 1798718341544
+      }
+    },
+    {
+      "product": "usdm_demo",
+      "captured_at_utc": "2026-12-31T11:59:10.240000+00:00",
+      "direct_preflight": {
+        "product": "usdm_demo",
+        "symbol": "BTCUSDT",
+        "environment": "sandbox",
+        "host": "demo-fapi.binance.com",
+        "status": "sandbox_preflight_blocked",
+        "account_verified": false,
+        "order_authority": false,
+        "order_submitted": false,
+        "production_market_evidence": false,
+        "quote_freshness": "unverified",
+        "receipts": [
+          {
+            "path": "/fapi/v1/time",
+            "started_ms": 1798718404851,
+            "received_ms": 1798718404852,
+            "http_status": null,
+            "body_bytes": null,
+            "body_sha256": null,
+            "used_weight_1m": null,
+            "retry_after_seconds": null
+          }
+        ],
+        "transport": "public_https_get",
+        "observed_transport": true,
+        "filter_scope": "metadata_only_not_order_eligibility",
+        "ledger_continuity_verified": false,
+        "failed_stage": "time",
+        "reason": "transport_unavailable"
+      },
+      "public_egress_normalization": {
+        "product": "usdm_demo",
+        "symbol": "BTCUSDT",
+        "environment": "sandbox",
+        "host": "demo-fapi.binance.com",
+        "status": "sandbox_preflight_observed",
+        "account_verified": false,
+        "order_authority": false,
+        "order_submitted": false,
+        "production_market_evidence": false,
+        "quote_freshness": "provider_timestamp_fresh",
+        "receipts": [
+          {
+            "path": "/fapi/v1/time",
+            "started_ms": 1798718341544,
+            "received_ms": 1798718344425,
+            "http_status": 200,
+            "body_bytes": 28,
+            "body_sha256": "3db9a291bce0e5b01fbfb71ebc8ddaa3ebe74b9052b14162aab921dda2cd9640",
+            "used_weight_1m": 1,
+            "retry_after_seconds": null
+          },
+          {
+            "path": "/fapi/v1/exchangeInfo",
+            "started_ms": 1798718344425,
+            "received_ms": 1798718348457,
+            "http_status": 200,
+            "body_bytes": 907399,
+            "body_sha256": "e1abacbca33bd7cce457a1a43e3b354f0203437f8da2cf117b22e11da1478c78",
+            "used_weight_1m": 2,
+            "retry_after_seconds": null
+          },
+          {
+            "path": "/fapi/v1/depth?symbol=BTCUSDT&limit=5",
+            "started_ms": 1798718348495,
+            "received_ms": 1798718350237,
+            "http_status": 200,
+            "body_bytes": 315,
+            "body_sha256": "fbb98e83d93673cf7be303f16e890b3d31d2e500ff4d3010674a2710a541e6b3",
+            "used_weight_1m": 4,
+            "retry_after_seconds": null
+          }
+        ],
+        "transport": "public_https_get",
+        "observed_transport": false,
+        "server_time_ms": 1798718344154,
+        "clock_offset_bounds_ms": [
+          -271,
+          2610
+        ],
+        "filters": {
+          "base_asset": "BTC",
+          "quote_asset": "USDT",
+          "tick_size": "0.10",
+          "step_size": "0.0001",
+          "min_price": "261.10",
+          "max_price": "809484",
+          "min_qty": "0.0001",
+          "max_qty": "1000",
+          "min_notional": "50",
+          "minute_weight_limit": 6000
+        },
+        "depth_transaction_ms": 1798718349926,
+        "depth_event_ms": 1798718349945,
+        "last_update_id": 520782641647,
+        "bids": [
+          [
+            "51065.90",
+            "23.4981"
+          ],
+          [
+            "51065.70",
+            "51.3598"
+          ],
+          [
+            "51065.60",
+            "17.2707"
+          ],
+          [
+            "51065.50",
+            "17.3268"
+          ],
+          [
+            "51065.40",
+            "17.2411"
+          ]
+        ],
+        "asks": [
+          [
+            "51081.30",
+            "60.7313"
+          ],
+          [
+            "51081.40",
+            "65.7940"
+          ],
+          [
+            "51081.70",
+            "236.9332"
+          ],
+          [
+            "51081.80",
+            "185.3240"
+          ],
+          [
+            "51081.90",
+            "92.6594"
+          ]
+        ],
+        "spread": "15.40",
+        "capture_method": "curl_public_configured_cloud_egress_no_redirects",
+        "capture_observed_at_ms": 1798718350240
+      }
+    }
+  ]
+}
