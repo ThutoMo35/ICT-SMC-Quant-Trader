@@ -80,6 +80,77 @@ def test_unknown_submission_retains_reservation_and_blocks_other_intents(tmp_pat
     assert d.reconcile_fixture(ACCOUNT,"clear","i",NOW+timedelta(seconds=7))["status"]=="applied"
 
 
+@pytest.mark.parametrize("state", ["broker_accepted", "partially_filled", "filled", "closed"])
+def test_unbooked_exposure_blocks_new_risk_after_restart(tmp_path, state):
+    path = tmp_path / "risk.db"
+    d = setup(path)
+    # Lifecycle receipts can arrive independently of the reservation journal.
+    life(d, "orphan", 0, "prepared", vol=100)
+    through_accept(d, "orphan")
+    if state != "broker_accepted":
+        partial = state == "partially_filled"
+        life(d, "orphan", 5, "partially_filled" if partial else "filled",
+             evidence={"deal_ticket":"11", "volume":50 if partial else 100, "price":100, "cost":0})
+    if state == "closed":
+        life(d, "orphan", 6, "closed", evidence={"deal_ticket":"12", "volume":100, "price":99, "cost":1})
+
+    d = DurableFixtureRiskBook(path)
+    before = d.status_fixture(ACCOUNT)
+    denied = reserve(d, "next", sec=7)
+    assert denied["status"] == "denied" and denied["reasons"] == ["unresolved_lifecycle"]
+    assert not denied["broker_execution_authorized"]
+    d = DurableFixtureRiskBook(path)
+    assert d.reserve("risk-next", "next", proposal(), series=SERIES, now=NOW+timedelta(seconds=8)) == denied
+    after = d.status_fixture(ACCOUNT)
+    assert after["snapshot"] == before["snapshot"] and after["intents"] == {}
+    assert after["journal_events"] == before["journal_events"] + 1
+
+
+def test_unbooked_unknown_requires_observed_clearance_only_on_its_account(tmp_path):
+    path = tmp_path / "risk.db"
+    d = setup(path)
+    other = "fixture-other"
+    setup(path, other)
+    life(d, "orphan", 0, "prepared", vol=10)
+    for seq, state in enumerate(("checking", "check_passed", "submission_started", "submission_unknown"), 1):
+        life(d, "orphan", seq, state)
+    life(d, "independent", 0, "prepared", vol=10, account=other)
+    assert d.reserve("other", "independent", proposal(account=other), series=SERIES,
+                     now=NOW+timedelta(seconds=5))["status"] == "applied"
+    denied = reserve(d, "next", sec=5)
+    assert denied["status"] == "denied" and denied["reasons"] == ["unresolved_lifecycle"]
+    life(d, "orphan", 5, "cancelled", sec=10, evidence={"reconciled_receipt":"fixture-clear"})
+    due = NOW + timedelta(seconds=10)
+    early = d.reserve("early", "next", proposal(), series=SERIES, now=due-timedelta(microseconds=1))
+    assert early["reasons"] == ["unresolved_lifecycle"]
+    assert d.reserve("clear", "next", proposal(), series=SERIES, now=due)["status"] == "applied"
+
+
+def test_future_unbooked_intent_cannot_change_an_earlier_reservation(tmp_path):
+    d = setup(tmp_path / "risk.db")
+    life(d, "later", 0, "prepared", vol=10, sec=5)
+    life(d, "later", 1, "checking", sec=6)
+    life(d, "later", 2, "check_unknown", sec=7)
+    assert reserve(d, "first", sec=1)["status"] == "applied"
+    assert reserve(d, "second", sec=5)["status"] == "applied"
+    assert reserve(d, "third", sec=7)["reasons"] == ["unresolved_lifecycle"]
+
+
+def test_unbooked_exposure_does_not_prevent_reconciling_a_booked_loss(tmp_path):
+    d = setup(tmp_path / "risk.db")
+    assert reserve(d, "held")["status"] == "applied"
+    through_accept(d, "held")
+    life(d, "held", 5, "filled", evidence={"deal_ticket":"11", "volume":10, "price":100, "cost":0})
+    assert d.reconcile_fixture(ACCOUNT, "fill", "held", NOW+timedelta(seconds=5))["status"] == "applied"
+    life(d, "orphan", 0, "prepared", vol=10)
+    through_accept(d, "orphan")
+    assert reserve(d, "next", sec=6)["status"] == "denied"
+    life(d, "held", 6, "closed", evidence={"deal_ticket":"12", "volume":10, "price":99, "cost":1}, sec=7)
+    assert d.reconcile_fixture(ACCOUNT, "settle", "held", NOW+timedelta(seconds=7))["result"] == -11
+    life(d, "orphan", 5, "cancelled", sec=8)
+    assert reserve(d, "larger", q=11, sec=9)["reasons"] == ["post_loss_size_increase"]
+
+
 def test_partial_fill_and_close_retain_hold_then_loss_ceiling_persists(tmp_path):
     path=tmp_path/"risk.db";d=setup(path);reserve(d,"i");through_accept(d,"i")
     life(d,"i",5,"partially_filled",evidence={"deal_ticket":"11","volume":4,"price":100,"cost":.1})

@@ -26,6 +26,16 @@ _PROOF_ACTION = {
     "check_rejected": "release", "broker_rejected": "release", "cancelled": "release",
 }
 
+# Which lifecycle receipts can coexist with each projected risk phase when
+# adding new exposure. A close without a settlement can hide a realized loss.
+_RECONCILED_FOR_RESERVE = {
+    None: {"prepared", "check_rejected", "broker_rejected", "cancelled"},
+    "reserved": {"prepared", "checking", "check_passed", "broker_accepted"},
+    "filled": {"filled"},
+    "released": {"check_rejected", "broker_rejected", "cancelled"},
+    "settled": {"closed"},
+}
+
 
 def _observed(row):
     stamp = json.loads(row["body"])["observed_at"]
@@ -109,6 +119,13 @@ class DurableFixtureRiskBook(DemoLedger):
     @staticmethod
     def _find_lifecycle(db, account, intent):
         return db.execute("SELECT * FROM demo_lifecycle_events WHERE account_id=? AND intent_id=? ORDER BY seq", (account,intent)).fetchall()
+
+    @staticmethod
+    def _latest_lifecycles(db, account):
+        return db.execute("""SELECT d.* FROM demo_lifecycle_events d WHERE d.account_id=?
+            AND d.seq=(SELECT MAX(e.seq) FROM demo_lifecycle_events e
+                       WHERE e.account_id=d.account_id AND e.intent_id=d.intent_id)""",
+                          (account,))
 
     @staticmethod
     def _append(db, account, rows, event_id, action, now, request, outcome):
@@ -276,14 +293,24 @@ class DurableFixtureRiskBook(DemoLedger):
             evidence=json.loads(rows[0]["body"])["evidence"]
             if evidence.get("requested_volume")!=proposal.quantity:
                 return "intent_quantity_mismatch"
-            # Pending unknown outcomes block unrelated new reservations too.
-            for key,state in intents.items():
-                if state in ("reserved","filled"):
-                    life=self._find_lifecycle(db,account,key)
-                    if not life or _observed(life[-1]) > now:
+            # The lifecycle journal can receive evidence without a risk hold.
+            # Check both directions under the same writer lock as the append.
+            latest = {row["intent_id"]: row for row in self._latest_lifecycles(db, account)}
+            if not intents.keys() <= latest.keys():
+                return "unresolved_lifecycle"
+            for key, row in latest.items():
+                phase = intents.get(key)
+                if _observed(row) > now:
+                    if phase is not None:
                         return "unresolved_lifecycle"
-                    if life[-1]["state"] in ("submission_started","submission_unknown","check_unknown","partially_filled","partially_closed","closed","cancelled","broker_rejected","check_rejected") or (state=="reserved" and life[-1]["state"]=="filled"):
-                        return "unresolved_lifecycle"
+                    # An independent trace may be preloaded. Only its observed
+                    # prefix can establish exposure or prove a cancellation.
+                    history = self._find_lifecycle(db, account, key)
+                    row = next((r for r in reversed(history) if _observed(r) <= now), None)
+                    if row is None:
+                        continue
+                if row["state"] not in _RECONCILED_FOR_RESERVE[phase]:
+                    return "unresolved_lifecycle"
             return None
         params={"intent":intent,"proposal":asdict(proposal),"series":list(series)}
         return self._run(account,event_id,"reserve",now,params,gate)
@@ -309,11 +336,7 @@ class DurableFixtureRiskBook(DemoLedger):
             _number(v,minimum=0)
         def gate(db,book,intents):
             # Latest exact intent state under the same writer transaction.
-            rows=db.execute("""SELECT d.* FROM demo_lifecycle_events d WHERE d.account_id=?
-                AND d.seq=(SELECT MAX(e.seq) FROM demo_lifecycle_events e
-                           WHERE e.account_id=d.account_id AND e.intent_id=d.intent_id)""",
-                            (account,)).fetchall()
-            for row in rows:
+            for row in self._latest_lifecycles(db, account):
                 phase=intents.get(row["intent_id"])
                 state=row["state"]
                 at=_observed(row)
