@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from math import isfinite
 from .cross_strategy_inference import infer, paired_effect
 from .strategy_registry import research_features, catalogue_summary
+from .spread_forecast import SpreadForecast
 
 @dataclass(frozen=True, slots=True)
 class ForecastScope:
@@ -185,8 +186,9 @@ class FXFrictionEvidence:
     adverse_swap_bps: float
     slippage_gap_reserve_bps: float
     source: str
+    spread_forecast: SpreadForecast | None = None
 
-def fx_friction_review(evidence, estimates, *, instrument, venue, scope, as_of):
+def fx_friction_review(evidence, estimates, *, instrument, venue, scope, as_of, require_spread_forecast=False):
     """Conservative 2.5x full round-trip hurdle over explicit cost components.
 
     Inputs are advisory observations from the caller, not independently
@@ -201,16 +203,38 @@ def fx_friction_review(evidence, estimates, *, instrument, venue, scope, as_of):
         or not isinstance(evidence.source,str) or not evidence.source.strip()):return result
     costs=(evidence.spread_bps,evidence.roundtrip_commission_bps,evidence.adverse_swap_bps,evidence.slippage_gap_reserve_bps)
     if any(type(v) not in (int,float) or not isfinite(v) or v<0 for v in costs) or not costs[0]>0:return result
-    total=sum(costs)
+    forecast=evidence.spread_forecast
+    if require_spread_forecast and forecast is None:return result
+    supplemental=0.
+    if forecast is not None:
+        if (type(forecast) is not SpreadForecast or forecast.status!="advisory_forecast"
+                or (forecast.instrument,forecast.venue,forecast.source_id,forecast.horizon_bars)!=
+                   (instrument,venue,evidence.source,scope.horizon_bars)
+                or not as_of-timedelta(seconds=5)<=forecast.issued_at<=as_of):
+            return result
+        # A spread forecast can only add a reserve ABOVE the actual observed
+        # spread; never replace it or discount commission, swap or slippage.
+        conservative_upper=max(forecast.upper_bps,forecast.all_session_upper_bps)
+        supplemental=max(0.,conservative_upper-evidence.spread_bps)
+        result.update(observed_spread_bps=evidence.spread_bps,forecast_upper_bps=conservative_upper,
+                      session_upper_bps=forecast.upper_bps,all_session_upper_bps=forecast.all_session_upper_bps,
+                      supplemental_spread_reserve_bps=supplemental,spread_forecast_method=forecast.method,
+                      spread_forecast_evidence_sha256=forecast.evidence_sha256,
+                      spread_forecast_issued_at=forecast.issued_at.isoformat(),
+                      spread_forecast_receipt_basis=forecast.receipt_basis,
+                      spread_forecast_statistical_qualification="unverified")
+    total=sum(costs)+supplemental
     if not isfinite(total):return result
     if any(type(m) is not ModelEstimate or m.scope!=scope or (m.instrument,m.venue)!=(instrument,venue)
            or not isfinite(m.gross_bps) or not isfinite(m.uncertainty_bps) or m.uncertainty_bps<0
            or not m.trained_through<m.available_at<=as_of for m in estimates):return result
     lower=min(m.gross_bps-m.uncertainty_bps for m in estimates)
     hurdle=2.5*total
+    net=lower-total
+    if not all(isfinite(v) for v in (hurdle,lower,net)):return result
     return dict(result,status="advisory_cost_clear" if lower>hurdle else "below_full_cost_hurdle",
                 total_cost_bps=total,required_gross_lower_bps=hurdle,conservative_gross_lower_bps=lower,
-                conservative_net_lower_bps=lower-total,broker_costs_independently_verified=False)
+                conservative_net_lower_bps=net,broker_costs_independently_verified=False)
 
 
 

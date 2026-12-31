@@ -16,7 +16,8 @@ from .directional_intelligence import decide
 from .execution_engine import ExecutionEngine, Intent, valid_max_holding_seconds
 from .entry_context import entry_context, validate_zone_entry
 from .integrated_research import assess
-from .internal_intelligence import ForecastScope, ModelEstimate, fx_friction_review
+from .internal_intelligence import FXFrictionEvidence, ForecastScope, ModelEstimate, fx_friction_review
+from .spread_forecast import SpreadForecast
 from .interoperability import ingest, advisory_evidence
 from .temporal import session_profile
 from .session_matrix import affinity_review
@@ -147,7 +148,7 @@ class UnifiedRuntime:
 
     def cycle(self, adapter, bars, *, now, forecast, rates, proposal, target,
               loss_history=(), cost_bps=6, version="paper-v1", directional_context=None,
-              trailing_distance=None, breakeven_after=None, trailing_activation=None, trailing_step=None, max_holding_seconds=None, horizon_bars=1, h4_reference=None, higher_timeframes=None, require_top_down=False, require_valid_zone=False, trusted_intelligence_sources=(), session_matrix=None, require_session_affinity=False, reference_feed=(), require_crosscheck=False, primary_market=None, reference_market=None, crosscheck_tolerance_bps=5, reference_timestamp_verified=False, footprint_trades=(), footprint_window=None, footprint_bin=None, footprint_window_complete=False, require_footprint=False, m1_bars=(), require_precision_entry=False, macro_calendar=None, require_macro_evidence=False, strategy_rule=None, require_day_affinity=False, day_discovery=None, day_evaluation=None, require_pd_array=False, require_ote=False, model_pool_history=None, fx_friction=None, require_fx_model_review=False, require_entropy_review=False, max_normalized_entropy=.8, max_normalized_disagreement=.1):
+              trailing_distance=None, breakeven_after=None, trailing_activation=None, trailing_step=None, max_holding_seconds=None, horizon_bars=1, h4_reference=None, higher_timeframes=None, require_top_down=False, require_valid_zone=False, trusted_intelligence_sources=(), session_matrix=None, require_session_affinity=False, reference_feed=(), require_crosscheck=False, primary_market=None, reference_market=None, crosscheck_tolerance_bps=5, reference_timestamp_verified=False, footprint_trades=(), footprint_window=None, footprint_bin=None, footprint_window_complete=False, require_footprint=False, m1_bars=(), require_precision_entry=False, macro_calendar=None, require_macro_evidence=False, strategy_rule=None, require_day_affinity=False, day_discovery=None, day_evaluation=None, require_pd_array=False, require_ote=False, model_pool_history=None, fx_friction=None, require_fx_model_review=False, require_spread_forecast=False, require_entropy_review=False, max_normalized_entropy=.8, max_normalized_disagreement=.1):
         if (now.utcoffset() != timedelta(0) or (self.last is not None and now <= self.last)
                 or (self._last_quote is not None and now < self._last_quote)):
             raise ValueError("nonmonotonic decision clock")
@@ -189,6 +190,14 @@ class UnifiedRuntime:
                 trace["withdrawn_ids"].append(event.order_id)
                 self._record_entry(event, result)
 
+        if type(require_spread_forecast) is not bool:
+            raise ValueError("spread forecast requirement must be boolean")
+        cost_forecast=fx_friction.spread_forecast if type(fx_friction) is FXFrictionEvidence else None
+        spread_forecast_active=require_spread_forecast or cost_forecast is not None
+        spread_policy=(dict(method=cost_forecast.method,source_id=cost_forecast.source_id,
+                            receipt_basis=cost_forecast.receipt_basis,max_gap_seconds=cost_forecast.max_gap_seconds)
+                       if type(cost_forecast) is SpreadForecast else None)
+
         def coverage_profile():
             profile=dict(runtime_version=version,python_source_sha256=attribution.python_source_sha256(),
                 setup_selection_policy=SETUP_SELECTION_POLICY,
@@ -202,13 +211,15 @@ class UnifiedRuntime:
                 required_gates=dict(top_down=require_top_down,valid_zone=require_valid_zone,session=require_session_affinity,
                     crosscheck=require_crosscheck,footprint=require_footprint,precision=require_precision_entry,
                     macro=require_macro_evidence,weekday=require_day_affinity,pd=require_pd_array,ote=require_ote,
-                    fx_model=require_fx_model_review,entropy=require_entropy_review),
+                    fx_model=require_fx_model_review,entropy=require_entropy_review,spread_forecast=spread_forecast_active),
                 optional_context=dict(directional=directional_context is not None,h4=h4_reference is not None,
                     higher_timeframes=higher_timeframes is not None,macro=macro_calendar is not None,
                     footprint=footprint_window is not None,model_pool=model_pool_history is not None,
                     fx_friction=fx_friction is not None),
                 crosscheck_tolerance_bps=crosscheck_tolerance_bps,max_normalized_entropy=max_normalized_entropy,
                 max_normalized_disagreement=max_normalized_disagreement)
+            if spread_forecast_active:
+                profile["spread_forecast_policy"]=spread_policy
             if type(cost_bps) not in (int,float) or not isfinite(cost_bps) or cost_bps<0:
                 raise ValueError("invalid coverage cost")
             return profile
@@ -416,9 +427,11 @@ class UnifiedRuntime:
                 required_gates=dict(top_down=require_top_down,valid_zone=require_valid_zone,session=require_session_affinity,
                     crosscheck=require_crosscheck,footprint=require_footprint,precision=require_precision_entry,
                     macro=require_macro_evidence,weekday=require_day_affinity,pd=require_pd_array,ote=require_ote,
-                    fx_model=require_fx_model_review,entropy=require_entropy_review),
+                    fx_model=require_fx_model_review,entropy=require_entropy_review,spread_forecast=spread_forecast_active),
                 crosscheck_tolerance_bps=crosscheck_tolerance_bps,max_normalized_entropy=max_normalized_entropy,
                 max_normalized_disagreement=max_normalized_disagreement)
+            if spread_forecast_active:
+                policy["spread_forecast_policy"]=spread_policy
             key=SetupContext.from_setup(candidate,shock["regime"],model_version,horizon_bars,
                 strategy=strategy,strategy_version=version,configuration_id=attribution.digest(policy),
                 evidence_mode=self.evidence_mode,session=result["session_profile"]["session"],
@@ -443,11 +456,17 @@ class UnifiedRuntime:
                     tuple((m.model_id,m.version,m.gross_bps) for m in estimates),
                     instrument=self.instrument,venue=self.venue,side=scope.side,
                     horizon_bars=scope.horizon_bars,as_of=now)
-            if fx_friction is not None or require_fx_model_review:
+            if fx_friction is not None or require_fx_model_review or spread_forecast_active:
                 result["fx_friction_review"] = fx_friction_review(fx_friction,estimates,
-                    instrument=self.instrument,venue=self.venue,scope=scope,as_of=now)
+                    instrument=self.instrument,venue=self.venue,scope=scope,as_of=now,
+                    require_spread_forecast=spread_forecast_active)
         except (TypeError,ValueError,AttributeError,OverflowError):
             return finish("abstain","invalid_model_pool_evidence")
+        if spread_forecast_active and (result["fx_friction_review"]["status"]!="advisory_cost_clear"
+                or (self.evidence_mode in {"PROSPECTIVE_PAPER","HYBRID_FORWARD"}
+                    and (type(cost_forecast) is not SpreadForecast or cost_forecast.receipt_basis!="observed_receipt"))):
+            review_pending("spread_forecast_unqualified")
+            return finish("abstain","spread_forecast_unqualified")
         if require_fx_model_review and (result["model_pool_review"]["status"]!="advisory_review"
                 or result["fx_friction_review"]["status"]!="advisory_cost_clear"):
             return finish("abstain","fx_model_review_unqualified")

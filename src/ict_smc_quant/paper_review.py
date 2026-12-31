@@ -15,6 +15,7 @@ _REASONS = {
     "model_probability_disagreement": "The models disagreed beyond the configured limit.",
     "nonpositive_outcome_direction": "The combined forecast did not favor a positive net outcome.",
     "invalid_model_pool_evidence": "The model history or trading cost inputs failed validation.",
+    "spread_forecast_unqualified": "The spread-tail cost forecast was absent, incompatible, stale or could not clear the trading cost hurdle.",
     "fx_model_review_unqualified": "The model comparison or FX cost review could not clear this entry.",
     "paper_provenance_unavailable": "The simulator could not verify the evidence for this decision.",
     "pdca_plan_mismatch": "The evaluation differed from the registered improvement plan.",

@@ -1302,3 +1302,41 @@ pending hosted CI; local Chromium unavailable. Wheel SHA-256
 e9946151a605ee5ffd01ecdac05ab023cc4404782577562547e42cb00be2a852.
 Exact D5.5 v0.3.49 parent f02cec8 passed all three required hosted
 workflows; optional media remains quarantined. See [key level analytics](institutional-programme/MARKET_KEY_LEVELS.md).
+
+## R1 / F41 / M5 — causal spread-tail cost reserve (v0.3.51)
+
+The institutional quant knowledge supplement prioritizes cost forecasting
+without duplicating signal engines. Scope-preserving bid/ask aggregation
+uses actual duration, a bounded 60-second maximum quote hold and complete
+15-minute coverage; missing windows are not imputed. Receipt-time and
+archive event-time assumptions are separate. A historical session Q90
+and all-session Q90 forecast are calculated only from known, completed,
+non-overlapping horizon targets. The existing FX cost review optionally
+reserves the greater of both upper estimates and the observed spread,
+retaining explicit fees, swap, slippage reserve and the 2.5x hurdle.
+The runtime gate, paper provenance, decision explanations and coverage
+receipt carry the spread policy. Prospective and hybrid review reject
+archive event-time assumptions. No trading authority changes.
+
+Prior-viewed EURUSD Jan/Jul 2024 archive, 530 matched 15-minute and 90
+matched 60-minute predictions; 366/124 missing targets and 64/26 missing
+forecasts, respectively. Session versus all-session versus last-spread
+pinball losses: 0.01379/0.01010/0.07188 bps (15m), and
+0.00885/0.00865/0.08687 bps (60m). Session challenger does not beat
+simple all-session Q90; both exceed nominal 90% coverage in this
+descriptive sample. No independent qualification, trading P&L,
+promotion, or final-lockbox access. Two runs yield identical JSON
+SHA-256 8a6db11c759eaf1c6f22f3649bc38beadf3942997cdba3884b628c5cc8729e5f.
+New alternate Dukascopy request returned HTTP 503; no missing data
+invented. See [spread forecast](institutional-programme/SPREAD_FORECAST.md)
+and [evidence](research/2026-12-31-spread-forecast-development.json).
+
+Initial red tests on exact parent; 17 focused new cases, 85 focused
+spread/FX/runtime tests and 32 spread/integration-gap tests pass.
+Full suite exposed missing gate enumeration and decision explanation;
+both repaired before final full run: 1,483 passed, five skipped,
+18 warnings. Compilation, pip check, wheel build and diff checks pass.
+Wheel SHA-256 81d7fbe738956a03a1a0a6d804f5717ab01f2d8bd6a25d4d72e2b7262b4a7e37.
+Exact parent v0.3.50 788dfe6 passed required research-engine, APEX
+Windows and installer workflows (52889979844, 52889979811, 52889979926).
+Optional media remains quarantined; candidate hosted CI pending.
