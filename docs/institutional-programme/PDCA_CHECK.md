@@ -61,3 +61,8 @@ attempt counted, including failures, and a shared-week paired review
 when all dated receipts are present. This is not yet durably bound to
 PDCA plan registration; Check and Act still leave statistical
 qualification unverified and cannot promote a strategy.
+
+Update v0.3.57: [durable PDCA family binding](PDCA_TRIAL_FAMILY_BINDING.md)
+now links the exact declared local development cohort set before
+evaluation, includes all member Check statuses and revalidates them
+on Act. It does not infer daily equity or DSR/PBO from trade receipts.

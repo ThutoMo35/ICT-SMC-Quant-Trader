@@ -1467,3 +1467,25 @@ Compile, dependency check, wheel and diff passed. Wheel SHA-256
 Exact v0.3.55 parent required CI green (52909959601 research,
 52909959603 APEX, 52909959656 installer), media quarantine
 52909959593 remains separate. Candidate hosted CI pending.
+
+## v0.3.57 — R3 / F47 persistent trial family through PDCA
+
+[Durable PDCA binding](institutional-programme/PDCA_TRIAL_FAMILY_BINDING.md):
+registration requires all exact local development cohort plans before
+any member evaluation; fixed baseline, matching scope/windows, unique
+membership and local registration digest. Family Check v2 captures
+every member status/evidence key in one bounded transaction; Act
+recomputes the entire family, detects changed other-member evidence,
+and proposes recovery when an otherwise descriptive Check has an
+incomplete family. Existing unbound v1 receipts remain compatible.
+Opt-in registry tables survive staged recovery using exact additive
+schema fingerprints; missing/partial tables fail closed when referenced.
+No DSR/PBO from closed episodes, no statistical or trading authority.
+
+Four red cases on parent missing durable registration; ten new
+regressions, 75 focused checks, 1,563 full passed, five skipped,
+18 warnings. Compile, dependency check, wheel and diff passed.
+Wheel SHA-256 c13d88d49f61698c89e6bc5b0c0dfde818e4a8ac0f9cdd1bc0c4af7bed4851b5.
+Exact v0.3.56 parent required CI green (52913064334 research,
+52913064337 APEX, 52913064333 installer); optional media
+52913064336 remains quarantined. Candidate hosted CI pending.

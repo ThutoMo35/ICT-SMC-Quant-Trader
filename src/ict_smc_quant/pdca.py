@@ -352,6 +352,66 @@ CHECK_STATUSES = frozenset({
 })
 
 
+
+FAMILY_CHECK_SCHEMA = "pdca-check-v2"
+FAMILY_DESCRIPTIVE = frozenset({"descriptive_threshold_met","descriptive_threshold_not_met"})
+
+
+def attach_family_context(plan, check, *, family_id, registration_sha256, trial_id, member_checks):
+    """Extend a core Check with the complete declared local-family denominator."""
+    verify_check(plan,check)
+    members={k:dict(plan_id=v["plan_id"],status=v["status"],
+                    attempt_count=v["candidate"]["attempt_count"],
+                    evidence_key=check_evidence_key(v))
+             for k,v in sorted(member_checks.items())}
+    descriptive=sum(v["status"] in FAMILY_DESCRIPTIVE for v in members.values())
+    context=dict(family_id=family_id,registration_sha256=registration_sha256,trial_id=trial_id,
+                 registered_trial_count=len(members),descriptive_member_count=descriptive,members=members,
+                 status="all_member_checks_descriptive" if descriptive==len(members) else "incomplete_family",
+                 statistical_qualification="unverified",daily_path_inference_available=False,
+                 global_trial_denominator_verified=False,promotion_authorized=False,execution_authorized=False)
+    body={k:v for k,v in check.items() if k!="check_id"}
+    body.update(schema=FAMILY_CHECK_SCHEMA,family_context=context)
+    result=dict(body,check_id=paper.digest(body))
+    verify_check(plan,result)
+    return result
+
+
+def _verify_family_context(body):
+    c=body["family_context"]
+    if (set(c)!={"family_id","registration_sha256","trial_id","registered_trial_count",
+                "descriptive_member_count","members","status","statistical_qualification",
+                "daily_path_inference_available","global_trial_denominator_verified",
+                "promotion_authorized","execution_authorized"}
+            or not HASH.fullmatch(c["family_id"]) or not HASH.fullmatch(c["registration_sha256"])
+            or c["statistical_qualification"]!="unverified"
+            or any(c[k] is not False for k in ("daily_path_inference_available",
+                    "global_trial_denominator_verified","promotion_authorized","execution_authorized"))
+            or type(c["members"]) is not dict or not 2<=len(c["members"])<=192
+            or type(c["registered_trial_count"]) is not int or c["registered_trial_count"]!=len(c["members"])
+            or type(c["descriptive_member_count"]) is not int or c["trial_id"] not in c["members"]):
+        raise ValueError("invalid PDCA family context")
+    ids=[]
+    for k,v in c["members"].items():
+        if (not isinstance(k,str) or not k or set(v)!={"plan_id","status","attempt_count","evidence_key"}
+                or not is_pdca(v["plan_id"]) or not HASH.fullmatch(v["plan_id"][len(PREFIX):])
+                or v["status"] not in CHECK_STATUSES or type(v["attempt_count"]) is not int
+                or v["attempt_count"]<0 or not HASH.fullmatch(v["evidence_key"])):
+            raise ValueError("invalid PDCA family member")
+        ids.append(v["plan_id"])
+    own=c["members"][c["trial_id"]]
+    core={k:v for k,v in body.items() if k!="family_context"}
+    core["schema"]=CHECK_SCHEMA
+    n=sum(v["status"] in FAMILY_DESCRIPTIVE for v in c["members"].values())
+    if (len(ids)!=len(set(ids)) or own["plan_id"]!=body["plan_id"] or own["status"]!=body["status"]
+            or own["attempt_count"]!=body["candidate"]["attempt_count"]
+            or own["evidence_key"]!=check_evidence_key(core)
+            or c["descriptive_member_count"]!=n
+            or c["status"]!=("all_member_checks_descriptive" if n==len(ids) else "incomplete_family")):
+        raise ValueError("PDCA family member contradicts Check")
+
+
+
 def verify_check(plan, receipt):
     """Validate an immutable Check record's shape and local evidence identity.
 
@@ -368,8 +428,10 @@ def verify_check(plan, receipt):
                   "paired_delta_entry_equity_bps", "status", "statistical_qualification",
                   "path_metrics_reason", "actual_broker_fill_verified",
                   "execution_authorized", "promotion_authorized"}
+        family=body["schema"]==FAMILY_CHECK_SCHEMA
+        if family:fields.add("family_context")
         if (set(body) != fields or check_id != paper.digest(body)
-                or body["schema"] != CHECK_SCHEMA or body["kind"] != "pdca_check"
+                or body["schema"] not in (CHECK_SCHEMA,FAMILY_CHECK_SCHEMA) or body["kind"] != "pdca_check"
                 or body["plan_id"] != plan["plan_id"] or body["status"] not in CHECK_STATUSES
                 or body["statistical_qualification"] != "unverified"
                 or body["path_metrics_reason"] != "continuous reconciled equity path unavailable"
@@ -432,6 +494,7 @@ def verify_check(plan, receipt):
                     or (body["status"]=="descriptive_threshold_met") !=
                     (delta>0 and candidate["expectancy_entry_equity_bps"]>=plan["minimum_expectancy_bps"])):
                 raise ValueError("PDCA Check descriptive threshold inconsistent")
+        if family:_verify_family_context(body)
         return paper.canonical(receipt)
     except (KeyError,TypeError,AttributeError,OverflowError) as exc:
         raise ValueError("invalid PDCA Check receipt") from exc
@@ -481,6 +544,12 @@ def make_action(plan, check, *, actor, acted_at):
               statistical_qualification="unverified",
               actual_broker_fill_verified=False,execution_authorized=False,
               promotion_authorized=False)
+    if check["schema"]==FAMILY_CHECK_SCHEMA:
+        family=check["family_context"]
+        body.update(schema="pdca-act-v2",family_id=family["family_id"],
+                    family_context_sha256=paper.digest(family))
+        if check["status"] in FAMILY_DESCRIPTIVE and family["status"]!="all_member_checks_descriptive":
+            body["action"]="recover_trial_family_evidence"
     return dict(body,act_id=paper.digest(body))
 
 

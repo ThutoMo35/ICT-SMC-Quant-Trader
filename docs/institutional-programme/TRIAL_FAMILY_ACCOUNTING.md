@@ -87,3 +87,9 @@ Full report SHA-256 999c641999c2ae7ff568b0be261c20e9bf1f024bb56599118449ac047ff0
 separately written plan SHA-256
 1fa813e6116e56058a9e906687b40b6b9a00c3d5bfcb570a5b2f1464c5c1ffbf.
 The review was exactly recomputed from stored plan and receipts.
+
+Update v0.3.57: [durable family registration](PDCA_TRIAL_FAMILY_BINDING.md)
+binds exact PDCA cohort identities to the offline manifest and carries
+the declared denominator through Check/Act. This remains local
+development evidence; unregistered external trials and independent
+timestamps/daily equity paths are not established.

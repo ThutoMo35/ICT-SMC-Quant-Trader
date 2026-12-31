@@ -41,10 +41,14 @@ SCHEMA_DIGESTS = {
     "telemetry.sqlite3": {
         "4cf7fe3929a4481a5d6ab6b9a794198e7ff0d8c2d29d558b1f05ac287705d59a",
         "529a35fc668ef40ca0ab40b42461d0f86078e2298027e25985f51a8001cf9edc",
+        # Additive opt-in PDCA family registry; older v2 snapshots retain
+        # their exact prior schema and counts, never synthesize missing rows.
+        "e067be84cb3bc92fc89adf973cefac7b23d3cee166e40c65f92e55695a893e82",
+        "0653c7655e1f4429a24de74ea7fb0f694a2ea3c9b01c96b3665834edac4efb71",
     },
     "diagnostics.sqlite3": "d87a2e9a9c9077d6b118f6413738af5870a53f068823419bcc86fe436a6ffdc6",
 }
-OPTIONAL_TABLES = {"telemetry.sqlite3": {"fixture_risk_events"}}
+OPTIONAL_TABLES = {"telemetry.sqlite3": {"fixture_risk_events","pdca_trial_families","pdca_trial_members"}}
 MANIFEST = "state-manifest.json"
 
 
@@ -128,6 +132,9 @@ def _inspect(p, required, *, current=False):
                 allowed_digests = {allowed_digests}
             if contract_hash not in allowed_digests:
                 raise ValueError("state schema contract mismatch")
+            if (p.name=="telemetry.sqlite3" and "pdca_trial_families" not in {name for name,_ in schema}
+                    and db.execute("SELECT 1 FROM pdca_checks WHERE json_extract(check_json,'$.schema')='pdca-check-v2' LIMIT 1").fetchone()):
+                raise ValueError("state schema missing referenced PDCA family registry")
         # Only report allowlisted table counts, not any personal payloads.
         names = set(required) | (OPTIONAL_TABLES.get(p.name, set()) & {name for name, _ in schema})
         counts = {name: db.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()[0] for name in sorted(names)}

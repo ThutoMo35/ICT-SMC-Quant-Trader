@@ -259,6 +259,114 @@ class TelemetryStore:
             return self._pdca_plan(db,plan_id)
 
     @staticmethod
+    def _family_tables(db, *, create=False):
+        names={r[0] for r in db.execute("SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('pdca_trial_families','pdca_trial_members')")}
+        if len(names)==1:
+            raise ValueError("incomplete PDCA trial-family schema")
+        if not names and create:
+            db.execute("""CREATE TABLE pdca_trial_families (
+                family_id TEXT PRIMARY KEY,
+                registered_at_utc TEXT NOT NULL,
+                registration_sha256 TEXT NOT NULL,
+                family_json TEXT NOT NULL
+            )""")
+            db.execute("""CREATE TABLE pdca_trial_members (
+                pdca_plan_id TEXT PRIMARY KEY REFERENCES pdca_plans(plan_id),
+                family_id TEXT NOT NULL REFERENCES pdca_trial_families(family_id),
+                trial_id TEXT NOT NULL,
+                UNIQUE(family_id,trial_id)
+            )""")
+            return True
+        return bool(names)
+
+    @classmethod
+    def _family_members(cls, db, family):
+        """Map the existing trial manifest to exact content-addressed PDCA plans."""
+        from . import trial_family
+        trial_family.verify_plan(family)
+        ids={k:pdca.PREFIX+v for k,v in family["trials"].items()}
+        ids[family["baseline_id"]]=pdca.PREFIX+family["baseline_config_sha256"]
+        if len(set(ids.values()))!=len(ids):
+            raise ValueError("duplicate PDCA family member")
+        plans={k:cls._pdca_plan(db,v) for k,v in ids.items()}
+        base=plans[family["baseline_id"]]
+        start=paper._time(base["decision_start"])
+        end=paper._time(base["decision_end"])-timedelta(microseconds=1)
+        if any(not start.date()<=datetime.fromisoformat(d).date()<=end.date() for d in family["days"]):
+            raise ValueError("PDCA family dates outside decision window")
+        for k,p in plans.items():
+            if (p["scope"]["evidence_mode"] not in {"PAPER_SIMULATION","HISTORICAL_REPLAY"}
+                    or any(p["scope"][f]!=base["scope"][f] for f in pdca.COMPARE_SCOPE)
+                    or any(p[f]!=base[f] for f in ("training_cutoff","decision_start","decision_end","settle_by"))
+                    or (k!=family["baseline_id"] and p["baseline_ref"]!=family["baseline_config_sha256"])):
+                raise ValueError("PDCA trial family scope or baseline mismatch")
+        return ids,plans
+
+    @classmethod
+    def _registered_family(cls, db, family_id):
+        row=db.execute("SELECT * FROM pdca_trial_families WHERE family_id=?",(family_id,)).fetchone()
+        if row is None:raise ValueError("missing PDCA family registration")
+        family=json.loads(row["family_json"])
+        ids,plans=cls._family_members(db,family)
+        if (family["plan_id"]!=family_id or paper.canonical(family)!=row["family_json"]
+                or paper._time(row["registered_at_utc"])<paper._time(family["registered_at"])
+                or row["registration_sha256"]!=paper.digest([family_id,row["registered_at_utc"]])):
+            raise ValueError("PDCA family registration integrity failure")
+        indexed={r["trial_id"]:r["pdca_plan_id"] for r in db.execute(
+            "SELECT trial_id,pdca_plan_id FROM pdca_trial_members WHERE family_id=?",(family_id,))}
+        if indexed!=ids:raise ValueError("PDCA family membership integrity failure")
+        return family,plans,row["registered_at_utc"],row["registration_sha256"]
+
+    def register_pdca_trial_family(self, family):
+        """Freeze the complete declared family before any member is evaluated."""
+        from . import trial_family
+        trial_family.verify_plan(family)
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            self._family_tables(db,create=True)
+            key=family["plan_id"]
+            if db.execute("SELECT 1 FROM pdca_trial_families WHERE family_id=?",(key,)).fetchone():
+                self._registered_family(db,key)
+                return False
+            ids,_=self._family_members(db,family)
+            stamp=utc_now()
+            if paper._time(family["registered_at"])>paper._time(stamp):
+                raise ValueError("future PDCA family plan")
+            for p in ids.values():
+                if db.execute("SELECT 1 FROM pdca_trial_members WHERE pdca_plan_id=?",(p,)).fetchone():
+                    raise ValueError("PDCA plan already bound to a family")
+                if (db.execute("SELECT 1 FROM pdca_checks WHERE plan_id=? LIMIT 1",(p,)).fetchone()
+                        or any(db.execute(f"SELECT 1 FROM {table} WHERE json_extract(receipt_json,'$.cohort_id')=? LIMIT 1",(p,)).fetchone()
+                               for table in ("paper_cycles","paper_decisions"))):
+                    raise ValueError("PDCA family must register before evaluation")
+            db.execute("INSERT INTO pdca_trial_families VALUES (?,?,?,?)",
+                       (key,stamp,paper.digest([key,stamp]),paper.canonical(family)))
+            db.executemany("INSERT INTO pdca_trial_members VALUES (?,?,?)",((p,key,k) for k,p in ids.items()))
+            return True
+
+    @classmethod
+    def _family_for_plan(cls,db,plan_id):
+        if not cls._family_tables(db):
+            if db.execute("SELECT 1 FROM pdca_checks WHERE plan_id=? AND json_extract(check_json,'$.schema')='pdca-check-v2' LIMIT 1",(plan_id,)).fetchone():
+                raise ValueError("PDCA family registry missing for historical Check")
+            return None
+        row=db.execute("SELECT family_id,trial_id FROM pdca_trial_members WHERE pdca_plan_id=?",(plan_id,)).fetchone()
+        # A deleted member index must not fall back to an unbound legacy Check.
+        raw_id=plan_id[len(pdca.PREFIX):]
+        matches=db.execute("""SELECT family_id FROM pdca_trial_families
+            WHERE json_extract(family_json,'$.baseline_config_sha256')=?
+            OR EXISTS(SELECT 1 FROM json_each(family_json,'$.trials') WHERE value=?) LIMIT 2""",(raw_id,raw_id)).fetchall()
+        if row is None:
+            if matches:raise ValueError("PDCA family membership index missing")
+            return None
+        if len(matches)!=1 or matches[0]["family_id"]!=row["family_id"]:
+            raise ValueError("PDCA family membership index mismatch")
+        family,plans,registered,key=cls._registered_family(db,row["family_id"])
+        if row["trial_id"]==family["baseline_id"]:
+            raise ValueError("PDCA family baseline is not a review candidate")
+        return family,plans,row["trial_id"],registered,key
+
+    @staticmethod
     def _pdca_evidence(db, plan, *, bound=20000):
         """Read the exact cohort with bounded SQLite snapshots and index checks."""
         key=plan["plan_id"]
@@ -299,7 +407,7 @@ class TelemetryStore:
                 outcomes.append(o)
         return cycles,decisions,observed_entries,outcomes
 
-    def _evaluate_pdca_check(self, db, plan, *, as_of):
+    def _evaluate_pdca_core_check(self, db, plan, *, as_of):
         """Use one transaction snapshot for both Check and Act."""
         baseline_id=pdca.PREFIX+plan["baseline_ref"]
         baseline_plan=None
@@ -309,6 +417,29 @@ class TelemetryStore:
         base_evidence=None if baseline_plan is None else self._pdca_evidence(db,baseline_plan)
         return pdca.evaluate_check(plan,evidence,as_of=as_of,
                                    baseline_plan=baseline_plan,baseline=base_evidence)
+
+    def _evaluate_pdca_check(self, db, plan, *, as_of):
+        binding=self._family_for_plan(db,plan["plan_id"])
+        if binding is None:
+            return self._evaluate_pdca_core_check(db,plan,as_of=as_of)
+        family,plans,own,registered,key=binding
+        if paper._time(json.loads(paper.canonical(as_of)))<paper._time(registered):
+            raise ValueError("PDCA family Check predates registration")
+        # Bound the full family, not an arbitrarily selected subset.
+        for table in ("paper_cycles","paper_decisions"):
+            count=db.execute(f"""SELECT COUNT(*) FROM {table} p JOIN pdca_trial_members m
+                ON json_extract(p.receipt_json,'$.cohort_id')=m.pdca_plan_id WHERE m.family_id=?""",
+                (family["plan_id"],)).fetchone()[0]
+            if count>20000:raise ValueError("PDCA family evidence exceeds review bound")
+        base=plans[family["baseline_id"]]
+        base_evidence=self._pdca_evidence(db,base)
+        checks={}
+        for k,p in plans.items():
+            if k!=family["baseline_id"]:
+                checks[k]=pdca.evaluate_check(p,self._pdca_evidence(db,p),as_of=as_of,
+                    baseline_plan=base,baseline=base_evidence)
+        return pdca.attach_family_context(plan,checks[own],family_id=family["plan_id"],
+                    registration_sha256=key,trial_id=own,member_checks=checks)
 
     def check_pdca_plan(self, plan_id, *, as_of):
         """Seal a descriptive Check from registered plan and actual ledger records."""
