@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import {PAGE_TITLE} from "@/lib/branding";
 
 export const metadata: Metadata = {
-  title: "ICT-SMC Quant Trader",
+  title: PAGE_TITLE,
   description:
     "Read-only quantitative trading intelligence dashboard.",
 };

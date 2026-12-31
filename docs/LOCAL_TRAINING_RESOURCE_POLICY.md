@@ -42,7 +42,7 @@ global lock. They do not pause market ingestion, alter risk policy, modify
 account credentials, or authorize execution.
 
 ## Recommended training order
-1. Keep data on the larger SSD volume selected in APEX setup. Preserve
+1. Keep data on the larger SSD volume selected in ICT-SMC setup. Preserve
    version-independent model/data directories and clean release rollback.
 2. Start with the existing regularized logistic, tree/forest and small MLP
    baselines. Train one model/asset at a time; use closed-data feature caches,

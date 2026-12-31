@@ -213,3 +213,11 @@ def test_windows_redirected_file_fails_before_state(tmp_path, monkeypatch, targe
     with pytest.raises(ValueError, match="redirected"):
         m.launch(tmp_path)
     assert calls == []
+
+
+def test_windows_installer_uses_own_identity_for_missing_build(tmp_path, monkeypatch):
+    m, _, _, _, files, _, calls=windows_launch_fixture(tmp_path,monkeypatch)
+    files['build'].unlink()
+    with pytest.raises(ValueError,match="Validated ICT-SMC Command Center build missing"):
+        m.launch(tmp_path)
+    assert calls==[]

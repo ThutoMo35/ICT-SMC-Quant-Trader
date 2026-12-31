@@ -1,8 +1,8 @@
-# APEX native-style workstation design direction
+# ICT-SMC Command Center: native-style workstation design direction
 
 Owner preference, 30 Dec 21:47 CAT: sleek, fluid interaction combining
 Windows, Android, Linux and Apple design strengths while retaining the
-Reznikov-inspired APEX orbital intelligence. This is an original
+existing ICT-SMC orbital navigation (adapted from the credited upstream APEX-UI project). This is a
 CSS/React adaptation, not implementation of proprietary OS APIs.
 
 Keep the existing Next/React/TypeScript interface, all 19 linked

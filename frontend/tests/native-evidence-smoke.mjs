@@ -79,5 +79,5 @@ try{
  if(await dialog.getByRole('img',{name:'Historical XAUUSD candlesticks'}).count())throw Error('Late native response replaced the selected bundled chart');
  await dialog.getByRole('img',{name:'Historical BTCUSDT candlesticks'}).waitFor();
  await page.unroute('**/api/chart?source=native&*');
- console.log('native archive and chart actual loopback -> APEX, exact selection, redaction, mobile, outage, recovery and late-response isolation passed');
+ console.log('native archive and chart actual loopback -> ICT-SMC Command Center, exact selection, redaction, mobile, outage, recovery and late-response isolation passed');
 }finally{await browser.close();}

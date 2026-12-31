@@ -132,3 +132,10 @@ def test_windows_listener_lookup_bounded_and_best_effort(monkeypatch, outcome):
     assert "Get-NetTCPConnection -LocalPort 8765,8766 -State Listen" in args[4]
     assert "Get-Process" in args[4] and "Stop-Process" not in args[4]
     assert kwargs["timeout"] == 5 and kwargs["capture_output"] is True
+
+
+def test_desktop_readiness_error_uses_own_product_identity(tmp_path):
+    host=load_host()
+    child=types.SimpleNamespace(poll=lambda:1)
+    with pytest.raises(RuntimeError,match="ICT-SMC Command Center startup could not verify"):
+        host.wait_for_frontend(child,"fixture",tmp_path/"log",timeout=.1)

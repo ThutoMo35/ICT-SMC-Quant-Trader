@@ -7,7 +7,7 @@ of the product. Demo trading is the target commissioning stage; the current exec
 governor is simulation-only. Live order routing stays prohibited.
 
 ## UI repairs
-- All nineteen existing nodes have dedicated cockpits; the APEX core opens HCIDM.
+- All nineteen existing nodes have dedicated cockpits; the ICT-SMC core opens HCIDM.
 - The graph and searchable, keyboard-friendly control grid navigate the same cockpit.
 - Risk, quantitative analytics, model checks, fundamentals and storage reuse canonical
   backend tasks/results rather than disconnected placeholders.

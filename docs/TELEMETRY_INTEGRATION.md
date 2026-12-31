@@ -122,7 +122,7 @@ Reopening the database does not restore positions, reservations or case memory.
 The local receipt hashes detect inconsistent evidence but do not attest origin
 or verify broker fills. No broker order authority is added.
 
-### APEX paper scorecards (v0.3.12)
+### Command Center paper scorecards (v0.3.12)
 
 Portfolio now includes an independent, read-only paper ledger view. The
 loopback Python and Next.js GET `/api/telemetry/paper-performance` routes
@@ -179,10 +179,10 @@ protocol or promote any model. No simulated entry is forced to obtain a result.
 The Python loopback backend also exposes read-only GET
 `/api/telemetry/paper-coverage` (no query parameters); it returns only aggregate
 coverage, explicitly rejects more than 256 groups, and returns 503 for
-corruption/unavailability rather than a misleading empty report. APEX
+corruption/unavailability rather than a misleading empty report. The Command Center
 coverage display is a subsequent integration step.
 
-### APEX decision quality coverage (v0.3.14)
+### Command Center decision quality coverage (v0.3.14)
 
 Portfolio now displays the coverage report independently from realized paper
 scorecards and broker history. A read-only Next.js GET

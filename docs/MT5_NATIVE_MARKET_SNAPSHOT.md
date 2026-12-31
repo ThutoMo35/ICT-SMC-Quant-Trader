@@ -70,7 +70,7 @@ certify the real MetaEditor compilation/runtime; validate on the actual
 Windows terminal before relying on the native data. Keep existing broker
 protective SL/TP unaffected.
 
-### APEX backend integration
+### ICT-SMC Command Center backend integration
 
 The existing Execution cockpit now has a read-only native evidence panel
 backed by the loopback `/api/native-evidence` endpoint. It reports local

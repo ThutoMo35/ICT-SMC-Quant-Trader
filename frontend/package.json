@@ -1,7 +1,7 @@
 {
   "name": "ict-smc-quant-trader-ui",
   "version": "1.0.0",
-  "description": "An animated autonomous-agent orb + reasoning-graph UI. Hand-written SVG/CSS, no 3D libraries.",
+  "description": "ICT-SMC Command Center: quantitative trading intelligence, interactive SVG navigation and optional Three.js decorative motion.",
   "license": "MIT",
   "private": true,
   "scripts": {

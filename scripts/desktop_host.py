@@ -1,4 +1,4 @@
-"""Native desktop host for the built APEX frontend. Read-only broker integration."""
+"""Native desktop host for the built ICT-SMC Command Center frontend. Read-only broker integration."""
 import os
 from pathlib import Path
 import secrets
@@ -32,7 +32,7 @@ def wait_for_frontend(child, instance, log_path, timeout=45):
             conn.close()
         time.sleep(.25)
     raise RuntimeError(
-        f"APEX startup could not verify its own frontend on {HOST}:{FRONTEND_PORT}; "
+        f"ICT-SMC Command Center startup could not verify its own frontend on {HOST}:{FRONTEND_PORT}; "
         f"inspect {log_path}. No existing listener will be reused or stopped."
     )
 
@@ -41,7 +41,7 @@ def main():
     frontend = Path(__file__).resolve().parents[1] / "frontend"
     node = shutil.which("node")
     if not node or not (frontend / ".next" / "BUILD_ID").is_file():
-        raise RuntimeError("Validated APEX build and Node.js are required")
+        raise RuntimeError("Validated ICT-SMC Command Center build and Node.js are required")
     require_desktop_ports()
 
     import webview
@@ -72,6 +72,7 @@ def main():
         server.RequestHandlerClass = make_handler(state)
         worker = threading.Thread(target=server.serve_forever, name="broker-http")
         worker.start()
+        # Keep the historical log filename for compatibility with existing diagnostics.
         log_path = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "ICT-SMC-Brain" / "apex.log"
         log_path.parent.mkdir(parents=True, exist_ok=True)
         # This is an instance marker, not a credential or an authentication gate.
@@ -84,7 +85,7 @@ def main():
                                      cwd=frontend, stdout=log, stderr=log, stdin=subprocess.DEVNULL,
                                      env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             wait_for_frontend(child, instance, log_path)
-            webview.create_window("ICT-SMC Quant Trader", f"http://{HOST}:{FRONTEND_PORT}/",
+            webview.create_window("ICT-SMC Command Center", f"http://{HOST}:{FRONTEND_PORT}/",
                                   width=1280, height=800, min_size=(800,600))
             webview.start(gui="edgechromium")
     finally:

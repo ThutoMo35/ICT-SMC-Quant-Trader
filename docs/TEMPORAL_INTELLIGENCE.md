@@ -6,7 +6,7 @@ All research cycles expose calendar and indicative FX session context computed f
 
 Default **Africa/Gaborone (GMT/UTC+2, CAT)** across the local workstation.
 The saved preference is the single source of truth, persisted in a small
-separate settings table in the existing SQLite database. Open APEX
+separate settings table in the existing SQLite database. Open the Command Center
 **Market data** or **System health**, or the local broker manager, to
 change it explicitly. The browser detects the device IANA timezone and
 current offset locally. It is a suggestion only; selecting the detected

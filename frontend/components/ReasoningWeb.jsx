@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { traceEventKey, traceIdsForRoster } from '../lib/trace-event.mjs'
+import { BRAIN_NAME, NETWORK_NAME } from '../lib/branding'
 
 // Apex's reasoning web — the lean-orchestrator brain. Two modes:
 //   mode="full"  → the whole circuit-brain constellation (front / overview). Orbit rings + PCB
@@ -119,7 +120,7 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
       gold = mk('circle', { cx: AX, cy: AY, r: 11, fill: '#ffcf6b', filter: 'url(#rw-glow)' })
       hot = mk('circle', { cx: AX, cy: AY, r: 4, fill: '#ffffff', filter: 'url(#rw-glow)' })
       const lab = mk('text', { x: AX, y: AY + 34, 'text-anchor': 'middle', 'font-size': 12, 'font-family': 'inherit', fill: '#ffcf6b' })
-      lab.textContent = 'Apex'
+      lab.textContent = BRAIN_NAME
       coreG.append(halo, ring, gold, hot, lab)
     }
 
@@ -360,7 +361,7 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
       <svg ref={svgRef} width="100%" height="100%" viewBox={viewBox || "0 0 680 480"}
            preserveAspectRatio="xMidYMid meet"
            style={{ fontFamily: 'inherit', pointerEvents: 'none', overflow: 'visible' }}
-           data-motion-running={String(motionEnabled)} role={onSelect ? "group" : "img"} aria-label="Apex reasoning web" />
+           data-motion-running={String(motionEnabled)} role={onSelect ? "group" : "img"} aria-label={NETWORK_NAME} />
     </>
   )
 }

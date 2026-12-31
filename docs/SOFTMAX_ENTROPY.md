@@ -40,7 +40,7 @@ Mean normalized entropy:
 
 The output distributions cluster near maximum binary uncertainty; the
 fixed model still does not beat both baselines. No profitable strategy
-or calibrated forecast is established. The packaged APEX validation panel
+or calibrated forecast is established. The packaged Command Center validation panel
 shows the recorded mean entropy separately from the predictive evidence
 gate, not as real-time model confidence.
 

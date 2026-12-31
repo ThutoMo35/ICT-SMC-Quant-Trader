@@ -1880,3 +1880,38 @@ macro vintage archive reimport idempotent (three catalog rows); evidence
 `docs/research/2026-12-31-impact-prepost-gas.json`. Target observed; stop specific
 polling. This is scheduled read-only independent development, no prospective
 cohort access, no trade, no risk or execution authority.
+
+## F58 — ICT-SMC Command Center product identity (v0.3.69)
+
+Owner direction 31 Dec 19:00 CAT: original author reportedly objected to using
+its name. The product remains ICT-SMC Quant Trader / ICT-SMC Brain v3.0; its
+interface is ICT-SMC Command Center, not the upstream brand. This is a product
+identity change, not a legal clearance finding or a change to broker permissions.
+
+- Audit found the former brand in the SVG accessibility label, standalone core
+  label, dormant interactive orb label and Windows installer/readiness messages.
+  Centralized frontend product/title/network/core constants, updated command
+  center heading, page metadata, native window title, installer progress/error
+  text and active documentation; existing 19 controls/routes and visible
+  evidence semantics unchanged. New product test checks rendered title, heading,
+  accessible names, visible text and navigation on desktop and narrow viewport.
+- Preserve original MIT copyright notice and attribution bytes. Pinned upstream
+  `RubenM1990/APEX-UI` at `a8732fad1078a809cadfa810cb0d89cf4445dbed` has the same
+  MIT notice as `frontend/LICENSE` (Git blob `31bfda20a8197630d8672e92080b4b7b5fd1e6ed`);
+  `frontend/CREDITS.md` is unchanged (Git blob `4ad14a075f8e8e3e1abbc7f75b498dd194026d8c`).
+  Attribution is not endorsement. The upstream credits contain unresolved placeholders
+  for exact 21st.dev component author links; preserve the credits and track provenance
+  separately rather than inventing it. No renaming historical upstream references,
+  CI identity, source filenames, CSS/DOM selectors, local motion preference storage
+  key, or historical log name; these are compatibility/attribution, not branding.
+- Parent production browser title test red and two exact Python installer/readiness
+  messages red. Candidate production build/typecheck/lint, three Node contracts,
+  branding and motion browser smokes, actual loopback existing 19-cockpit suite,
+  34 focused installer/desktop regressions passed. Browser used temporary test-only
+  Chromium 158 from the npm package used in prior cycle; project lock unchanged.
+  Actual Windows hardware/user installation is still not commissioned. No broker
+  order, risk or deployment change. Next: resolution adaptation and flocking.
+
+Strict full **1724 passed, 5 skipped, 18 warnings**; compileall, pip check,
+v0.3.69 wheel build and staged diff check passed. Exact hosted CI pending;
+required workflow identity remains historically named to preserve gate continuity.

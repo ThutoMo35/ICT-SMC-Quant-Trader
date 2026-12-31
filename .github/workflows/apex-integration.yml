@@ -67,6 +67,8 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Browser command-center smoke test failed' }
             node frontend/tests/motion-smoke.mjs
             if ($LASTEXITCODE -ne 0) { throw 'Adaptive motion browser smoke test failed' }
+            node frontend/tests/branding-smoke.mjs
+            if ($LASTEXITCODE -ne 0) { throw 'Command Center branding smoke test failed' }
           } finally {
             Stop-Process -Id $frontend.Id,$backend.Id -ErrorAction SilentlyContinue
             Remove-Item Env:ICTSMC_DESKTOP_INSTANCE -ErrorAction SilentlyContinue

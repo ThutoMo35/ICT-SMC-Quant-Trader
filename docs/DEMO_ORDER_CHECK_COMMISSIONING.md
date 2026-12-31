@@ -44,7 +44,7 @@ receipt. Actual terminal/contract validation needed; strict identity and
 
 ## Use on a verified local demo terminal
 
-Open the existing APEX Risk governor panel after explicit demo pairing.
+Open the existing Command Center Risk governor panel after explicit demo pairing.
 Enter a proposed exact symbol, volume, stop and target, then click
 **Check hypothetical demo order (no send)**. The returned receipt and
 broker check code are diagnostics only. The readiness board displays

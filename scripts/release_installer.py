@@ -75,7 +75,7 @@ def preflight(parent, data, models):
     if os.name=="nt":
         node=shutil.which("node");npm=shutil.which("npm.cmd")
         if not node or not npm:
-            raise ValueError("Install Node.js and npm before starting APEX setup")
+            raise ValueError("Install Node.js and npm before starting ICT-SMC Command Center setup")
         version=subprocess.check_output([node,"--version"],text=True,timeout=10).strip().lstrip("v")
         if tuple(int(x) for x in version.split(".")[:2])<(18,18):
             raise ValueError("Node.js >=18.18 required by bundled Next.js; use a supported patched LTS")
@@ -197,11 +197,11 @@ def install(parent, data, models, token=None, historical_data=False):
         run([py, "-m", "pytest", "-q", "-W", "error::pytest.PytestUnraisableExceptionWarning", src / "tests"], token, env)
         check_cancel(token)
         if os.name == "nt":
-            progress(90, "Building APEX desktop interface")
+            progress(90, "Building ICT-SMC Command Center desktop interface")
             node = shutil.which("node")
             npm = shutil.which("npm.cmd")
             if not node or not npm:
-                raise RuntimeError("Node.js and npm are required for APEX desktop installation")
+                raise RuntimeError("Node.js and npm are required for ICT-SMC Command Center desktop installation")
             run([py, "-m", "pip", "install", "pywebview==5.4"], token, env)
             run([npm, "--prefix", src / "frontend", "ci", "--include=dev"], token, env)
             # Audit the complete actual frontend install, including build tooling.
@@ -209,7 +209,7 @@ def install(parent, data, models, token=None, historical_data=False):
             run([npm, "--prefix", src / "frontend", "audit", "--include=dev", "--audit-level=high"], token, env)
             run([npm, "--prefix", src / "frontend", "run", "build"], token, env)
             if not (src / "frontend" / ".next" / "BUILD_ID").is_file():
-                raise RuntimeError("APEX build missing")
+                raise RuntimeError("ICT-SMC Command Center build missing")
         progress(94, "Checking installed Python dependencies for vulnerabilities")
         run([py, "-m", "pip", "install", "pip-audit"], token, env)
         run([py, "-m", "pip", "check"], token, env)
@@ -267,19 +267,19 @@ def launch(parent):
         # Do not degrade an incomplete audited Windows release into the
         # detached diagnostic server. Validate before touching persistent state.
         if state.get("frontend_dependency_audit") != "passed_high_threshold":
-            raise ValueError("Validated APEX dependency audit required; repair before launch")
+            raise ValueError("Validated ICT-SMC Command Center dependency audit required; repair before launch")
         release_file(py, "Installed Python environment")
-        host = release_file(release / "source" / "scripts" / "desktop_host.py", "APEX desktop host")
+        host = release_file(release / "source" / "scripts" / "desktop_host.py", "ICT-SMC Command Center desktop host")
         frontend = release / "source" / "frontend"
-        build = release_file(frontend / ".next" / "BUILD_ID", "Validated APEX build")
+        build = release_file(frontend / ".next" / "BUILD_ID", "Validated ICT-SMC Command Center build")
         if not build.read_text(encoding="utf-8").strip():
-            raise ValueError("Validated APEX build ID empty; repair before launch")
-        release_file(frontend / "node_modules" / "next" / "dist" / "bin" / "next", "Installed APEX launcher")
+            raise ValueError("Validated ICT-SMC Command Center build ID empty; repair before launch")
+        release_file(frontend / "node_modules" / "next" / "dist" / "bin" / "next", "Installed ICT-SMC Command Center launcher")
     elif not py.is_file():
         raise ValueError("Installed Python environment missing; repair before launch")
     env = launch_environment(state, release)
     if os.name == "nt":
-        progress(90, "Starting supervised APEX desktop application")
+        progress(90, "Starting supervised ICT-SMC Command Center desktop application")
         subprocess.run([str(py), str(host)], env=env, check=True)
         progress(100, "Desktop application closed")
         return

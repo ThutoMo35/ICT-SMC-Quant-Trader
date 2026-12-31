@@ -63,7 +63,7 @@ export default function ApexHeroOrb({ state: controlled, onStateChange, interact
             onMouseDown: (e: React.MouseEvent) => e.preventDefault(), // clicks don't leave a focus ring; keyboard focus still shows
             role: "button",
             tabIndex: 0,
-            "aria-label": "Apex core - tap to energize",
+            "aria-label": "ICT-SMC core - tap to energize",
           }
         : { "aria-hidden": true as const })}
       style={{ position: "relative", width: "100%", height: "100%", cursor: interactive ? "pointer" : "default", pointerEvents: interactive ? "auto" : "none", borderRadius: "50%", userSelect: "none" }}

@@ -8,9 +8,9 @@ try {
   await page.goto('http://127.0.0.1:8766/',{waitUntil:'domcontentloaded'});
   const shell=page.locator('.workstation');
   const calm=page.getByRole('button',{name:'Calm motion',exact:true});
-  const graph=page.getByRole('group',{name:'Apex reasoning web'});
+  const graph=page.getByRole('group',{name:'ICT-SMC intelligence network'});
   const node=graph.getByRole('button',{name:'Market charts',exact:true});
-  const loop=async state=>page.waitForFunction(expected=>document.querySelector('svg[aria-label="Apex reasoning web"]')?.getAttribute('data-motion-running')===expected,state);
+  const loop=async state=>page.waitForFunction(expected=>document.querySelector('svg[aria-label="ICT-SMC intelligence network"]')?.getAttribute('data-motion-running')===expected,state);
   await calm.waitFor({timeout:5000});
   await loop('true');
   assert.ok(await graph.evaluate(async el=>{let count=0;const o=new MutationObserver(rs=>{count+=rs.length});o.observe(el,{attributes:true,subtree:true});await new Promise(r=>setTimeout(r,350));o.disconnect();return count})>0,'fluid graph did not animate');

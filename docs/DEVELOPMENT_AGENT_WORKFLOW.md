@@ -66,7 +66,7 @@ are recorded in the catalogue. Use their scoped methods where relevant:
 - MCP builder: concise typed tools, bounded results, actionable errors, and permission boundaries.
 - Web application testing: test the real rendered UI against the actual backend and collect receipts.
 - Skill creator: evaluate prompts against measurable outcomes and compare baselines before adoption.
-- Frontend design: preserve APEX identity while making controls functional and accessible.
+- Frontend design: preserve ICT-SMC Command Center identity and truthful upstream attribution while making controls functional and accessible.
 - XLSX, PDF, DOCX, PPTX: reproducible reporting, formulas, source attribution and artifact validation.
 
 These are static reference materials, not an installed Claude plugin or proof of
