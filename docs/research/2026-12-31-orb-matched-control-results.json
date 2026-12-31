@@ -1,0 +1,360 @@
+{
+  "actual_receipt_time_verified": false,
+  "execution_authorized": false,
+  "full_report_sha256": "b1044656a29d7783e699d79df7c4802fbafc2cf0b5f6319caa455ae5e57b8ac6",
+  "holdout_accessed": false,
+  "mode": "prior_viewed_development_reference_only",
+  "plan_sha256": "222637818bbdb1783ed7a8242a1162ae1be93a5c72ad9e5cf2c51a78d5c6ec2e",
+  "promotion_allowed": false,
+  "protocol": "london-m15-matched-control-v1",
+  "reports": [
+    {
+      "archives": [
+        {
+          "complete_sessions": 19,
+          "end_exclusive": "2024-02-01",
+          "first_date": "2024-01-01",
+          "month": "202401",
+          "planned_sessions": 23,
+          "source_sha256": "9a4ae15d87abff93311cc60adf7fe83de9078664c6baaf2984fcc70f160b3da9"
+        },
+        {
+          "complete_sessions": 11,
+          "end_exclusive": "2024-08-01",
+          "first_date": "2024-07-01",
+          "month": "202407",
+          "planned_sessions": 23,
+          "source_sha256": "d46ff671cd5fd65c605d7c03496217dcbca3ed39086dc3afe202f193f518442c"
+        }
+      ],
+      "clock_review_sha256": "5955b1e971ad9850c972b16dab346e58293aa1b1353933003b57fb5dbe65703e",
+      "day_receipts_sha256": "86d20ad9f0bc941940c0f649752cce97295b8cd88be6271cc1a4f0da1e7d336e",
+      "instrument": "EURUSD",
+      "summary": {
+        "actual_broker_fill_verified": false,
+        "alpha_one_sided": 0.003125,
+        "bootstrap_replicates": 5000,
+        "bootstrap_seed": 72619,
+        "calendar_weeks": 9,
+        "complete_sessions": 30,
+        "contrasts": {
+          "base": {
+            "orb_vs_orb_early_placebo": {
+              "approx_mde_80pct_bps": 4.734871634634111,
+              "lower_bound_bps": 0.6491475345170331,
+              "mean_difference_bps": 4.5502278597247034
+            },
+            "orb_vs_orb_late_placebo": {
+              "approx_mde_80pct_bps": 3.998000200254992,
+              "lower_bound_bps": -1.9309122084185601,
+              "mean_difference_bps": 0.9455477151627576
+            },
+            "orb_vs_volatility_placebo": {
+              "approx_mde_80pct_bps": 5.530561930316316,
+              "lower_bound_bps": -2.326003068650322,
+              "mean_difference_bps": 2.3136139613688367
+            },
+            "orb_vs_zero": {
+              "approx_mde_80pct_bps": 4.029603446147867,
+              "lower_bound_bps": -3.6511805477668733,
+              "mean_difference_bps": -0.2093276733186874
+            }
+          },
+          "stress": {
+            "orb_vs_orb_early_placebo": {
+              "approx_mde_80pct_bps": 5.536579736242224,
+              "lower_bound_bps": 0.1821321291588996,
+              "mean_difference_bps": 4.818850144114795
+            },
+            "orb_vs_orb_late_placebo": {
+              "approx_mde_80pct_bps": 4.242123977508904,
+              "lower_bound_bps": -2.3047983069695177,
+              "mean_difference_bps": 0.5410764774810991
+            },
+            "orb_vs_volatility_placebo": {
+              "approx_mde_80pct_bps": 5.5773501412916024,
+              "lower_bound_bps": -2.0784059227369096,
+              "mean_difference_bps": 2.5581008327923818
+            },
+            "orb_vs_zero": {
+              "approx_mde_80pct_bps": 4.139509488609783,
+              "lower_bound_bps": -5.615245645203523,
+              "mean_difference_bps": -2.074352406694498
+            }
+          }
+        },
+        "coverage": 0.6521739130434783,
+        "execution_authorized": false,
+        "family_tests": 16,
+        "instrument": "EURUSD",
+        "metrics": {
+          "base": {
+            "orb_early_placebo": {
+              "mean_session_bps": -4.759555533043391,
+              "mean_trade_bps": -5.2883950367148795,
+              "profit_factor": 0.19098321139457416,
+              "profit_factor_status": "defined",
+              "total_session_bps": -142.78666599130173,
+              "trades": 27,
+              "win_rate": 0.2962962962962963
+            },
+            "orb_late_placebo": {
+              "mean_session_bps": -1.1548753884814449,
+              "mean_trade_bps": -1.7323130827221673,
+              "profit_factor": 0.5441782669463854,
+              "profit_factor_status": "defined",
+              "total_session_bps": -34.64626165444335,
+              "trades": 20,
+              "win_rate": 0.45
+            },
+            "orb_london": {
+              "mean_session_bps": -0.2093276733186873,
+              "mean_trade_bps": -0.24153193075233148,
+              "profit_factor": 0.9371672711583896,
+              "profit_factor_status": "defined",
+              "total_session_bps": -6.279830199560618,
+              "trades": 26,
+              "win_rate": 0.5
+            },
+            "volatility_placebo": {
+              "mean_session_bps": -2.522941634687524,
+              "mean_trade_bps": -2.609939622090542,
+              "profit_factor": 0.44156889873835464,
+              "profit_factor_status": "defined",
+              "total_session_bps": -75.68824904062572,
+              "trades": 29,
+              "win_rate": 0.3448275862068966
+            }
+          },
+          "stress": {
+            "orb_early_placebo": {
+              "mean_session_bps": -6.893202550809294,
+              "mean_trade_bps": -7.65911394534366,
+              "profit_factor": 0.08592234959367966,
+              "profit_factor_status": "defined",
+              "total_session_bps": -206.79607652427882,
+              "trades": 27,
+              "win_rate": 0.14814814814814814
+            },
+            "orb_late_placebo": {
+              "mean_session_bps": -2.6154288841755973,
+              "mean_trade_bps": -3.923143326263396,
+              "profit_factor": 0.2550713489100983,
+              "profit_factor_status": "defined",
+              "total_session_bps": -78.46286652526791,
+              "trades": 20,
+              "win_rate": 0.3
+            },
+            "orb_london": {
+              "mean_session_bps": -2.0743524066944983,
+              "mean_trade_bps": -2.3934835461859594,
+              "profit_factor": 0.5206021722543539,
+              "profit_factor_status": "defined",
+              "total_session_bps": -62.23057220083494,
+              "trades": 26,
+              "win_rate": 0.38461538461538464
+            },
+            "volatility_placebo": {
+              "mean_session_bps": -4.63245323948688,
+              "mean_trade_bps": -4.792193006365737,
+              "profit_factor": 0.2191404862493615,
+              "profit_factor_status": "defined",
+              "total_session_bps": -138.9735971846064,
+              "trades": 29,
+              "win_rate": 0.27586206896551724
+            }
+          }
+        },
+        "minimum_economic_effect_bps": 1.0,
+        "missing_reasons": {
+          "missing_common_quotes": 1,
+          "uncovered_common_quote_window": 15
+        },
+        "missing_sessions": 16,
+        "planned_calendar_verified": true,
+        "planned_sessions": 46,
+        "population_power_established": false,
+        "promotion_allowed": false,
+        "protocol": "london-m15-matched-control-v1",
+        "source_id": "HistData",
+        "source_vintage": "prior_viewed_development",
+        "status": "inconclusive"
+      }
+    },
+    {
+      "archives": [
+        {
+          "complete_sessions": 22,
+          "end_exclusive": "2024-02-01",
+          "first_date": "2024-01-01",
+          "month": "202401",
+          "planned_sessions": 23,
+          "source_sha256": "5b73733b7e1fcc5f10943602d83e54396338f7e106a2f80f03605eabf37a8990"
+        },
+        {
+          "complete_sessions": 23,
+          "end_exclusive": "2024-08-01",
+          "first_date": "2024-07-01",
+          "month": "202407",
+          "planned_sessions": 23,
+          "source_sha256": "cec29b35b592b3ca9810b84e0af81ea6e84af78d1d16f22e2ee2eb4bddb7c810"
+        }
+      ],
+      "clock_review_sha256": "df5f9c398acf7333f3dd01d8eac5cb4b49aa5f3c625f57468a44d560025d2878",
+      "day_receipts_sha256": "7dae755ad2e31763947ad8e7c189c39244a1f3e73cef51149f06f1fc60246535",
+      "instrument": "XAUUSD",
+      "summary": {
+        "actual_broker_fill_verified": false,
+        "alpha_one_sided": 0.003125,
+        "bootstrap_replicates": 5000,
+        "bootstrap_seed": 72619,
+        "calendar_weeks": 10,
+        "complete_sessions": 45,
+        "contrasts": {
+          "base": {
+            "orb_vs_orb_early_placebo": {
+              "approx_mde_80pct_bps": 4.882799294809752,
+              "lower_bound_bps": -2.443643692226874,
+              "mean_difference_bps": 1.1410864587571299
+            },
+            "orb_vs_orb_late_placebo": {
+              "approx_mde_80pct_bps": 7.348352145430384,
+              "lower_bound_bps": -5.841166195551617,
+              "mean_difference_bps": -0.09593333599074196
+            },
+            "orb_vs_volatility_placebo": {
+              "approx_mde_80pct_bps": 8.842828579113378,
+              "lower_bound_bps": -5.31486676023673,
+              "mean_difference_bps": 0.8871738255154114
+            },
+            "orb_vs_zero": {
+              "approx_mde_80pct_bps": 4.704581027114645,
+              "lower_bound_bps": -4.981245289051729,
+              "mean_difference_bps": -1.7359643750404103
+            }
+          },
+          "stress": {
+            "orb_vs_orb_early_placebo": {
+              "approx_mde_80pct_bps": 4.972961836855224,
+              "lower_bound_bps": -2.294842407481589,
+              "mean_difference_bps": 1.176325958345802
+            },
+            "orb_vs_orb_late_placebo": {
+              "approx_mde_80pct_bps": 7.414530332090184,
+              "lower_bound_bps": -5.642347738337666,
+              "mean_difference_bps": -0.1258174210702013
+            },
+            "orb_vs_volatility_placebo": {
+              "approx_mde_80pct_bps": 8.832092691777792,
+              "lower_bound_bps": -4.649830993729976,
+              "mean_difference_bps": 1.4951374835950975
+            },
+            "orb_vs_zero": {
+              "approx_mde_80pct_bps": 4.386439499030567,
+              "lower_bound_bps": -7.628491775441277,
+              "mean_difference_bps": -4.560346148987853
+            }
+          }
+        },
+        "coverage": 0.9782608695652174,
+        "execution_authorized": false,
+        "family_tests": 16,
+        "instrument": "XAUUSD",
+        "metrics": {
+          "base": {
+            "orb_early_placebo": {
+              "mean_session_bps": -2.8770508337975405,
+              "mean_trade_bps": -4.0458527350277915,
+              "profit_factor": 0.41408846686141226,
+              "profit_factor_status": "defined",
+              "total_session_bps": -129.46728752088933,
+              "trades": 32,
+              "win_rate": 0.34375
+            },
+            "orb_late_placebo": {
+              "mean_session_bps": -1.6400310390496686,
+              "mean_trade_bps": -2.170629316389267,
+              "profit_factor": 0.6037512267687705,
+              "profit_factor_status": "defined",
+              "total_session_bps": -73.80139675723508,
+              "trades": 34,
+              "win_rate": 0.5
+            },
+            "orb_london": {
+              "mean_session_bps": -1.7359643750404106,
+              "mean_trade_bps": -2.519948286348983,
+              "profit_factor": 0.5412642406883983,
+              "profit_factor_status": "defined",
+              "total_session_bps": -78.11839687681847,
+              "trades": 31,
+              "win_rate": 0.3548387096774194
+            },
+            "volatility_placebo": {
+              "mean_session_bps": -2.6231382005558217,
+              "mean_trade_bps": -3.1063478690792627,
+              "profit_factor": 0.5106724740267148,
+              "profit_factor_status": "defined",
+              "total_session_bps": -118.04121902501198,
+              "trades": 38,
+              "win_rate": 0.4473684210526316
+            }
+          },
+          "stress": {
+            "orb_early_placebo": {
+              "mean_session_bps": -5.736672107333655,
+              "mean_trade_bps": -8.067195150937952,
+              "profit_factor": 0.19498559792104822,
+              "profit_factor_status": "defined",
+              "total_session_bps": -258.15024483001446,
+              "trades": 32,
+              "win_rate": 0.21875
+            },
+            "orb_late_placebo": {
+              "mean_session_bps": -4.434528727917652,
+              "mean_trade_bps": -5.869229198714539,
+              "profit_factor": 0.2489031624489632,
+              "profit_factor_status": "defined",
+              "total_session_bps": -199.55379275629434,
+              "trades": 34,
+              "win_rate": 0.23529411764705882
+            },
+            "orb_london": {
+              "mean_session_bps": -4.560346148987853,
+              "mean_trade_bps": -6.619857313046883,
+              "profit_factor": 0.22339391376635168,
+              "profit_factor_status": "defined",
+              "total_session_bps": -205.21557670445338,
+              "trades": 31,
+              "win_rate": 0.25806451612903225
+            },
+            "volatility_placebo": {
+              "mean_session_bps": -6.05548363258295,
+              "mean_trade_bps": -7.170967459637704,
+              "profit_factor": 0.20815453040766502,
+              "profit_factor_status": "defined",
+              "total_session_bps": -272.4967634662328,
+              "trades": 38,
+              "win_rate": 0.3157894736842105
+            }
+          }
+        },
+        "minimum_economic_effect_bps": 1.0,
+        "missing_reasons": {
+          "missing_common_quotes": 1
+        },
+        "missing_sessions": 1,
+        "planned_calendar_verified": true,
+        "planned_sessions": 46,
+        "population_power_established": false,
+        "promotion_allowed": false,
+        "protocol": "london-m15-matched-control-v1",
+        "source_id": "HistData",
+        "source_vintage": "prior_viewed_development",
+        "status": "inconclusive"
+      }
+    }
+  ],
+  "script_sha256": "70b03193b40812b03df6cb908939c391051e1673f55e5ea10c74151e6ea2c60f",
+  "source_code_sha256": "bd4e716d65a8948bc4d70a2ec5420e9484a3c3b7a8340daba8d38511c5df735f",
+  "summary_recomputed_from_receipts_identical": true
+}

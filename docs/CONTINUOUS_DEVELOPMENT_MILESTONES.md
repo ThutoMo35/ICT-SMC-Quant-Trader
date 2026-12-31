@@ -1390,3 +1390,37 @@ Wheel SHA-256 58e3d508d243d3e3c3e254ab35a15170c3ff5f0497652c630b1d10035d94195d.
 Exact v0.3.52 e9858f1 parent passed research, APEX integration, installer
 workflows (52893477065, 52893477062, 52893477077). Optional media
 52893477096 remains quarantined. Candidate hosted CI pending.
+
+## R2 / F44 / M4 / M5 — matched ORB placebo controls (v0.3.54)
+
+Before evaluating data we froze [the study plan](research/2026-12-31-orb-matched-control-plan.md)
+(SHA-256 222637818bbdb1783ed7a8242a1162ae1be93a5c72ad9e5cf2c51a78d5c6ec2e).
+Existing M15 ORB scanner and existing quote-protection replay are reused;
+08:00 London compared with 07:00/09:00 time-shift and fixed-seed
+volatility-only controls, common quote-covered sessions, no signal = zero
+opportunity return, actual bid/ask base plus 2 bps costs, doubled observed
+spread plus 4 bps stress. One-second post-close requested entry, first
+recorded quote, causal ATR, identical fixed-protection/time exits. Paired
+calendar-week block bootstrap, 5,000 runs, Bonferroni family alpha .05/16,
+approximate MDE and explicit sample/coverage thresholds. No hidden missing
+sessions, per-arm selection or promotion.
+
+Prior-viewed January/July 2024 EURUSD/XAUUSD archives, 92 planned weekdays,
+75 matched asset-sessions (EURUSD 30/46, gold 45/46). 26/31 08:00 ORB
+trades, base net -0.209/-1.736 bps per session and stress
+-2.074/-4.560 bps. EURUSD 08:00 less negative than all controls; gold
+09:00 control slightly less negative than 08:00. No profitable arm;
+both studies inconclusive with nine/ten weeks, below predeclared
+100 sessions/20 weeks, no independent edge or promotion. Results
+[summary](research/2026-12-31-orb-matched-control-results.json) SHA
+6a425112837263b58b407c194d63409831999b3cec4b2a7603e6ad5c2325e656,
+full report SHA b1044656a29d7783e699d79df7c4802fbafc2cf0b5f6319caa455ae5e57b8ac6,
+and deterministic summary recomputation match. No holdout accessed.
+
+Red feature test on exact v0.3.53 parent; eight new cases, 43 focused,
+1,514 full regressions passed, five skipped, 18 warnings. Compile, pip
+check, wheel and diff pass. Wheel SHA-256
+44fa73fa258bf8e5aa62d74434df6c04d239d0d64ed298d561e899ba48180256.
+Exact parent CFTC v0.3.53 8f2c2ba required CI all green
+(52898544776 research, 52898544733 APEX, 52898544822 installer);
+optional media 52898544766 remains quarantined. Candidate hosted pending.

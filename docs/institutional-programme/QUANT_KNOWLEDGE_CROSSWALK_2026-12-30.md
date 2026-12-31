@@ -22,3 +22,8 @@ now uses the existing catalogue, daily plan and advisory runtime. Actual
 public retrieval evidence is separate from publication dates and trading
 qualification. Other R4 research (news surprise and true queue OFI) remains
 in the original backlog.
+
+R2 matched opening-range falsification: [ORB matched controls](ORB_MATCHED_CONTROLS.md)
+reuses the canonical scanner and quote replay, includes paired weekly
+uncertainty and approximate planning power. Prior-viewed EURUSD/gold
+comparisons are negative and underpowered, not strategy qualification.
