@@ -5,6 +5,7 @@ does not place orders, infer a fill, or override any existing decision gate.
 """
 from datetime import datetime,timedelta
 from hashlib import sha256
+from math import isfinite
 from .data_pipeline import timeframe_seconds,completed_at
 from .entry_context import entry_context
 
@@ -33,7 +34,8 @@ def _tail(data,tf,at,limit):
         result.append(b)
     return result[::-1]
 
-def poi_entry_sequence(higher,lower,*,as_of,higher_tf,lower_tf):
+def poi_entry_sequence(higher,lower,*,as_of,higher_tf,lower_tf,quote=None,
+                       max_spread=None,extra_cost_bps=None):
     """One uniquely linked unfilled chronological observation or abstention.
 
     Pivot candle is the observed POI tap: already-known higher zone contains
@@ -46,7 +48,8 @@ def poi_entry_sequence(higher,lower,*,as_of,higher_tf,lower_tf):
     """
     result=dict(rule_version="poi-sweep-mss-fvg-shadow-v1",higher_tf=higher_tf,lower_tf=lower_tf,
                 status="abstain",reason="missing_or_invalid_sequence_data",
-                entry_filled=False,execution_authorized=False)
+                entry_filled=False,execution_authorized=False,
+                protection_review=_unavailable_protection("sequence_not_qualified"))
     try:
         if as_of.utcoffset()!=timedelta(0) or (higher_tf,lower_tf) not in POI_PAIRS:return result
         h=list(higher);l=list(lower)
@@ -139,8 +142,80 @@ def poi_entry_sequence(higher,lower,*,as_of,higher_tf,lower_tf):
                     sweep=sweep,mss=mss[0],fvg=gap,entry_midpoint=mid,sweep_extreme=sweep["extreme"],
                     available_at=max(_stamp(gap["available_at"]),max(x.received_at for x in lt),max(x.received_at for x in ht)).isoformat()))
             if not causal_sweep:rejects.add("no_causal_swing_sweep")
-        if len(found)==1:return found[0]
+        if len(found)==1:
+            result=found[0]
+            return dict(result,protection_review=_protection_review(result,quote,max_spread,extra_cost_bps))
         if len(found)>1:return dict(result,reason="ambiguous_sequences")
         return dict(result,reason="incomplete_causal_sequence",rejections=sorted(rejects))
     except (ValueError,TypeError,AttributeError,KeyError,IndexError,OverflowError):
         return result
+
+
+def _unavailable_protection(reason):
+    return dict(rule_version="poi-protection-shadow-v1",status="abstain",reason=reason,
+                entry_filled=False,execution_authorized=False)
+
+def _protection_review(sequence,quote,max_spread,extra_cost_bps):
+    """Advisory geometry from a qualified sequence and a scoped quote receipt.
+
+    The midpoint is a hypothetical executable-side limit, not a chart-price
+    fill. The same side convention applies to the stop/target on liquidation.
+    Thus spread is represented by the bid/ask sides, not charged again as
+    extra friction. Explicit additional fee/slippage assumptions are in bps
+    of the limit, not measured execution costs. No assertion about intervening
+    quote coverage, position size, actual fill or execution authority.
+    """
+    from .spread_forecast import TimedSpreadQuote
+    from .order_simulation import Quote,spread_exceeds
+    from .protection_plan import plan
+    fail=_unavailable_protection
+    if quote is None:return fail("missing_quote")
+    def valid(v):return type(v) in (int,float) and isfinite(v)
+    try:
+        if (not valid(max_spread) or max_spread<=0 or
+            not valid(extra_cost_bps) or extra_cost_bps<0):
+            return fail("missing_or_invalid_cost_policy")
+        if type(quote) is not TimedSpreadQuote:return fail("invalid_quote_receipt")
+        q=quote.quote
+        if (q.instrument,quote.venue)!=(sequence["instrument"],sequence["venue"]):
+            return fail("quote_scope_mismatch")
+        decision=_stamp(sequence["as_of"])
+        available=_stamp(sequence["available_at"])
+        if not available<=q.timestamp<=quote.received_at<=decision:
+            return fail("quote_not_causal")
+        if decision-q.timestamp>timedelta(seconds=5):return fail("stale_quote")
+        if spread_exceeds(Quote(q.timestamp,q.bid,q.ask),max_spread):
+            return fail("spread_limit")
+        entry=sequence["entry_midpoint"];extreme=sequence["sweep_extreme"]
+        bull=sequence["direction"]=="bullish";d=1 if bull else -1
+        # Reject even a straddling quote. A single snapshot cannot attest
+        # whether an earlier hypothetical retracement was reached.
+        if not (q.bid>entry if bull else q.ask<entry):
+            return fail("midpoint_reached_or_wrong_side")
+        cost=(entry/10000)*extra_cost_bps
+        geometry=plan(entry,extreme,sequence["fvg"]["atr"],max_spread,
+                      sequence["direction"],reward_r=2.,round_trip_cost=cost)
+        risk=geometry["risk_distance"];target=geometry["target"]
+        net2=entry+d*(2*risk+3*cost)
+        net=geometry["net_reward_r"]
+        if (not all(valid(v) for v in (cost,risk,target,net2,net)) or
+            min(risk,target,net2)<=0 or net<=0 or
+            not d*(extreme-geometry["stop"])>0 or
+            not d*(target-entry)>0 or not d*(net2-entry)>0):
+            return fail("invalid_or_unfavourable_protection")
+        return dict(rule_version="poi-protection-shadow-v1",status="shadow_protection",
+                    reason="hypothetical_quote_side_geometry",sequence_id=sequence["sequence_id"],
+                    instrument=q.instrument,venue=quote.venue,direction=sequence["direction"],
+                    as_of=sequence["as_of"],quote_event_at=q.timestamp.isoformat(),
+                    quote_received_at=quote.received_at.isoformat(),
+                    quote_receipt_basis=quote.receipt_basis,quote_source_id=q.source_id,
+                    quote_file_sha256=q.source_file_sha256,quote_sequence=q.sequence,
+                    bid=q.bid,ask=q.ask,spread=q.ask-q.bid,max_spread=max_spread,
+                    entry_midpoint=entry,sweep_extreme=extreme,atr=sequence["fvg"]["atr"],
+                    stop=geometry["stop"],target=target,risk_distance=risk,
+                    gross_reward_r=geometry["reward_r"],net_reward_r=net,
+                    net_2r_target=net2,extra_cost_bps=extra_cost_bps,
+                    extra_round_trip_cost=cost,quote_path_verified=False,
+                    entry_filled=False,execution_authorized=False)
+    except (ValueError,TypeError,AttributeError,KeyError,OverflowError,ZeroDivisionError):
+        return fail("invalid_or_unfavourable_protection")

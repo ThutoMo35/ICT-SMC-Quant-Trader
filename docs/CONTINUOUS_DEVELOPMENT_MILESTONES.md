@@ -2043,3 +2043,50 @@ weakened. Keep this as a timing-resilience follow-up, not proof that the
 device or physical frame rate is qualified.
 Unchanged serial viewport-reflow browser test passed as well. Exact hosted
 CI pending. No actual orders, fills, model promotion or deployment.
+
+### F64 — quote-aware POI protection geometry (v0.3.73; 1 January CAT)
+
+Parent v0.3.72 exact `a8e591c04b4e1d2b6d4091337638bf3af239f774`
+passed all four hosted PR workflows (research 53038946999, existing Windows
+browser 53038947019, installer 53038946987, quarantined media 53038947051).
+This verifies the structural implementation, not strategy profitability.
+
+Fixed development rule before evaluation: reuse the existing canonical
+POI/sweep/MSS/FVG sequence, its FVG ATR, `TimedSpreadQuote`, spread cap
+and `protection_plan.plan` (which calls `stop_proposal`). Evaluate the
+50% midpoint as a hypothetical executable-side limit, only when both
+bid and ask remain on the pre-retracement side. Quote event/receipt
+must follow sequence availability and not exceed decision time;
+same instrument/venue, at most five seconds of quote age. Source ID,
+file hash, quote sequence, and archive versus observed receipt basis
+are preserved. Explicit positive maximum spread in price units and
+finite nonnegative additional round-trip fee/slippage assumption (bps)
+required. A default candle-only diagnostic explicitly abstains.
+No quote-path continuity or authentication claim is made.
+
+Use the greater of 0.25 FVG ATR and the declared maximum admissible
+spread as stop buffer outside the sweep extreme. The fixed gross
+target remains 2R; after quote-side threshold semantics, additional
+cost C is charged once per hypothetical round trip, with
+net reward/risk = (2R − C)/(R + C). The separate net-2R target distance
+is 2R + 3C, not a change in target or expected return. Reject
+nonpositive/impossible geometry, unfavorable costs or missing evidence.
+No lot size, reservation, fill, broker permissions, changes to baseline
+alignment, or execution authority; top-down receives optional quote and
+cost inputs only. Costs are scenarios, not measured broker friction.
+
+Synthetic mirrored M15 cases: entry 101/119, stop
+97.182913/122.817087, gross target 108.634173/111.365827;
+with assumed 6 bps additional friction, net ratio 1.9531/1.9449,
+respectively. These are geometry examples, not trading results.
+No historical quotes, prospective receipts, or sealed holdout accessed.
+Next stage must freeze expiry, continuous quote coverage, adverse gap
+and limit-touch rules, reuse existing quote replay/order simulation
+semantics, then evaluate prior-viewed development XAUUSD data and
+independently sourced NASDAQ (not yet qualified).
+
+Parent red: exact parent does not accept quote input. New 12 contract
+tests, 29 focused passed; full strict **1759 passed, 5 skipped,
+18 warnings**. Compileall, pip check, wheel build passed; wheel
+SHA256 `93d6c6a8e7d7fec26d34a0dfceeb17c4bc1d21a0bacfc1e56cfa81db23184c6f`.
+No frontend or dependency changes. Hosted exact-head CI pending.

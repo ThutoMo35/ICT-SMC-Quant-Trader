@@ -135,7 +135,8 @@ def structure(bars, *, as_of, pivot=2, window=40, timeframe="15m"):
 
 CONTINUOUS_UTC_VENUES={"BINANCE_FUTURES_USDM"}
 
-def top_down_context(m15, *, as_of, higher_timeframes=None, utc_continuous=None):
+def top_down_context(m15, *, as_of, higher_timeframes=None, utc_continuous=None,
+                     poi_quote=None,poi_max_spread=None,poi_extra_cost_bps=None):
     """D1 → H4 → H1 structure with M15 trigger, causal and advisory.
 
     Higher-timeframe native bars must match venue and instrument. Continuous
@@ -201,7 +202,8 @@ def top_down_context(m15, *, as_of, higher_timeframes=None, utc_continuous=None)
     from .poi_sequence import POI_PAIRS,poi_entry_sequence
     frame_data["M5"]=supplied.get("M5",())
     result["poi_entry_sequences"]={f"{h}/{l}":poi_entry_sequence(frame_data[h],frame_data[l],
-        as_of=as_of,higher_tf=h,lower_tf=l) for h,l in POI_PAIRS}
+        as_of=as_of,higher_tf=h,lower_tf=l,quote=poi_quote,max_spread=poi_max_spread,
+        extra_cost_bps=poi_extra_cost_bps) for h,l in POI_PAIRS}
     from .crt_orb import session_opening_context
     result["opening_ranges"]=session_opening_context(bars,as_of=as_of)
     # Reuse confirmed structure and session receipts; never rerun a second
@@ -269,9 +271,11 @@ def top_down_context(m15, *, as_of, higher_timeframes=None, utc_continuous=None)
     return dict(result,status="shadow_aligned",reason="d1_h4_h1_m15_aligned")
 
 
-def safe_top_down_context(bars, *, as_of, higher_timeframes=None):
+def safe_top_down_context(bars, *, as_of, higher_timeframes=None,
+                          poi_quote=None,poi_max_spread=None,poi_extra_cost_bps=None):
     try:
-        return top_down_context(bars,as_of=as_of,higher_timeframes=higher_timeframes)
+        return top_down_context(bars,as_of=as_of,higher_timeframes=higher_timeframes,
+            poi_quote=poi_quote,poi_max_spread=poi_max_spread,poi_extra_cost_bps=poi_extra_cost_bps)
     except (ValueError,TypeError,AttributeError,OverflowError):
         return {"rule_version":"top-down-shadow-v2","status":"abstain","reason":"invalid_top_down_inputs","direction":None,
                 "timeframes":{},"execution_authorized":False}
