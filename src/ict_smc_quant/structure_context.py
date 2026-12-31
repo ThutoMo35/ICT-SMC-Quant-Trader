@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from .scanner import scan_bars
 from .entry_context import entry_context, premium_discount_context
 from .data_pipeline import timeframe_seconds, completed_at, aggregate_closed_utc
+from .market_key_levels import structure_sources, analyze_levels, unavailable as unavailable_levels
 
 def structure(bars, *, as_of, pivot=2, window=40, timeframe="15m"):
     b=list(bars)
@@ -109,6 +110,7 @@ def structure(bars, *, as_of, pivot=2, window=40, timeframe="15m"):
         suspected_stop_hunt_up=last.high>hi>last.close,suspected_stop_hunt_down=last.low<lo<last.close,
         range_state="breakout_up" if last.close>hi else "breakout_down" if last.close<lo else "inside",
         range_position=(last.close-lo)/(hi-lo) if hi>lo else None,atr=atr,order_blocks=blocks,premium_discount=pd,
+        key_level_sources=structure_sources(a,last,highs,lows,active,pd,pivot=pivot,timeframe=timeframe),
         market_structure_labels=labels,label_schema="ict-smc-descriptors-v1",
         scanner_evidence=[dict(id=c.setup_id,kind=c.setup_type,direction=c.direction) for c in candidates],
         execution_authorized=False)
@@ -163,7 +165,8 @@ def top_down_context(m15, *, as_of, higher_timeframes=None, utc_continuous=None)
         return dict(base,status="shadow",trend=trend,structure_shift=shift,conflicting_shift=conflicting_shift,
                     external_high=x.get("external_high"), external_low=x.get("external_low"),
                     range_state=x.get("range_state"),range_position=x.get("range_position"),premium_discount=x.get("premium_discount"),
-                    market_structure_labels=x.get("market_structure_labels",[]))
+                    market_structure_labels=x.get("market_structure_labels",[]),atr=x.get("atr"),
+                    key_level_sources=x.get("key_level_sources",[]))
     for tf in ("D1","H4","H1","M30"):
         if tf in supplied:
             values=supplied[tf];source="native"
@@ -175,6 +178,22 @@ def top_down_context(m15, *, as_of, higher_timeframes=None, utc_continuous=None)
     result["timeframes"]["M15"]=observation(bars,"M15","native_closed_m15")
     from .crt_orb import session_opening_context
     result["opening_ranges"]=session_opening_context(bars,as_of=as_of)
+    # Reuse confirmed structure and session receipts; never rerun a second
+    # detector or use stale/warmup higher-timeframe data for confirmation.
+    included=[tf for tf,f in result["timeframes"].items() if f["status"]=="shadow"]
+    excluded={tf:f["status"] for tf,f in result["timeframes"].items() if f["status"]!="shadow"}
+    level_args=dict(as_of=as_of,instrument=key[0],venue=key[1],included=included,excluded=excluded)
+    if "M15" not in included:
+        result["market_key_levels"]=unavailable_levels(**level_args,reason="m15_not_qualified")
+    else:
+        sources=[v for tf in included for v in result["timeframes"][tf]["key_level_sources"]]
+        for row in result["opening_ranges"]:
+            if row.get("range_available_at") and row.get("high") is not None and row.get("low") is not None:
+                for side,role in (("high","resistance"),("low","support")):
+                    sources.append(dict(timeframe="M15",kind="session_opening_"+side,role=role,
+                        price=row[side],origin_utc=row["open_utc"],available_at=row["range_available_at"],session_name=row["session"]))
+        tail=[b for b in bars if b.is_closed and completed_at(b)<=as_of and b.received_at<=as_of][-41:]
+        result["market_key_levels"]=analyze_levels(sources,tail,atr=result["timeframes"]["M15"]["atr"],**level_args)
     from .regime_shocks import classify
     observed=[x for x in result["opening_ranges"] if x["state"] in (
         "range_complete","inside_range","high_sweep_rejection","low_sweep_rejection","double_sweep",

@@ -1271,3 +1271,34 @@ integration probes across 23 layers, and the full Python suite at 1,461
 passed with one Windows-only skip. Compilation, dependency consistency and
 diff checks pass. This is simulated evidence only. Actual broker deal
 reconciliation remains open under F15/F16.
+
+## F40 / M3 / M5 — market key-level detection and analytics (v0.3.50)
+
+User requested market key-level detection and analytics. Existing
+confirmed swings, latest closed candle extremes, rolling high/low,
+mapped equilibrium, active validated FVG/OB boundaries and first-two-M15
+session opening ranges now feed one cross-timeframe key-level review.
+Only qualified D1/H4/H1/M30/M15 frames contribute. Grouping uses a
+complete-link width bound of 0.1 known M15 ATR; exact source duplicates
+are collapsed, provenance and role retained, and distinct timeframe/
+origin counts are not claimed independent evidence. Rank is descriptive
+breadth, touches and distance; nearest above/below, ATR/bps proximity,
+touch counts and closed-candle rejection/sweep/break/ambiguity labels
+are available. Reactions use only the bounded contiguous M15 window
+after all contributor availability, with review-time bandwidth explicitly
+retrospective. Existing central top-down/shadow runtime and APEX trading
+strategy task reuse this review; no change to signal qualification,
+position sizing, risk governor or broker authority.
+
+Six red feature regressions on exact v0.3.49, eight new focused cases
+pass; 25 focused structure/top-down/precision tests, full 1,465 passed,
+five skipped, 18 warnings. Compile/pip check, ESLint zero warnings,
+three frontend contract checks, Next production build and TypeScript
+passed. Actual production Next/Python completed a bundled top-down task:
+49 groups, 32 reported, all five timeframes, nearest levels and execution
+lock verified. Historical fixture only, not current market data or
+profitable edge. Browser test extended, actual Windows rendered result
+pending hosted CI; local Chromium unavailable. Wheel SHA-256
+e9946151a605ee5ffd01ecdac05ab023cc4404782577562547e42cb00be2a852.
+Exact D5.5 v0.3.49 parent f02cec8 passed all three required hosted
+workflows; optional media remains quarantined. See [key level analytics](institutional-programme/MARKET_KEY_LEVELS.md).
