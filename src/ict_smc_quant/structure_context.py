@@ -66,7 +66,12 @@ def structure(bars, *, as_of, pivot=2, window=40, timeframe="15m"):
         code="CHoCH" if "choch" in shift else "BOS"
         label(code,"Close beyond confirmed swing against prior trend" if code=="CHoCH" else "Close beyond confirmed swing with prior trend",direction=shift.split("_")[0])
         if code=="CHoCH" and abs(last.close-last.open)>=.8*atr and ((last.close>last.open)==up):
-            label("MSS","Displacement-confirmed structural shift proxy",direction=shift.split("_")[0])
+            pivot_index,level=(highs[-1] if up else lows[-1])
+            label("MSS","Displacement-confirmed structural shift proxy",direction=shift.split("_")[0],
+                  level=level,pivot_at=a[pivot_index].timestamp.isoformat(),
+                  event_open=last.timestamp.isoformat(),
+                  pivot_available_at=max(x.received_at for x in a[pivot_index-pivot:pivot_index+pivot+1]).isoformat(),
+                  reference_available_at=max(x.received_at for x in a).isoformat())
     if qm:label("QM","Quasimodo retest geometry proxy",direction=qm.split("_")[0])
     label("ERL","External range liquidity proxy",low=lo,high=hi)
     inner=a[-5:]
@@ -77,6 +82,18 @@ def structure(bars, *, as_of, pivot=2, window=40, timeframe="15m"):
     if lows:label("SSL","Latest confirmed swing low; possible sell-side liquidity",level=lows[-1][1])
     if last.high>hi>last.close:label("BSL_SWEEP","External high taken and close reclaimed below",level=hi)
     if last.low<lo<last.close:label("SSL_SWEEP","External low taken and close reclaimed above",level=lo)
+    # Reuse the confirmed swing pivots above. Unlike the rolling-range sweep,
+    # these descriptors retain the reference candle and its causal window.
+    reference_at=max(x.received_at for x in a).isoformat()
+    for points,code,direction,extreme in ((highs,"BSL_SWING_RECLAIM","bearish",last.high),
+                                          (lows,"SSL_SWING_RECLAIM","bullish",last.low)):
+        if not points:continue
+        i,level=points[-1]
+        if (extreme>level>last.close if direction=="bearish" else extreme<level<last.close):
+            label(code,"Confirmed swing extreme swept and close reclaimed; liquidity not directly observed",
+                  direction=direction,level=level,extreme=extreme,pivot_at=a[i].timestamp.isoformat(),
+                  event_open=last.timestamp.isoformat(),reference_available_at=reference_at,
+                  pivot_available_at=max(x.received_at for x in a[i-pivot:i+pivot+1]).isoformat())
     pd=premium_discount_context(highs,lows,active,trend=trend,close=last.close)
     if hi>lo:
         # Keep one EQ descriptor: confirmed dealing range when available;
@@ -167,15 +184,24 @@ def top_down_context(m15, *, as_of, higher_timeframes=None, utc_continuous=None)
                     range_state=x.get("range_state"),range_position=x.get("range_position"),premium_discount=x.get("premium_discount"),
                     market_structure_labels=x.get("market_structure_labels",[]),atr=x.get("atr"),
                     key_level_sources=x.get("key_level_sources",[]))
+    frame_data={}
     for tf in ("D1","H4","H1","M30"):
         if tf in supplied:
-            values=supplied[tf];source="native"
+            values=list(supplied[tf]);source="native"
         elif utc_continuous:
             values=aggregate_closed_utc(bars,tf,as_of=as_of);source="strict_utc_aggregate"
         else:
             values=[];source="native_timeframe_required"
+        frame_data[tf]=values
         result["timeframes"][tf]=observation(values,tf,source)
     result["timeframes"]["M15"]=observation(bars,"M15","native_closed_m15")
+    frame_data["M15"]=bars
+    # Advisory sequence uses canonical zone/pivot receipts without modifying
+    # baseline alignment, M1 precision, session or independent risk gates.
+    from .poi_sequence import POI_PAIRS,poi_entry_sequence
+    frame_data["M5"]=supplied.get("M5",())
+    result["poi_entry_sequences"]={f"{h}/{l}":poi_entry_sequence(frame_data[h],frame_data[l],
+        as_of=as_of,higher_tf=h,lower_tf=l) for h,l in POI_PAIRS}
     from .crt_orb import session_opening_context
     result["opening_ranges"]=session_opening_context(bars,as_of=as_of)
     # Reuse confirmed structure and session receipts; never rerun a second

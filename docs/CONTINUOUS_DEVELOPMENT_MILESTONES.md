@@ -1987,3 +1987,59 @@ Existing production 19-cockpit loopback browser suite passed too. Strict full
 **1733 passed, 5 skipped, 18 warnings**; compileall, pip check and wheel build
 passed. Wheel SHA256 `80888e37a4ed7a9ff39538c63b704e45ca565d509a727c55486332fd24f5f0d8`.
 Exact hosted CI pending. No broker orders, execution authority or deployment.
+
+## F63 — chronological HTF POI → sweep → MSS → FVG receipt (v0.3.72)
+
+F62 exact prior head passed all four hosted workflows. User's 31 December
+video summary supplies a bullish four-step checklist with D1/H1, H4/M15
+and H1/M5 mappings; bearish symmetry, fixed review windows and 50% FVG
+depth are explicitly development choices, not claims about the video.
+
+- Reuse `entry_context` validated FVG/OB lifecycle and `structure_context`
+  confirmed pivots, CHoCH and displacement-confirmed MSS. Extend existing
+  structural descriptors with specific pivot, reference window, confirmation
+  receipt and event-open lineage; add swing-reclaim descriptors distinct from
+  external rolling-range sweeps. No separate swing, FVG or MSS detector.
+- `poi_sequence.poi_entry_sequence` links already-available higher zone
+  containing the lower pivot/tap, confirmed pivot known before the later
+  sweep, reclaim confirmed before MSS candle closes, and MSS received before
+  the immediately subsequent third FVG candle closes. A two-second ordinary
+  receipt delay passes when causal, without inferring intrabar ordering.
+  Evaluate only after complete gap receipt; no earlier fill. Fixed development
+  windows: 64/113 LTF/HTF closed-bar suffixes, six recent FVG bars and at most
+  six sweep-to-MSS bars. No interpolation across gaps. Require same instrument
+  and venue, exact timeframe mapping and fresh receipts. Reject stale or late
+  prerequisites, ambiguous dual sweep, separate/ambiguous POI lineages,
+  breached/fully mitigated higher zone even while the higher candle is open,
+  subsequent sweep-extreme breach, and already reached midpoint.
+- Confirming FVG and its linked OB are one family. Stable sequence digest
+  binds scope, pair, direction, POI source, pivot/sweep/MSS opens and FVG source.
+  Output is an unfilled hypothetical midpoint and sweep extreme, not a quote,
+  executable stop, size or order intent. Spread-aware stop buffer, gross/net
+  2R target, actual quote-side fills, session-specific performance and
+  independent validation are separate next steps. No changes to baseline
+  alignment, M1 precision, opening-range, risk governor or execution modes.
+- Existing top-down diagnostic includes three pair receipts and Command Center
+  Trading Strategy cockpit projects qualified values or explicit abstentions.
+  M5 must be supplied; never synthesize it from M15. Already-reviewed bundled
+  BTCUSDT M15 dataset (11,136 bars; archive receipt assumptions, not prospective)
+  at its last receipt: D1/H1 abstained (no causal displacement MSS), H4/M15
+  abstained (no recent active FVG), H1/M5 abstained (missing M5). No trade or
+  profitability claimed. NASDAQ and gold executable historical data and
+  preregistered cost-aware replay remain outstanding.
+- Parent diagnostic failed missing sequence. Candidate synthetic six mirrored
+  mapping cases plus latency/scope/chronology/ambiguity/staleness/wick breach
+  and midpoint touch regressions passed; 35 focused existing and new tests.
+
+Production frontend build/typecheck, strict lint, five Node contracts, and
+the existing actual 19-cockpit loopback browser test (including new POI
+review) passed. Strict full **1747 passed, 5 skipped, 18 warnings**;
+compileall, pip check and wheel build passed. Wheel SHA256
+`64343155b88ba378d74993ad052bb7f8939711284e884463fbd48ef4b9ca8cdd`.
+Existing flock smoke intermittently exceeded its 8-second settle check twice
+on this cloud computer (once with Python tests running, once serially).
+Diagnostic and unchanged serial rerun passed; no failure threshold was
+weakened. Keep this as a timing-resilience follow-up, not proof that the
+device or physical frame rate is qualified.
+Unchanged serial viewport-reflow browser test passed as well. Exact hosted
+CI pending. No actual orders, fills, model promotion or deployment.
