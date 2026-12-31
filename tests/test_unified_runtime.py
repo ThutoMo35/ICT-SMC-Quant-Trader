@@ -553,3 +553,27 @@ def test_scanner_priority_does_not_override_direction_conflict(monkeypatch):
     r=cycle(rt,bars=bars,forecast=forbidden)
     assert r["trace"]["reason"]=="direction_conflict"
     assert rt.book.snapshot.reserved_loss==0
+
+
+def test_derivatives_and_true_flow_context_do_not_change_authority():
+    from decimal import Decimal as D
+    from ict_smc_quant.options_exposure import OptionContract,OptionSnapshot
+    from ict_smc_quant.footprint import TradePrint
+    c=OptionContract("test",D("100"),T+timedelta(days=7),"call",D("100"),D(".5"),D(".02"),10)
+    chain=OptionSnapshot("X","SIM","USD","fixture",T-SEC,T,T-timedelta(days=1),T-SEC,
+                         D("100"),(c,),True,"linear_quote_currency")
+    rows=[(1,100,10),(2,101,10),(3,103,10),(6,103,1),(7,103,1),(8,103,1)]
+    start=T-10*SEC
+    prints=tuple(TradePrint("X","SIM",str(i),start+n*SEC,start+n*SEC,D(price),D(qty),"buy")
+                 for i,(n,price,qty) in enumerate(rows))
+    r=cycle(runtime(),options_snapshot=chain,footprint_trades=prints,
+            footprint_window=(start,T),footprint_bin=D("1"),footprint_window_complete=True)
+    base=cycle(runtime())
+    assert r["status"]==base["status"]=="paper_pending"
+    assert r["options_exposure_context"]["status"]=="observed_chain"
+    assert r["footprint_context"]["reversal_context"]["exhaustion"]["aggressor_side"]=="buy"
+    assert not r["options_exposure_context"]["execution_authorized"]
+    assert r["assessment"]==base["assessment"]
+    assert json.dumps(r,default=str,allow_nan=False)
+    blocked=cycle(runtime(killed=True),options_snapshot=chain)
+    assert blocked["status"]!="paper_pending" and not blocked["execution_authorized"]

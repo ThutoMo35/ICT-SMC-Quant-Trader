@@ -1424,3 +1424,22 @@ check, wheel and diff pass. Wheel SHA-256
 Exact parent CFTC v0.3.53 8f2c2ba required CI all green
 (52898544776 research, 52898544733 APEX, 52898544822 installer);
 optional media 52898544766 remains quarantined. Candidate hosted pending.
+
+## v0.3.55 — Options sensitivity and order-flow reversal context
+
+F45: [exposure/flow context](institutional-programme/EXPOSURE_AND_FLOW_CONTEXT.md).
+Gross OI delta/gamma exposure separated from explicit supplied signed
+inventory; no inferred dealer exposure. Existing true-footprint and
+absorption predicate joined with closed-window exhaustion diagnostic.
+Caller-attested input, fixture-only validation, no new signal or
+execution path. Real provider-chain ingestion, depth and independent
+cost-adjusted predictive validation remain future work.
+
+Red: seven new footprint cases failed on parent (missing context);
+options module absent. Green: 105 focused cases, 1,543 full regressions,
+five skipped, 18 warnings; compile, dependency check, wheel and
+diff check passed. Wheel SHA-256
+46f041994abea9993fa8516110ab872ec7e3570fece73e1ebf3be331f279cf8e.
+Parent exact v0.3.54 required hosted checks passed
+(52906391011 APEX, 52906391008 installer, 52906391036 research),
+optional media audit 52906391013 continues quarantined.

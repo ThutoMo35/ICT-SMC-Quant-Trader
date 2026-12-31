@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime,timedelta,timezone
 from decimal import Decimal,InvalidOperation
 from collections import defaultdict
+from .reversal_features import trade_flow_reversal
 
 @dataclass(frozen=True)
 class TradePrint:
@@ -34,7 +35,7 @@ def footprint(trades, *, start,end,as_of,bin_size:Decimal,window_complete=False,
     if any(t.utcoffset()!=timedelta(0) for t in (start,end,as_of)) or not start<end<=as_of:raise ValueError("invalid window")
     if not isinstance(bin_size,Decimal) or not bin_size.is_finite() or bin_size<=0 or not minimum_volume.is_finite() or minimum_volume<=0:raise ValueError("invalid footprint grid")
     b=list(trades)
-    if not b:return {"status":"unavailable","execution_authorized":False}
+    if not b:return {"status":"unavailable","execution_authorized":False,"reversal_context":{"status":"unavailable","reason":"no_trades","absorption":None,"exhaustion":None,"execution_authorized":False}}
     if len({(x.instrument,x.venue) for x in b})!=1 or len({x.trade_id for x in b})!=len(b) or any(not start<=x.timestamp<end or x.received_at>as_of for x in b):raise ValueError("mixed, duplicate or unavailable trade")
     bins=defaultdict(lambda:{"buy":Decimal(0),"sell":Decimal(0),"unknown":Decimal(0),"prints":0})
     for t in b:
@@ -50,8 +51,10 @@ def footprint(trades, *, start,end,as_of,bin_size:Decimal,window_complete=False,
                          diagonal_buy_imbalance=buy_imb,diagonal_sell_imbalance=sell_imb))
     totals={s:sum((d[s] for d in bins.values()),Decimal(0)) for s in ("buy","sell","unknown")}
     total=sum(totals.values());delta=totals["buy"]-totals["sell"]
+    reversal=trade_flow_reversal(b,start=start,end=end,bin_size=bin_size,minimum_volume=minimum_volume,
+        observed_window=window_complete is True and totals["unknown"]==0)
     return dict(instrument=b[0].instrument,venue=b[0].venue,start=start.isoformat(),end=end.isoformat(),as_of=as_of.isoformat(),
         prints=len(b),bin_size=str(bin_size),totals={k:str(v) for k,v in totals.items()},total_volume=str(total),delta=str(delta),
         delta_ratio=float(delta/total) if total else None,poc_price=str(max(sorted(bins),key=lambda i:sum(bins[i][s] for s in totals))*bin_size),
         window_complete=window_complete is True,coverage_independently_verified=False,status="observed_window" if window_complete is True and totals["unknown"]==0 else "partial_or_unknown_side",
-        levels=rows,execution_authorized=False)
+        levels=rows,reversal_context=reversal,execution_authorized=False)

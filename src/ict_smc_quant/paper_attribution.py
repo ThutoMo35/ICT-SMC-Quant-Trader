@@ -56,7 +56,7 @@ def decision_receipt(*, key, candidate, bars, members, now, policy, proposal, ta
     source_ids=[b.source_id for b in bars if b.source_id is not None]
     evidence={k:result[k] for k in (
         "precision_entry_gate","top_down_gate","premium_discount_gate","zone_validation",
-        "macro_calendar","positioning_context","feed_crosscheck","session_affinity","weekday_affinity","footprint_context",
+        "macro_calendar","positioning_context","options_exposure_context","feed_crosscheck","session_affinity","weekday_affinity","footprint_context",
         "fx_friction_review","model_pool_review","categorical_uncertainty","strategy_policy",
         "h4_m15_shadow","directional_shadow") if k in result}
     terms=asdict(proposal);terms.pop("account")
