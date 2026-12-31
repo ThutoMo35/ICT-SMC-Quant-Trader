@@ -35,9 +35,16 @@ DATABASES = {
 }
 SCHEMA_CONTRACT = "workstation-v2"
 SCHEMA_DIGESTS = {
-    "telemetry.sqlite3": "4cf7fe3929a4481a5d6ab6b9a794198e7ff0d8c2d29d558b1f05ac287705d59a",
+    # DurableFixtureRiskBook adds its fixture-only journal to the same
+    # canonical telemetry file. Both forms are valid, while any other schema
+    # change remains rejected by the exact fingerprint check below.
+    "telemetry.sqlite3": {
+        "4cf7fe3929a4481a5d6ab6b9a794198e7ff0d8c2d29d558b1f05ac287705d59a",
+        "529a35fc668ef40ca0ab40b42461d0f86078e2298027e25985f51a8001cf9edc",
+    },
     "diagnostics.sqlite3": "d87a2e9a9c9077d6b118f6413738af5870a53f068823419bcc86fe436a6ffdc6",
 }
+OPTIONAL_TABLES = {"telemetry.sqlite3": {"fixture_risk_events"}}
 MANIFEST = "state-manifest.json"
 
 
@@ -116,10 +123,14 @@ def _inspect(p, required, *, current=False):
             normalized=[(kind,name,table," ".join(sql.split()))
                         for kind,name,table,sql in objects]
             contract_hash=sha256(json.dumps(normalized,separators=(",",":")).encode()).hexdigest()
-            if contract_hash!=SCHEMA_DIGESTS[p.name]:
+            allowed_digests = SCHEMA_DIGESTS[p.name]
+            if isinstance(allowed_digests, str):
+                allowed_digests = {allowed_digests}
+            if contract_hash not in allowed_digests:
                 raise ValueError("state schema contract mismatch")
         # Only report allowlisted table counts, not any personal payloads.
-        counts = {name: db.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()[0] for name in sorted(required)}
+        names = set(required) | (OPTIONAL_TABLES.get(p.name, set()) & {name for name, _ in schema})
+        counts = {name: db.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()[0] for name in sorted(names)}
     result={"sha256": _hash(p), "size_bytes": p.stat().st_size, "table_counts": counts,
             "schema_sha256": sha256(json.dumps(schema, separators=(",", ":")).encode()).hexdigest()}
     if current:

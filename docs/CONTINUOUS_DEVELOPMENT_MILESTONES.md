@@ -1340,3 +1340,16 @@ Wheel SHA-256 81d7fbe738956a03a1a0a6d804f5717ab01f2d8bd6a25d4d72e2b7262b4a7e37.
 Exact parent v0.3.50 788dfe6 passed required research-engine, APEX
 Windows and installer workflows (52889979844, 52889979811, 52889979926).
 Optional media remains quarantined; candidate hosted CI pending.
+
+## F42 / M1 / M6 — durable fixture-risk journal recovery (v0.3.52)
+
+The durable fixture risk book uses the canonical telemetry SQLite database
+and creates `fixture_risk_events`. The versioned state-recovery contract did
+not recognize that table or its schema fingerprint, so a valid backup failed
+closed with `state schema contract mismatch` whenever the fixture journal was
+initialized. The v2 contract now accepts the existing canonical schema with
+or without this fixture-only table, reports and restores it when present, and
+continues rejecting any other unexpected schema change. A synthetic backup
+and staged-restore drill verifies the journal table survives unchanged. This
+is local fixture evidence only. Actual broker reconciliation, recovery on the
+user's PC and execution authority remain unverified.

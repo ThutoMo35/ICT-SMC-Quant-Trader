@@ -7,6 +7,7 @@ import sqlite3
 
 import pytest
 from ict_smc_quant.demo_ledger import DemoLedger
+from ict_smc_quant.durable_risk import DurableFixtureRiskBook
 from ict_smc_quant.task_manager import TaskManager
 from ict_smc_quant.telemetry import TelemetryStore
 from test_demo_ledger import receipt, NOW, append
@@ -142,3 +143,20 @@ def test_current_demo_check_receipt_survives_staged_restore(tmp_path):
     assert historical["order_check_receipt_id"]==check["order_check_receipt_id"]
     assert not historical["fresh"] and not historical["execution_authorized"]
     assert not historical["order_submitted"]
+
+
+def test_durable_fixture_risk_journal_survives_staged_restore(tmp_path):
+    source = tmp_path / "risk-state"; source.mkdir()
+    path = source / "telemetry.sqlite3"
+    TelemetryStore(path)
+    DurableFixtureRiskBook(path)
+    tasks = TaskManager(source / "diagnostics.sqlite3"); tasks.close()
+
+    snapshot = tmp_path / "risk-backup"
+    stage = tmp_path / "risk-restored"
+    manifest = m.backup(source, snapshot, offline_confirmed=True)
+    assert manifest["databases"]["telemetry.sqlite3"]["table_counts"]["fixture_risk_events"] == 0
+    m.restore(snapshot, stage)
+    with closing(sqlite3.connect(stage / "telemetry.sqlite3")) as db:
+        assert db.execute("SELECT COUNT(*) FROM fixture_risk_events").fetchone()[0] == 0
+        assert m.verify(stage) == manifest
