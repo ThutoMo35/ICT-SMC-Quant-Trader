@@ -440,3 +440,164 @@ def _simple_from_log(value):
 
 # Shared research-only CDaR and sequence stress diagnostics.
 from .drawdown_stress import MAX_TRADES, conditional_drawdown_at_risk, trade_sequence_stress
+
+
+def covariance_shrinkage_review(paths, *, weights=None, target_daily_volatility=None):
+    """Bounded aligned-return Ledoit–Wolf diagnostic at fixed signed weights.
+
+    Scikit-learn's maximum-likelihood covariance is rescaled to the existing
+    n-1 sample convention. Scaled-identity shrinkage can LOWER apparent
+    risk of duplicated paths; a separate conservative envelope cannot use
+    that reduction to increase reference exposure. No broker sizing or
+    allocation authority. Constant data are explicitly unqualified.
+    """
+    if (type(paths) is not dict or len(paths)<2
+            or any(type(k) is not str or not k or len(k)>128 for k in paths)
+            or any(type(v) not in (list,tuple) for v in paths.values())):
+        raise ValueError("named finite aligned reference paths required")
+    ids=sorted(paths);n=len(paths[ids[0]]);k=len(ids)
+    if n<2 or any(len(paths[name])!=n for name in ids):
+        raise ValueError("equal-length reference paths required")
+    if target_daily_volatility is not None and (not _finite_real(target_daily_volatility)
+            or not 0<target_daily_volatility<=1):
+        raise ValueError("invalid reference volatility target")
+    if weights is None:
+        w=[1/k]*k
+    else:
+        if type(weights) is not dict or set(weights)!=set(ids) or any(not _finite_real(v) for v in weights.values()):
+            raise ValueError("exact finite signed weight scope required")
+        w=[float(weights[name]) for name in ids]
+    try:gross=fsum(abs(v) for v in w)
+    except OverflowError as exc:raise ValueError("unrepresentable reference gross weight") from exc
+    if not isfinite(gross) or not 0<gross<=1+1e-12:
+        raise ValueError("reference gross weight must be within (0,1]")
+    result=dict(status="insufficient_observations",observations=n,paths=k,
+                constant_paths=None,sample_rank=None,ledoit_wolf_rank=None,
+                sample_condition_number=None,ledoit_wolf_condition_number=None,
+                ledoit_wolf_fraction=None,sample_daily_variance=None,fixed_diagonal_shrinkage_variance=None,
+                ledoit_wolf_variance=None,conservative_daily_variance=None,sample_daily_volatility=None,
+                fixed_diagonal_shrinkage_volatility=None,ledoit_wolf_volatility=None,
+                conservative_daily_volatility=None,worst_alignment_volatility=None,
+                target_daily_volatility=target_daily_volatility,sample_only_scale=None,
+                down_only_scale=0. if target_daily_volatility is not None else None,
+                gross_reference_weight=gross,weight_basis="fixed signed gross <= 1 reference",
+                variance_unit="daily_simple_fraction_squared",volatility_unit="per_day_simple_fraction",
+                covariance_convention="demeaned sample n-1; ML Ledoit-Wolf rescaled n/(n-1)",
+                time_alignment="caller-supplied; not independently verified",
+                promotion_allowed=False,execution_authorized=False)
+    if n>5000 or k>128:
+        return dict(result,status="above_diagnostic_sample_limit")
+    if not all(_finite_real(v) and -1<v<=1e6 for name in ids for v in paths[name]):
+        raise ValueError("invalid simple reference return")
+    if n<30:return result
+    constants=[name for name in ids if all(v==paths[name][0] for v in paths[name])]
+    result["constant_paths"]=constants
+    if len(constants)==k:return dict(result,status="all_paths_constant")
+    try:
+        import numpy as np
+        from sklearn.covariance import ledoit_wolf
+    except ImportError:
+        return dict(result,status="optional_ml_unavailable")
+    try:
+        with np.errstate(over="raise",invalid="raise",divide="raise"):
+            X=np.asarray([paths[name] for name in ids],dtype=float).T
+            W=np.asarray(w,dtype=float);centered=X-X.mean(axis=0)
+            sample=(centered.T@centered)/(n-1)
+            shrunk,alpha=ledoit_wolf(X,assume_centered=False)
+            shrunk=shrunk*n/(n-1)
+            alpha=float(alpha)
+            if not 0<=alpha<=1 or not np.isfinite(sample).all() or not np.isfinite(shrunk).all():
+                return dict(result,status="unqualified_numeric")
+            def condition(matrix):
+                eig=np.linalg.eigvalsh(matrix)
+                top=float(eig[-1]);tol=max(top*1e-12,np.finfo(float).tiny)
+                if top<=0 or float(eig[0]) < -tol:return None,None
+                rank=int(np.count_nonzero(eig>tol))
+                return rank,top/float(eig[0]) if rank==k else None
+            sample_rank,sample_cond=condition(sample);lw_rank,lw_cond=condition(shrunk)
+            if sample_rank is None or lw_rank is None:
+                return dict(result,status="unqualified_numeric")
+            # Compute sample projection directly to avoid cancellation of
+            # signed hedges. The identity-target projection is algebraically
+            # identical to w'LWw without catastrophic cancellation.
+            sample_var=float(np.var(centered@W,ddof=1))
+            diag_var=float(np.dot(W**2,np.diag(sample)))
+            identity_var=float(np.trace(sample)/k*np.dot(W,W))
+            lw_var=(1-alpha)*sample_var+alpha*identity_var
+            fixed_var=.75*sample_var+.25*diag_var
+            conservative=max(sample_var,fixed_var,lw_var)
+            worst=fsum(abs(v)*float(sd) for v,sd in zip(w,np.sqrt(np.diag(sample))))
+            if not all(isfinite(v) and v>=0 for v in (sample_var,fixed_var,lw_var,conservative,worst)):
+                return dict(result,status="unqualified_numeric")
+            sv,fv,lv,cv=(sqrt(v) for v in (sample_var,fixed_var,lw_var,conservative))
+            qualified=not any(name in constants and weight!=0 for name,weight in zip(ids,w)) and sv>0 and cv>0
+            sample_scale=down_scale=None
+            if target_daily_volatility is not None:
+                if qualified:
+                    from .adaptive_exposure import reference_volatility_scale
+                    scale=reference_volatility_scale(target=target_daily_volatility,sample=sv,alternatives=(fv,lv))
+                    sample_scale=scale["sample_only_scale"]
+                    down_scale=scale["down_only_scale"]
+                else:
+                    down_scale=0.
+            return dict(result,status="computed_with_constant_paths" if constants else "computed_proxy_only",
+                        sample_rank=sample_rank,ledoit_wolf_rank=lw_rank,
+                        sample_condition_number=sample_cond,ledoit_wolf_condition_number=lw_cond,
+                        ledoit_wolf_fraction=alpha,sample_daily_variance=sample_var,
+                        fixed_diagonal_shrinkage_variance=fixed_var,ledoit_wolf_variance=lw_var,
+                        conservative_daily_variance=conservative,sample_daily_volatility=sv,
+                        fixed_diagonal_shrinkage_volatility=fv,ledoit_wolf_volatility=lv,
+                        conservative_daily_volatility=cv,worst_alignment_volatility=worst,
+                        sample_only_scale=sample_scale,down_only_scale=down_scale)
+    except (ValueError,FloatingPointError,OverflowError,np.linalg.LinAlgError):
+        return dict(result,status="unqualified_numeric")
+
+
+def shared_block_basic_lower_bounds(block_ids, vectors, *, width=None,
+                                    minimum_observations=100,minimum_blocks=10,
+                                    draws=5000,seed=17321):
+    """Shared contiguous-block resampling, max-centered simultaneous bound.
+
+    Caller specifies its calendar grouping and units. The result is
+    nominal and descriptive, not a statistical/promotion authorization.
+    """
+    from itertools import groupby,islice
+    from math import ceil
+    from random import Random
+    if (type(minimum_observations) is not int or minimum_observations<2
+            or type(minimum_blocks) is not int or minimum_blocks<2
+            or type(draws) is not int or not 1000<=draws<=10000
+            or type(seed) is not int or not 0<=seed<=2**32-1):
+        raise ValueError("invalid block review policy")
+    vectors=list(islice(iter(vectors),5001));ids=list(islice(iter(block_ids),5001));n=len(vectors)
+    if len(ids)!=n or n>5000:
+        raise ValueError("invalid aligned block input")
+    if width is None:width=len(vectors[0]) if vectors else None
+    if type(width) is not int or not 1<=width<=192:
+        raise ValueError("invalid contrast width")
+    if any(len(v)!=width or any(not _finite_real(x) for x in v) for v in vectors):
+        raise ValueError("invalid aligned contrast vector")
+    blocks=[];seen=set()
+    for key,indices in groupby(range(n),key=ids.__getitem__):
+        try:
+            if key is None or key in seen:
+                raise ValueError("noncontiguous or missing block")
+            seen.add(key)
+        except TypeError as exc:
+            raise ValueError("invalid block identifier") from exc
+        ix=list(indices)
+        blocks.append((len(ix),[fsum(vectors[j][i] for j in ix) for i in range(width)]))
+    k=len(blocks)
+    means=[fsum(b[1][i] for b in blocks)/n if n else None for i in range(width)]
+    critical=None
+    if n>=minimum_observations and k>=minimum_blocks:
+        rng=Random(seed);errors=[]
+        for _ in range(draws):
+            sample=[blocks[rng.randrange(k)] for _ in range(k)]
+            denom=sum(v[0] for v in sample)
+            errors.append(max(fsum(v[1][i] for v in sample)/denom-means[i] for i in range(width)))
+        critical=max(0.,sorted(errors)[ceil(.95*draws)-1])
+    return dict(observations=n,blocks=k,draws=draws if critical is not None else 0,seed=seed,
+                critical=critical,means=means,
+                lowers=[v-critical if critical is not None else None for v in means],
+                nominal_familywise_confidence=.95,execution_authorized=False)

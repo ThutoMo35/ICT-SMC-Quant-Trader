@@ -303,7 +303,7 @@ def _covariance_stress(paths):
     convex covariance mixtures hold marginal sample variances fixed.
     """
     from statistics import stdev
-    from .risk_advanced import historical_tail_risk
+    from .risk_advanced import historical_tail_risk, covariance_shrinkage_review
     ids = sorted(paths)
     n = len(paths[ids[0]])
     k = len(ids)
@@ -318,7 +318,7 @@ def _covariance_stress(paths):
                   perfect_positive_comovement_volatility=None,
                   empirical_equal_weight_var_95=None,
                   empirical_equal_weight_expected_shortfall_95=None,
-                  empirical_tail_observation_mass=None,
+                  empirical_tail_observation_mass=None, data_driven_shrinkage=None,
                   time_alignment="caller-supplied common calendar grid; no independent verification",
                   limitation="fixed equal weights; no actual NAV, missing-data coverage, leverage, stress P&L or trading authority inferred",
                   promotion_allowed=False, execution_authorized=False)
@@ -347,7 +347,8 @@ def _covariance_stress(paths):
                 perfect_positive_comovement_volatility=perfect,
                 empirical_equal_weight_var_95=tail.var_loss,
                 empirical_equal_weight_expected_shortfall_95=tail.expected_shortfall,
-                empirical_tail_observation_mass=tail.empirical_tail_observation_mass)
+                empirical_tail_observation_mass=tail.empirical_tail_observation_mass,
+                data_driven_shrinkage=covariance_shrinkage_review(paths))
 
 
 def selection_bias_report(paths,*,blocks=8):

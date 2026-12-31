@@ -1,0 +1,171 @@
+{
+  "evidence_status": "prior-viewed indicative development references; no statistical or execution qualification",
+  "plan_sha256": "93ad1b1289f4dadfbb3f177cc5b9b39928bf70a9c4d2ad456442c4452e715ea0",
+  "prior_scoped_development_source": true,
+  "receipt_sha256": "408fade2d745faaaef9074c613e48acf228c887e8e846ad61849910848e9e1b0",
+  "report_file_sha256": "3dc7c4f70accde9302a5454b78ae881bb206953d1b42e09b016430981e90260c",
+  "source": {
+    "complete_rows": 4342,
+    "first": "1999-01-04",
+    "last": "2018-12-31",
+    "missing_rows": 169,
+    "publication_vintage_verified": false,
+    "reference_only": true,
+    "scope": [
+      [
+        "1999-01-04",
+        "2006-05-19"
+      ],
+      [
+        "2009-02-02",
+        "2018-12-31"
+      ]
+    ],
+    "source_id": "FRED_H10_INDICATIVE_REFERENCE",
+    "source_sha256": "44da9e0922b8c2440cf080d08faaaefac4652f3cd23a71eaf7c59d10033cccaa",
+    "total_rows": 4511
+  },
+  "source_catalog_receipt_sha256": "4bb81dd9e8f2343af6b08ba8a65ae3acf89f11fdba03993fe894d0d99212d6d8",
+  "source_retrieved_at": "2026-12-31T09:06:09Z",
+  "summary": {
+    "complete": 183,
+    "coverage": 1.0,
+    "execution_authorized": false,
+    "incomplete": 0,
+    "incomplete_reasons": {},
+    "metrics": {
+      "aud_nzd_hedge": {
+        "down_only_target_exceedances": 0,
+        "max_down_only_scale": 1.0,
+        "mean_down_only_scale": 0.9971502393513806,
+        "mean_down_only_scaled_volatility": 0.0022066561958452476,
+        "mean_ledoit_wolf_fraction": 0.12869084825236604,
+        "mean_sample_scale": 1.0,
+        "mean_sample_scaled_volatility": 0.0022147212699898653,
+        "methods": {
+          "fixed_diagonal": {
+            "mean_abs_volatility_error": 0.0010058775787112238,
+            "mean_qlike": -11.003950130839886,
+            "underestimation_count": 17
+          },
+          "ledoit_wolf": {
+            "mean_abs_volatility_error": 0.0006131719344543457,
+            "mean_qlike": -11.143274299368402,
+            "underestimation_count": 50
+          },
+          "sample": {
+            "mean_abs_volatility_error": 0.0004456207678953173,
+            "mean_qlike": -11.18245806442184,
+            "underestimation_count": 86
+          }
+        },
+        "reduced_windows": 5,
+        "sample_target_exceedances": 0,
+        "singular_sample_windows": 0,
+        "singular_shrunk_windows": 0
+      },
+      "equal_long": {
+        "down_only_target_exceedances": 38,
+        "max_down_only_scale": 1.0,
+        "mean_down_only_scale": 0.9640294113323912,
+        "mean_down_only_scaled_volatility": 0.004161376407629776,
+        "mean_ledoit_wolf_fraction": 0.12869084825236604,
+        "mean_sample_scale": 0.9640294113323912,
+        "mean_sample_scaled_volatility": 0.004161376407629776,
+        "methods": {
+          "fixed_diagonal": {
+            "mean_abs_volatility_error": 0.0008993706078515339,
+            "mean_qlike": -9.773263735205543,
+            "underestimation_count": 105
+          },
+          "ledoit_wolf": {
+            "mean_abs_volatility_error": 0.0009214550996963063,
+            "mean_qlike": -9.79232531263901,
+            "underestimation_count": 92
+          },
+          "sample": {
+            "mean_abs_volatility_error": 0.0009365263698074792,
+            "mean_qlike": -9.80908172865035,
+            "underestimation_count": 79
+          }
+        },
+        "reduced_windows": 0,
+        "sample_target_exceedances": 38,
+        "singular_sample_windows": 0,
+        "singular_shrunk_windows": 0
+      },
+      "fixed_balanced": {
+        "down_only_target_exceedances": 4,
+        "max_down_only_scale": 1.0,
+        "mean_down_only_scale": 0.9962945768096161,
+        "mean_down_only_scaled_volatility": 0.002013727722327148,
+        "mean_ledoit_wolf_fraction": 0.12869084825236604,
+        "mean_sample_scale": 0.9962945768096161,
+        "mean_sample_scaled_volatility": 0.002013727722327148,
+        "methods": {
+          "fixed_diagonal": {
+            "mean_abs_volatility_error": 0.0007602726617612936,
+            "mean_qlike": -11.188594660845833,
+            "underestimation_count": 43
+          },
+          "ledoit_wolf": {
+            "mean_abs_volatility_error": 0.0006820188711977921,
+            "mean_qlike": -11.192271257651601,
+            "underestimation_count": 62
+          },
+          "sample": {
+            "mean_abs_volatility_error": 0.0006604282597392427,
+            "mean_qlike": -11.141449300585911,
+            "underestimation_count": 75
+          }
+        },
+        "reduced_windows": 0,
+        "sample_target_exceedances": 4,
+        "singular_sample_windows": 0,
+        "singular_shrunk_windows": 0
+      }
+    },
+    "paired": {
+      "blocks": 16,
+      "contrasts": {
+        "aud_nzd_hedge:sample-minus-fixed_diagonal": {
+          "lower": -0.27389077350788416,
+          "mean": -0.1785079335819547
+        },
+        "aud_nzd_hedge:sample-minus-ledoit_wolf": {
+          "lower": -0.13456660497936862,
+          "mean": -0.039183765053439186
+        },
+        "equal_long:sample-minus-fixed_diagonal": {
+          "lower": -0.13120083337073735,
+          "mean": -0.0358179934448079
+        },
+        "equal_long:sample-minus-ledoit_wolf": {
+          "lower": -0.11213925593726956,
+          "mean": -0.016756416011340123
+        },
+        "fixed_balanced:sample-minus-fixed_diagonal": {
+          "lower": -0.048237479666007194,
+          "mean": 0.04714536025992225
+        },
+        "fixed_balanced:sample-minus-ledoit_wolf": {
+          "lower": -0.04456088286023857,
+          "mean": 0.05082195706569087
+        }
+      },
+      "critical": 0.09538283992592944,
+      "draws": 5000,
+      "execution_authorized": false,
+      "nominal_familywise_confidence": 0.95,
+      "observations": 183,
+      "seed": 17321
+    },
+    "planned": 183,
+    "promotion_allowed": false,
+    "publication_vintage_verified": false,
+    "reference_only": true,
+    "statistical_qualification": false,
+    "target_daily_volatility": 0.005,
+    "version": "fixed-currency-portfolio-variance-reference-v1"
+  }
+}

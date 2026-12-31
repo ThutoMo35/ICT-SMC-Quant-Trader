@@ -1601,3 +1601,39 @@ No new runtime dependency. Exact v0.3.60 parent all four green:
 52932641547 media (both Windows audits zero known findings).
 Candidate exact hosted checks pending. Independent executable cost and
 future evidence still required; no deployment or broker change.
+
+### R6/F51 — covariance shrinkage and down-only reference scale, v0.3.62
+
+Existing covariance stress now includes an optional data-driven
+Ledoit-Wolf diagnostic with consistent n-1 scale, signed fixed
+portfolios, matrix rank/condition and explicit missing/constant
+evidence. Existing fixed diagonal/comovement/tail stress unchanged.
+Shared adaptive-exposure helper can only reduce a reference scale versus
+ordinary sample variance, never augment it; no change to actual lot,
+margin, risk governor or order routes. Shared year-block inference
+deduplicated; R5 prior receipt reproduced exactly.
+
+Frozen 183/183 monthly risk-only windows from exact previously-viewed
+H.10 scoped reference bytes, 16 year blocks, three static baskets
+(equal-long shared USD, balanced USD-neutral and AUD/NZD hedge),
+sample vs fixed diagonal vs Ledoit-Wolf. Mean QLIKE difference
+sample-minus-LW +.05082 balanced, -.01676 equal-long, -.03918 AUD/NZD;
+all six simultaneous lower bounds <=0. No universal improvement,
+no promotion or tuning. Illustrative 0.5% daily target exceedances
+38/4/0 for the three baskets unchanged under conservative down-only
+envelope (five additional reductions AUD/NZD, none other).
+No executed trades, ROI or safe leverage inferred. Final exact
+receipt reproduced. Plan SHA
+93ad1b1289f4dadfbb3f177cc5b9b39928bf70a9c4d2ad456442c4452e715ea0,
+summary SHA a25afbbc3a3557ce442bd182ab32e78c46f11ce3505b43cd151db0478473d4e1.
+See institutional-programme/COVARIANCE_SHRINKAGE_REFERENCE.md.
+
+Parent missing risk-reference API red; 11 new tests, 50 focused,
+1,629 strict full passed / 5 skipped / 18 warnings. Compile, pip
+consistency, wheel and diff passed. No new dependency; existing
+optional ML backend. Wheel SHA-256
+10a45cc49ec1100fc212a90b8c715f59ac43117fed62a4f5f63eb9b63cb693d2.
+Exact v0.3.61 parent all four green: 52937442967 research,
+52937442839 APEX, 52937442924 installer, 52937442867 media.
+Candidate hosted exact-head checks pending. No protected prospective,
+final holdout, broker or deployment action.

@@ -85,3 +85,28 @@ def adaptive_shadow_gate(proposal,snapshot,*,preview,now):
     if proposal.quantity>maximum:return ("adaptive_lot_exceeds_capacity",)
     policy=Limits(MAX_LIMITS.trade_fraction,MAX_LIMITS.daily_loss_fraction,MAX_LIMITS.drawdown_fraction,cap,MAX_LIMITS.max_age_seconds)
     return evaluate(proposal,snapshot,policy,now,mode="simulation")
+
+
+def reference_volatility_scale(*,target,sample,alternatives):
+    """Down-only reference-portfolio scale, not a lot or broker risk limit.
+
+    Data provenance and common basis must be established by the calling
+    research diagnostic. Lower alternative risk never authorizes more
+    exposure than the ordinary sample estimate. A zero estimate is not
+    an assertion of safety. The existing independent lot/margin gate
+    is not modified by this helper.
+    """
+    from numbers import Real
+    def valid(x):
+        try:return isinstance(x,Real) and not isinstance(x,bool) and isfinite(x)
+        except (TypeError,OverflowError):return False
+    if (type(alternatives) not in (list,tuple) or not 1<=len(alternatives)<=16
+            or not valid(target) or not 0<target<=1 or not valid(sample) or sample<0
+            or any(not valid(v) or v<0 for v in alternatives)):
+        raise ValueError("invalid reference volatility evidence")
+    if sample==0:
+        return dict(sample_only_scale=None,down_only_scale=0.,status="zero_sample_variance",
+                    execution_authorized=False)
+    ceiling=min(1.,target/sample)
+    return dict(sample_only_scale=ceiling,down_only_scale=min(ceiling,1.,target/max(sample,*alternatives)),
+                status="reference_diagnostic_only",execution_authorized=False)

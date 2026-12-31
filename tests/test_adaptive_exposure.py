@@ -80,3 +80,14 @@ def test_generated_native_adaptive_has_no_rigid_ceiling_or_order_send():
     assert "CopyRates(symbol,PERIOD_H1,1,15,rates)" in s and "request.volume=e.lots" in s
     assert "GROSS_LEVERAGE" not in s and "e.projected_leverage>1" not in s and "OrderSend(" not in s
     assert "__STRESS_FLOOR__" not in s and "OrderCheck(request,result)" in s
+
+
+def test_reference_volatility_scale_cannot_widen_existing_sample_ceiling():
+    from ict_smc_quant.adaptive_exposure import reference_volatility_scale
+    r=reference_volatility_scale(target=.005,sample=.01,alternatives=(.003,.004))
+    assert r["sample_only_scale"]==.5 and r["down_only_scale"]==.5
+    r=reference_volatility_scale(target=.005,sample=.01,alternatives=(.02,.004))
+    assert r["down_only_scale"]==.25 and r["execution_authorized"] is False
+    r=reference_volatility_scale(target=.005,sample=0.,alternatives=(.02,))
+    assert r["sample_only_scale"] is None and r["down_only_scale"]==0.
+    with pytest.raises(ValueError):reference_volatility_scale(target=.005,sample=.01,alternatives=(float("nan"),))

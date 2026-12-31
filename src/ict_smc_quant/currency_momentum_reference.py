@@ -13,8 +13,7 @@ from datetime import date, datetime, timedelta, timezone
 from hashlib import sha256
 import io
 from itertools import groupby
-from math import ceil, expm1, fsum, isfinite, log1p
-from random import Random
+from math import expm1, fsum, isfinite, log1p
 from statistics import mean
 from pathlib import Path
 
@@ -22,6 +21,7 @@ from .currency import detect_pair
 from .drawdown_stress import conditional_drawdown_at_risk
 from .paper_attribution import canonical, digest
 from .risk_metrics import ClosedTrade, performance_metrics
+from .risk_advanced import shared_block_basic_lower_bounds
 
 VERSION = "usd-neutral-currency-momentum-reference-v1"
 SERIES = {"DEXUSEU":"EURUSD","DEXUSUK":"GBPUSD","DEXUSAL":"AUDUSD",
@@ -319,20 +319,10 @@ def _paired(rows):
     keys=[(cost,a,b) for cost in COSTS for a,b in contrasts]
     def vector(r):
         return [(r["arms"][a][cost]["net"]-r["arms"][b][cost]["net"])*10000 for cost,a,b in keys]
-    blocks=[]
-    for _,group in groupby(rows,key=lambda r:r["month"][:4]):
-        vectors=[vector(r) for r in group]
-        blocks.append((len(vectors),[fsum(v[i] for v in vectors) for i in range(len(keys))]))
-    n=len(rows);k=len(blocks)
-    means=[fsum(b[1][i] for b in blocks)/n if n else None for i in range(len(keys))]
-    critical=None
-    if n>=100 and k>=10:
-        rng=Random(SEED);errors=[]
-        for _ in range(DRAWS):
-            sample=[blocks[rng.randrange(k)] for _ in range(k)]
-            denom=sum(v[0] for v in sample)
-            errors.append(max(fsum(v[1][i] for v in sample)/denom-means[i] for i in range(len(keys))))
-        critical=max(0.,sorted(errors)[ceil(.95*DRAWS)-1])
+    paired=shared_block_basic_lower_bounds([r["month"][:4] for r in rows],[vector(r) for r in rows],
+                                           width=len(keys),minimum_observations=100,
+                                           minimum_blocks=10,draws=DRAWS,seed=SEED)
+    n,k,means,critical=paired["observations"],paired["blocks"],paired["means"],paired["critical"]
     return dict(status="descriptive_simultaneous_year_bootstrap" if critical is not None else "insufficient_year_blocks",
                 observations=n,year_blocks=k,draws=DRAWS if critical is not None else 0,seed=SEED,
                 critical_bps=critical,nominal_familywise_confidence=.95,
