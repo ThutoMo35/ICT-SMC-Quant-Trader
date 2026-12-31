@@ -1,0 +1,720 @@
+{
+  "bars": 17664,
+  "baseline": "fixed_no_trade",
+  "completed_trials": 144,
+  "deterministic_review_recomputed": true,
+  "effective_trial_breadth": null,
+  "exact_plan_file_sha256": "1fa813e6116e56058a9e906687b40b6b9a00c3d5bfcb570a5b2f1464c5c1ffbf",
+  "execution_authorized": false,
+  "full_report_sha256": "999c641999c2ae7ff568b0be261c20e9bf1f024bb56599118449ac047ff0337c",
+  "funding_events": 552,
+  "global_trial_denominator_verified": false,
+  "independent_edge_verified": false,
+  "measurable_trial_breadth": 9.80651104278163,
+  "no_trade_trials": 8,
+  "paired": {
+    "contrasts": {
+      "bos_continuation:0": {
+        "familywise_lower_bps": -32.167703369789876,
+        "mean_bps": -10.07490719740231
+      },
+      "bos_continuation:1": {
+        "familywise_lower_bps": -26.118058117544287,
+        "mean_bps": -4.0252619451567195
+      },
+      "bos_continuation:2": {
+        "familywise_lower_bps": -34.249842875473725,
+        "mean_bps": -12.157046703086161
+      },
+      "bos_continuation:3": {
+        "familywise_lower_bps": -31.04132799181962,
+        "mean_bps": -8.948531819432057
+      },
+      "bos_continuation:4": {
+        "familywise_lower_bps": -32.60845004124943,
+        "mean_bps": -10.515653868861865
+      },
+      "bos_continuation:5": {
+        "familywise_lower_bps": -31.047331808045374,
+        "mean_bps": -8.954535635657809
+      },
+      "bos_continuation:6": {
+        "familywise_lower_bps": -36.098964996477534,
+        "mean_bps": -14.006168824089967
+      },
+      "bos_continuation:ALL": {
+        "familywise_lower_bps": -90.61672123142034,
+        "mean_bps": -68.52392505903278
+      },
+      "cisd_displacement_proxy:0": {
+        "familywise_lower_bps": -42.80718279844014,
+        "mean_bps": -20.71438662605257
+      },
+      "cisd_displacement_proxy:1": {
+        "familywise_lower_bps": -33.39340790883111,
+        "mean_bps": -11.300611736443539
+      },
+      "cisd_displacement_proxy:2": {
+        "familywise_lower_bps": -42.6224536672442,
+        "mean_bps": -20.529657494856632
+      },
+      "cisd_displacement_proxy:3": {
+        "familywise_lower_bps": -37.81622886717447,
+        "mean_bps": -15.723432694786904
+      },
+      "cisd_displacement_proxy:4": {
+        "familywise_lower_bps": -40.952447214547064,
+        "mean_bps": -18.859651042159502
+      },
+      "cisd_displacement_proxy:5": {
+        "familywise_lower_bps": -44.67554170933242,
+        "mean_bps": -22.582745536944852
+      },
+      "cisd_displacement_proxy:6": {
+        "familywise_lower_bps": -45.42630925530813,
+        "mean_bps": -23.333513082920565
+      },
+      "cisd_displacement_proxy:ALL": {
+        "familywise_lower_bps": -155.26590023513126,
+        "mean_bps": -133.1731040627437
+      },
+      "combo_smc_channel:0": {
+        "familywise_lower_bps": -28.858279562042775,
+        "mean_bps": -6.765483389655209
+      },
+      "combo_smc_channel:1": {
+        "familywise_lower_bps": -26.493633487514845,
+        "mean_bps": -4.400837315127279
+      },
+      "combo_smc_channel:2": {
+        "familywise_lower_bps": -27.359305686647833,
+        "mean_bps": -5.2665095142602665
+      },
+      "combo_smc_channel:3": {
+        "familywise_lower_bps": -27.39807975466627,
+        "mean_bps": -5.305283582278706
+      },
+      "combo_smc_channel:4": {
+        "familywise_lower_bps": -30.94884858885669,
+        "mean_bps": -8.856052416469126
+      },
+      "combo_smc_channel:5": {
+        "familywise_lower_bps": -25.786101889736575,
+        "mean_bps": -3.6933057173490105
+      },
+      "combo_smc_channel:6": {
+        "familywise_lower_bps": -32.3168507513293,
+        "mean_bps": -10.22405457894173
+      },
+      "combo_smc_channel:ALL": {
+        "familywise_lower_bps": -66.47931507117009,
+        "mean_bps": -44.386518898782526
+      },
+      "combo_smc_crt:0": {
+        "familywise_lower_bps": -30.84258989666587,
+        "mean_bps": -8.749793724278303
+      },
+      "combo_smc_crt:1": {
+        "familywise_lower_bps": -30.40465081196586,
+        "mean_bps": -8.311854639578293
+      },
+      "combo_smc_crt:2": {
+        "familywise_lower_bps": -37.00672300678301,
+        "mean_bps": -14.913926834395449
+      },
+      "combo_smc_crt:3": {
+        "familywise_lower_bps": -28.71915558962492,
+        "mean_bps": -6.626359417237354
+      },
+      "combo_smc_crt:4": {
+        "familywise_lower_bps": -34.6020778920884,
+        "mean_bps": -12.509281719700834
+      },
+      "combo_smc_crt:5": {
+        "familywise_lower_bps": -32.95115332195068,
+        "mean_bps": -10.858357149563112
+      },
+      "combo_smc_crt:6": {
+        "familywise_lower_bps": -33.83050148664814,
+        "mean_bps": -11.737705314260575
+      },
+      "combo_smc_crt:ALL": {
+        "familywise_lower_bps": -96.23579612430889,
+        "mean_bps": -74.14299995192133
+      },
+      "combo_smc_orb:0": {
+        "familywise_lower_bps": -24.50879073558608,
+        "mean_bps": -2.415994563198514
+      },
+      "combo_smc_orb:1": {
+        "familywise_lower_bps": -25.302773325709964,
+        "mean_bps": -3.209977153322399
+      },
+      "combo_smc_orb:2": {
+        "familywise_lower_bps": -22.780907166246884,
+        "mean_bps": -0.688110993859319
+      },
+      "combo_smc_orb:3": {
+        "familywise_lower_bps": -23.155841943551646,
+        "mean_bps": -1.0630457711640813
+      },
+      "combo_smc_orb:4": {
+        "familywise_lower_bps": -26.258190536025822,
+        "mean_bps": -4.1653943636382555
+      },
+      "combo_smc_orb:5": {
+        "familywise_lower_bps": -24.061867711713887,
+        "mean_bps": -1.969071539326321
+      },
+      "combo_smc_orb:6": {
+        "familywise_lower_bps": -25.635553076608005,
+        "mean_bps": -3.542756904220441
+      },
+      "combo_smc_orb:ALL": {
+        "familywise_lower_bps": -39.14620849850522,
+        "mean_bps": -17.053412326117655
+      },
+      "crt:0": {
+        "familywise_lower_bps": -58.047750611588384,
+        "mean_bps": -35.95495443920082
+      },
+      "crt:1": {
+        "familywise_lower_bps": -53.03240174624034,
+        "mean_bps": -30.93960557385277
+      },
+      "crt:2": {
+        "familywise_lower_bps": -58.455885165187986,
+        "mean_bps": -36.36308899280042
+      },
+      "crt:3": {
+        "familywise_lower_bps": -52.68225779104249,
+        "mean_bps": -30.589461618654923
+      },
+      "crt:4": {
+        "familywise_lower_bps": -53.203577133402874,
+        "mean_bps": -31.110780961015305
+      },
+      "crt:5": {
+        "familywise_lower_bps": -56.581285467557855,
+        "mean_bps": -34.48848929517029
+      },
+      "crt:6": {
+        "familywise_lower_bps": -53.4242520752848,
+        "mean_bps": -31.33145590289723
+      },
+      "crt:ALL": {
+        "familywise_lower_bps": -249.90610584283655,
+        "mean_bps": -227.813309670449
+      },
+      "erl_sweep_reversal:0": {
+        "familywise_lower_bps": -35.64805132614852,
+        "mean_bps": -13.555255153760951
+      },
+      "erl_sweep_reversal:1": {
+        "familywise_lower_bps": -34.36471019565535,
+        "mean_bps": -12.27191402326778
+      },
+      "erl_sweep_reversal:2": {
+        "familywise_lower_bps": -36.61138304045354,
+        "mean_bps": -14.518586868065976
+      },
+      "erl_sweep_reversal:3": {
+        "familywise_lower_bps": -31.68719958703869,
+        "mean_bps": -9.594403414651126
+      },
+      "erl_sweep_reversal:4": {
+        "familywise_lower_bps": -29.91240342828527,
+        "mean_bps": -7.8196072558977034
+      },
+      "erl_sweep_reversal:5": {
+        "familywise_lower_bps": -34.46979453118314,
+        "mean_bps": -12.376998358795579
+      },
+      "erl_sweep_reversal:6": {
+        "familywise_lower_bps": -32.372485282723474,
+        "mean_bps": -10.279689110335912
+      },
+      "erl_sweep_reversal:ALL": {
+        "familywise_lower_bps": -102.90997622024257,
+        "mean_bps": -80.817180047855
+      },
+      "fvg_continuation:0": {
+        "familywise_lower_bps": -40.71625129591096,
+        "mean_bps": -18.623455123523392
+      },
+      "fvg_continuation:1": {
+        "familywise_lower_bps": -39.09939776078302,
+        "mean_bps": -17.00660158839545
+      },
+      "fvg_continuation:2": {
+        "familywise_lower_bps": -44.842214957552024,
+        "mean_bps": -22.74941878516446
+      },
+      "fvg_continuation:3": {
+        "familywise_lower_bps": -44.60010103243072,
+        "mean_bps": -22.507304860043156
+      },
+      "fvg_continuation:4": {
+        "familywise_lower_bps": -46.99534152256055,
+        "mean_bps": -24.902545350172986
+      },
+      "fvg_continuation:5": {
+        "familywise_lower_bps": -49.63547004596529,
+        "mean_bps": -27.54267387357773
+      },
+      "fvg_continuation:6": {
+        "familywise_lower_bps": -54.361639934784094,
+        "mean_bps": -32.26884376239653
+      },
+      "fvg_continuation:ALL": {
+        "familywise_lower_bps": -185.051220472227,
+        "mean_bps": -162.95842429983944
+      },
+      "irl_sweep_reversal:0": {
+        "familywise_lower_bps": -36.996019833006244,
+        "mean_bps": -14.903223660618677
+      },
+      "irl_sweep_reversal:1": {
+        "familywise_lower_bps": -34.189945558766325,
+        "mean_bps": -12.09714938637876
+      },
+      "irl_sweep_reversal:2": {
+        "familywise_lower_bps": -41.11251041623508,
+        "mean_bps": -19.01971424384752
+      },
+      "irl_sweep_reversal:3": {
+        "familywise_lower_bps": -37.56167967328928,
+        "mean_bps": -15.468883500901713
+      },
+      "irl_sweep_reversal:4": {
+        "familywise_lower_bps": -37.47619025066987,
+        "mean_bps": -15.383394078282304
+      },
+      "irl_sweep_reversal:5": {
+        "familywise_lower_bps": -42.30188878200653,
+        "mean_bps": -20.209092609618967
+      },
+      "irl_sweep_reversal:6": {
+        "familywise_lower_bps": -40.91672212216077,
+        "mean_bps": -18.823925949773205
+      },
+      "irl_sweep_reversal:ALL": {
+        "familywise_lower_bps": -138.6246168909786,
+        "mean_bps": -116.53182071859102
+      },
+      "keltner_breakout:0": {
+        "familywise_lower_bps": -28.700842476270676,
+        "mean_bps": -6.60804630388311
+      },
+      "keltner_breakout:1": {
+        "familywise_lower_bps": -26.795356574506155,
+        "mean_bps": -4.702560402118589
+      },
+      "keltner_breakout:2": {
+        "familywise_lower_bps": -27.154607724723085,
+        "mean_bps": -5.061811552335518
+      },
+      "keltner_breakout:3": {
+        "familywise_lower_bps": -29.8165272196764,
+        "mean_bps": -7.723731047288834
+      },
+      "keltner_breakout:4": {
+        "familywise_lower_bps": -29.54357793311693,
+        "mean_bps": -7.450781760729363
+      },
+      "keltner_breakout:5": {
+        "familywise_lower_bps": -26.374537018124077,
+        "mean_bps": -4.281740845736512
+      },
+      "keltner_breakout:6": {
+        "familywise_lower_bps": -30.4662581245463,
+        "mean_bps": -8.373461952158737
+      },
+      "keltner_breakout:ALL": {
+        "familywise_lower_bps": -65.64965157411643,
+        "mean_bps": -43.55685540172886
+      },
+      "keltner_reversion:0": {
+        "familywise_lower_bps": -23.412445546772904,
+        "mean_bps": -1.3196493743853381
+      },
+      "keltner_reversion:1": {
+        "familywise_lower_bps": -23.940408073707097,
+        "mean_bps": -1.8476119013195322
+      },
+      "keltner_reversion:2": {
+        "familywise_lower_bps": -24.3942006571746,
+        "mean_bps": -2.3014044847870356
+      },
+      "keltner_reversion:3": {
+        "familywise_lower_bps": -23.80513315583295,
+        "mean_bps": -1.7123369834453874
+      },
+      "keltner_reversion:4": {
+        "familywise_lower_bps": -23.490127752133862,
+        "mean_bps": -1.3973315797462962
+      },
+      "keltner_reversion:5": {
+        "familywise_lower_bps": -24.41389426630578,
+        "mean_bps": -2.321098093918213
+      },
+      "keltner_reversion:6": {
+        "familywise_lower_bps": -24.692876749564935,
+        "mean_bps": -2.60008057717737
+      },
+      "keltner_reversion:ALL": {
+        "familywise_lower_bps": -35.58862903093629,
+        "mean_bps": -13.49583285854872
+      },
+      "orb_london:0": {
+        "familywise_lower_bps": -23.172470160525258,
+        "mean_bps": -1.0796739881376913
+      },
+      "orb_london:1": {
+        "familywise_lower_bps": -23.410314977850298,
+        "mean_bps": -1.317518805462733
+      },
+      "orb_london:2": {
+        "familywise_lower_bps": -23.86807091798443,
+        "mean_bps": -1.7752747455968627
+      },
+      "orb_london:3": {
+        "familywise_lower_bps": -22.900418427628715,
+        "mean_bps": -0.807622255241149
+      },
+      "orb_london:4": {
+        "familywise_lower_bps": -24.136764580267673,
+        "mean_bps": -2.0439684078801066
+      },
+      "orb_london:5": {
+        "familywise_lower_bps": -22.092796172387565,
+        "mean_bps": 0.0
+      },
+      "orb_london:6": {
+        "familywise_lower_bps": -22.092796172387565,
+        "mean_bps": 0.0
+      },
+      "orb_london:ALL": {
+        "familywise_lower_bps": -29.116854374706108,
+        "mean_bps": -7.0240582023185425
+      },
+      "orb_new_york:0": {
+        "familywise_lower_bps": -23.752282269338266,
+        "mean_bps": -1.6594860969507008
+      },
+      "orb_new_york:1": {
+        "familywise_lower_bps": -22.89207631047815,
+        "mean_bps": -0.7992801380905832
+      },
+      "orb_new_york:2": {
+        "familywise_lower_bps": -22.467390056346435,
+        "mean_bps": -0.37459388395887083
+      },
+      "orb_new_york:3": {
+        "familywise_lower_bps": -22.620346424837358,
+        "mean_bps": -0.5275502524497907
+      },
+      "orb_new_york:4": {
+        "familywise_lower_bps": -23.866281260133064,
+        "mean_bps": -1.773485087745498
+      },
+      "orb_new_york:5": {
+        "familywise_lower_bps": -22.092796172387565,
+        "mean_bps": 0.0
+      },
+      "orb_new_york:6": {
+        "familywise_lower_bps": -22.092796172387565,
+        "mean_bps": 0.0
+      },
+      "orb_new_york:ALL": {
+        "familywise_lower_bps": -27.227191631583008,
+        "mean_bps": -5.134395459195443
+      },
+      "orb_sydney:0": {
+        "familywise_lower_bps": -23.594894230271365,
+        "mean_bps": -1.5020980578837995
+      },
+      "orb_sydney:1": {
+        "familywise_lower_bps": -22.46713723528595,
+        "mean_bps": -0.37434106289838415
+      },
+      "orb_sydney:2": {
+        "familywise_lower_bps": -22.112136107241863,
+        "mean_bps": -0.019339934854297143
+      },
+      "orb_sydney:3": {
+        "familywise_lower_bps": -23.532819379927354,
+        "mean_bps": -1.4400232075397894
+      },
+      "orb_sydney:4": {
+        "familywise_lower_bps": -23.888666949493633,
+        "mean_bps": -1.7958707771060676
+      },
+      "orb_sydney:5": {
+        "familywise_lower_bps": -22.092796172387565,
+        "mean_bps": 0.0
+      },
+      "orb_sydney:6": {
+        "familywise_lower_bps": -22.092796172387565,
+        "mean_bps": 0.0
+      },
+      "orb_sydney:ALL": {
+        "familywise_lower_bps": -27.220124769530866,
+        "mean_bps": -5.127328597143301
+      },
+      "orb_tokyo:0": {
+        "familywise_lower_bps": -22.545723783020684,
+        "mean_bps": -0.452927610633119
+      },
+      "orb_tokyo:1": {
+        "familywise_lower_bps": -23.210886777459926,
+        "mean_bps": -1.1180906050723598
+      },
+      "orb_tokyo:2": {
+        "familywise_lower_bps": -23.036098718036378,
+        "mean_bps": -0.9433025456488108
+      },
+      "orb_tokyo:3": {
+        "familywise_lower_bps": -23.87887435609739,
+        "mean_bps": -1.786078183709825
+      },
+      "orb_tokyo:4": {
+        "familywise_lower_bps": -22.700343931746232,
+        "mean_bps": -0.6075477593586665
+      },
+      "orb_tokyo:5": {
+        "familywise_lower_bps": -22.092796172387565,
+        "mean_bps": 0.0
+      },
+      "orb_tokyo:6": {
+        "familywise_lower_bps": -22.092796172387565,
+        "mean_bps": 0.0
+      },
+      "orb_tokyo:ALL": {
+        "familywise_lower_bps": -27.000742876810346,
+        "mean_bps": -4.907946704422781
+      },
+      "pretzel_mini_pup_proxy:0": {
+        "familywise_lower_bps": -30.680513286869726,
+        "mean_bps": -8.587717114482162
+      },
+      "pretzel_mini_pup_proxy:1": {
+        "familywise_lower_bps": -30.549888246181926,
+        "mean_bps": -8.45709207379436
+      },
+      "pretzel_mini_pup_proxy:2": {
+        "familywise_lower_bps": -32.174067298232025,
+        "mean_bps": -10.08127112584446
+      },
+      "pretzel_mini_pup_proxy:3": {
+        "familywise_lower_bps": -34.181220535549414,
+        "mean_bps": -12.088424363161849
+      },
+      "pretzel_mini_pup_proxy:4": {
+        "familywise_lower_bps": -31.667384655799943,
+        "mean_bps": -9.574588483412379
+      },
+      "pretzel_mini_pup_proxy:5": {
+        "familywise_lower_bps": -34.292465050459526,
+        "mean_bps": -12.199668878071957
+      },
+      "pretzel_mini_pup_proxy:6": {
+        "familywise_lower_bps": -37.342918475332766,
+        "mean_bps": -15.2501223029452
+      },
+      "pretzel_mini_pup_proxy:ALL": {
+        "familywise_lower_bps": -98.36348589709458,
+        "mean_bps": -76.27068972470701
+      },
+      "validated_fvg:0": {
+        "familywise_lower_bps": -33.06849957760764,
+        "mean_bps": -10.975703405220075
+      },
+      "validated_fvg:1": {
+        "familywise_lower_bps": -27.63591826664154,
+        "mean_bps": -5.543122094253974
+      },
+      "validated_fvg:2": {
+        "familywise_lower_bps": -35.79292791399694,
+        "mean_bps": -13.700131741609376
+      },
+      "validated_fvg:3": {
+        "familywise_lower_bps": -34.55585208239648,
+        "mean_bps": -12.46305591000891
+      },
+      "validated_fvg:4": {
+        "familywise_lower_bps": -35.092211610628546,
+        "mean_bps": -12.99941543824098
+      },
+      "validated_fvg:5": {
+        "familywise_lower_bps": -36.67704360532049,
+        "mean_bps": -14.58424743293293
+      },
+      "validated_fvg:6": {
+        "familywise_lower_bps": -43.10806772692496,
+        "mean_bps": -21.01527155453739
+      },
+      "validated_fvg:ALL": {
+        "familywise_lower_bps": -113.38174755607267,
+        "mean_bps": -91.2889513836851
+      },
+      "validated_order_block:0": {
+        "familywise_lower_bps": -27.657944511292037,
+        "mean_bps": -5.565148338904472
+      },
+      "validated_order_block:1": {
+        "familywise_lower_bps": -26.30498565253994,
+        "mean_bps": -4.212189480152377
+      },
+      "validated_order_block:2": {
+        "familywise_lower_bps": -26.932387073916704,
+        "mean_bps": -4.839590901529139
+      },
+      "validated_order_block:3": {
+        "familywise_lower_bps": -26.585871342113595,
+        "mean_bps": -4.493075169726031
+      },
+      "validated_order_block:4": {
+        "familywise_lower_bps": -27.054726331187247,
+        "mean_bps": -4.961930158799681
+      },
+      "validated_order_block:5": {
+        "familywise_lower_bps": -26.11778329502451,
+        "mean_bps": -4.0249871226369445
+      },
+      "validated_order_block:6": {
+        "familywise_lower_bps": -31.723267788648133,
+        "mean_bps": -9.630471616260568
+      },
+      "validated_order_block:ALL": {
+        "familywise_lower_bps": -59.80929386576895,
+        "mean_bps": -37.716497693381385
+      }
+    },
+    "critical_bps": 22.092796172387565,
+    "draws": 5000,
+    "execution_authorized": false,
+    "familywise_confidence_nominal": 0.95,
+    "method": "shared_calendar_week_unstudentized_max_basic_bootstrap",
+    "observations": 184,
+    "promotion_allowed": false,
+    "seed": 17321,
+    "statistical_qualification": "unverified",
+    "status": "descriptive_simultaneous_bootstrap",
+    "weeks": 27
+  },
+  "period": [
+    "2022-07-01T00:00:00+00:00",
+    "2023-01-01T00:00:00+00:00"
+  ],
+  "plan_id": "7e2410f1dd43315147b5731e99ffc2534709991e75d91c557d4c68039adc20d5",
+  "positive_mean_trials": 0,
+  "positive_simultaneous_lower_trials": 0,
+  "prior_viewed_development": true,
+  "promotion_allowed": false,
+  "raw_trial_count": 144,
+  "registered_trials": 144,
+  "review_id": "d7a5c3e031d2f1c771779050426b5ed2e351d83b20615f049a6108bf07c6a08e",
+  "selection_bias_reason": "duplicate_trial_paths",
+  "selection_bias_status": "unqualified",
+  "sources": [
+    {
+      "sha256": "6cd98667f9b7a127a413bd061103800f2707921a9a231e18f47d71816ef86ac8",
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/15m/BTCUSDT-15m-2022-07.zip"
+    },
+    {
+      "sha256": "29d58cce0cd45f74c6a112039835c6d9ee5a7e60e7c38c2503beb7930453a4fe",
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-2022-07.zip"
+    },
+    {
+      "sha256": "517e241a31c2062c50ca9861eb832fa9b3505b0ae67350135d5a74d812228eab",
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/15m/BTCUSDT-15m-2022-08.zip"
+    },
+    {
+      "sha256": "6f4f0c6c84c05694b4b4a5c085776730fd4059723eecd98ee6ffeb3fde4da811",
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-2022-08.zip"
+    },
+    {
+      "sha256": "776bd8021ee4b7dd8dd6530bd8b0d4f4a3287df2a72810f5dcb26e35714c8903",
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/15m/BTCUSDT-15m-2022-09.zip"
+    },
+    {
+      "sha256": "d62cd4e13009de37add446dc4f63ead4c56dcc4955a1e60f6726bcadc5a68fa9",
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-2022-09.zip"
+    },
+    {
+      "sha256": "bff25dbfad92e9c551ab77b6411e29462dbde298636144041a775330a126cd1b",
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/15m/BTCUSDT-15m-2022-10.zip"
+    },
+    {
+      "sha256": "ad9efed10d4ca1567b865d7a158790977cec1b925395634217069df6696c8bc9",
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-2022-10.zip"
+    },
+    {
+      "sha256": "7f74daa2a5f1631e5b60d0dd035dfb60c0d8e5f0105820484fde8b8914d07986",
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/15m/BTCUSDT-15m-2022-11.zip"
+    },
+    {
+      "sha256": "8febe5bec1a029e993bbf27490761f8c47c32849bf7dd13441b2b2f6ec1ffb51",
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-2022-11.zip"
+    },
+    {
+      "sha256": "acf8b92a5cea478f7c32ab863b977836f629d4ff3373d20bb2b15673b57b87ae",
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/15m/BTCUSDT-15m-2022-12.zip"
+    },
+    {
+      "sha256": "4218c78331bcc4dbeb5768fa112242a880971c1f2cfd1d3f32aaa26ca34069af",
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-2022-12.zip"
+    }
+  ],
+  "symbol": "BTCUSDT",
+  "top_active_proxy": [
+    [
+      "orb_sydney:2",
+      {
+        "familywise_lower_bps": -22.112136107241863,
+        "mean_bps": -0.019339934854297143
+      }
+    ],
+    [
+      "orb_sydney:1",
+      {
+        "familywise_lower_bps": -22.46713723528595,
+        "mean_bps": -0.37434106289838415
+      }
+    ],
+    [
+      "orb_new_york:2",
+      {
+        "familywise_lower_bps": -22.467390056346435,
+        "mean_bps": -0.37459388395887083
+      }
+    ],
+    [
+      "orb_tokyo:0",
+      {
+        "familywise_lower_bps": -22.545723783020684,
+        "mean_bps": -0.452927610633119
+      }
+    ],
+    [
+      "orb_new_york:3",
+      {
+        "familywise_lower_bps": -22.620346424837358,
+        "mean_bps": -0.5275502524497907
+      }
+    ]
+  ],
+  "trade_episodes_across_overlapping_variants": 26411,
+  "unmeasurable_trial_ids": [
+    "orb_london:5",
+    "orb_london:6",
+    "orb_new_york:5",
+    "orb_new_york:6",
+    "orb_sydney:5",
+    "orb_sydney:6",
+    "orb_tokyo:5",
+    "orb_tokyo:6"
+  ],
+  "venue": "BINANCE_FUTURES_USDM"
+}

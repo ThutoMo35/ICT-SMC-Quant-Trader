@@ -54,3 +54,10 @@ The user-requested [deduplicated quant knowledge crosswalk](QUANT_KNOWLEDGE_CROS
 maps SSRN and other institutional sources to existing R1–R7 workstreams
 and criteria. It records source aliases, evidence limits and tests, not
 implemented trading skills or a promise of performance.
+
+Adjacent [trial-family accounting](TRIAL_FAMILY_ACCOUNTING.md) now
+supports a locally frozen development family with every declared
+attempt counted, including failures, and a shared-week paired review
+when all dated receipts are present. This is not yet durably bound to
+PDCA plan registration; Check and Act still leave statistical
+qualification unverified and cannot promote a strategy.

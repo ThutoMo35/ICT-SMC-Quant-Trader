@@ -1443,3 +1443,27 @@ diff check passed. Wheel SHA-256
 Parent exact v0.3.54 required hosted checks passed
 (52906391011 APEX, 52906391008 installer, 52906391036 research),
 optional media audit 52906391013 continues quarantined.
+
+## v0.3.56 — R3 / F46 complete declared trial-family accounting
+
+[Trial family](institutional-programme/TRIAL_FAMILY_ACCOUNTING.md)
+now retains failed and missing named attempts, requires identical
+date grids and reuses raw-count DSR/PBO and correlation breadth.
+Shared-week max-bootstrap gives descriptive simultaneous paired
+bounds against the fixed no-trade reference. No risk/authority change.
+New actual prior-viewed BTC H2 2022 audit: 144/144 registered variants
+completed, versus 18 unrestricted in the old report; 17,664 M15
+candles, 552 funding events, 184 days, 27 week blocks. Eight no-trade
+paths remain in the raw count; duplicate paths invalidate DSR/PBO,
+full effective breadth undefined, measurable 136-column breadth
+9.807. No positive net mean or lower bound at frozen 20bps.
+The global denominator, PDCA persistent binding and independent
+out-of-sample profitability remain unverified.
+
+New family API absent on parent (red), ten new regressions, 50
+focused tests, 1,553 full passed, five skipped, 18 warnings.
+Compile, dependency check, wheel and diff passed. Wheel SHA-256
+55b14d1a93d036213c8f88f9024c319405355b3188870c38134c749341e81c11.
+Exact v0.3.55 parent required CI green (52909959601 research,
+52909959603 APEX, 52909959656 installer), media quarantine
+52909959593 remains separate. Candidate hosted CI pending.

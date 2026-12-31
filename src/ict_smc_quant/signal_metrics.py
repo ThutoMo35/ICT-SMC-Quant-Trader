@@ -78,7 +78,7 @@ def quantile_spread(signals, returns, bins=5):
             "monotonic":all(a<=b for a,b in zip(means,means[1:])),
             "counts":[len(g) for g in groups],"execution_authorized":False}
 
-def forecast_error_breadth(error_rows):
+def forecast_error_breadth(error_rows, *, max_columns=128):
     """Descriptive redundancy of matched, resolved forecast-error columns.
 
     Rows must already be time/target aligned by the caller. For N measurable
@@ -88,11 +88,13 @@ def forecast_error_breadth(error_rows):
     Sharpe, genuine independent alpha, or a confidence interval. Constant
     errors are not evidence of independence. No missing-value imputation.
     """
+    if type(max_columns) is not int or not 1<=max_columns<=192:
+        raise ValueError("invalid offline breadth column bound")
     rows=[]
     try:
         for raw in islice(error_rows,513):
-            row=tuple(islice(raw,129))
-            if (not 1<=len(row)<=128 or rows and len(row)!=len(rows[0])
+            row=tuple(islice(raw,max_columns+1))
+            if (not 1<=len(row)<=max_columns or rows and len(row)!=len(rows[0])
                 or any(type(v) not in (int,float) or abs(v)>2e6 or not isfinite(v) for v in row)):
                 raise ValueError("invalid bounded aligned error matrix")
             rows.append(row)
