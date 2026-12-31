@@ -1184,3 +1184,34 @@ Exact v0.3.45 PDCA Act parent 826790e passed research, APEX Windows and
 installer hosted CI; optional media remains quarantined. v0.3.46 hosted
 checks pending. See [Advisory trade plan](institutional-programme/ADVISORY_TRADE_PLAN_VALIDATION.md).
 No actual broker fill or profitability evidence.
+
+## F30 / M1 / M9 — versioned full state recovery (v0.3.47)
+
+The old backup manifest only required eleven legacy telemetry table
+names; it accepted snapshots missing newer paper and PDCA state.
+The current v2 contract binds all 20 telemetry/demo tables and all
+named schema objects, with fingerprints derived from the actual
+TelemetryStore, DemoLedger and TaskManager constructors. The manifest
+counts paper decisions/entries/outcomes/cycles, PDCA plans/checks/actions,
+timezone and MT5 episode reviews, and the existing broker/diagnostic
+tables. Missing tables, altered columns/key/index definitions,
+unexpected triggers/tables and schema-contract mismatches fail closed.
+
+Version 1 is explicitly legacy-integrity-only; staged recovery cannot
+be qualified as current. Explicit migrate-legacy reissues v2 metadata
+in a new directory only if the existing bytes already satisfy the
+complete contract, preserving original time and digests. Incomplete
+legacy data remains staged-only for reviewed migration; no fabricated
+empty history or automatic activation. The original backup is unchanged.
+The existing test drill reopens staged paper and PDCA evidence, comparing
+exact receipts, performance and coverage with original records.
+
+18 red on v0.3.46, all 18 new cases now pass. 125 focused recovery,
+ledger, installer and PDCA tests pass; full 1,446 passed, 5 skipped,
+18 warnings. Compile/pip check and wheel SHA-256
+dfd07248f4d2ae81507d514f3e010d4b1318cda4c8590b50436078bf50e52f96.
+Exact v0.3.46 parent f591815 passed research/APEX Windows/installer CI;
+optional media remains quarantined. v0.3.47 hosted checks pending.
+See [local recovery guide](LOCAL_STATE_RECOVERY.md). Actual PC recovery,
+data/model stores, ACLs, encryption, RPO/RTO and activation remain
+separate. No actual broker orders, risk authority or deployment changes.
