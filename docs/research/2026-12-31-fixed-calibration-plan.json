@@ -1,0 +1,14 @@
+{
+  "protocol":"fixed-past-only-sigmoid-calibration-v1",
+  "symbol":"ETHUSDT",
+  "data_start":"2021-01-01T00:00:00+00:00",
+  "lockbox_start":"2021-11-01T00:00:00+00:00",
+  "study_end":"2022-01-01T00:00:00+00:00",
+  "embargo_seconds":86400,
+  "families":["logistic_regression","random_forest_classifier"],
+  "folds":[
+    {"calibration_start":"2021-04-01T00:00:00+00:00","outer_start":"2021-06-01T00:00:00+00:00","outer_end":"2021-08-01T00:00:00+00:00"},
+    {"calibration_start":"2021-06-01T00:00:00+00:00","outer_start":"2021-08-01T00:00:00+00:00","outer_end":"2021-10-01T00:00:00+00:00"},
+    {"calibration_start":"2021-08-01T00:00:00+00:00","outer_start":"2021-10-01T00:00:00+00:00","outer_end":"2021-11-01T00:00:00+00:00"}
+  ]
+}

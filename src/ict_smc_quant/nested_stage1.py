@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime,timedelta
 from hashlib import sha256
 from importlib.metadata import version
-from math import ceil
+from math import ceil,exp,isfinite,log
 from pathlib import Path
 from statistics import mean
 import json
@@ -69,9 +69,14 @@ def validate_plan(folds,lockbox_start,embargo,families):
     return folds,families
 
 
-def _split(rows,start,end,gap):
+def _partition(rows,start,end,gap):
     train=[r for r in rows if r.issued_at<start-gap and r.resolved_at<start-gap]
     val=[r for r in rows if start<=r.issued_at<end and r.resolved_at<end]
+    return train,val
+
+
+def _split(rows,start,end,gap):
+    train,val=_partition(rows,start,end,gap)
     if len(train)<100 or len(val)<30 or len({r.label for r in train})<2:
         raise ValueError("insufficient purged two-class training or evaluation rows")
     return train,val
@@ -213,3 +218,236 @@ def nested_development(rows,*,folds,lockbox_start,embargo=timedelta(hours=24),fa
         folds=evidence,aggregates=aggregates,oof_predictions=oof,oof_predictions_sha256=_sha(oof),
         holdout_accessed=False,final_parameters_selected=False,promotion_allowed=False,execution_authorized=False,
         limitations="Nested development diagnostic only. No independent lockbox or broker execution evidence; no PnL optimization.")
+
+
+# Separate fixed-model calibration benchmark; no alteration to nested
+# hyperparameter selection and no re-selection on calibration/outer scores.
+CALIBRATION_PROTOCOL="fixed-past-only-sigmoid-calibration-v1"
+CALIBRATION_MODELS={"logistic_regression":.1,"random_forest_classifier":3}
+CALIBRATION_CLIP=1e-6
+CALIBRATION_MIN=60
+CALIBRATION_MIN_CLASS=10
+
+
+@dataclass(frozen=True,slots=True)
+class CalibrationFold:
+    calibration_start:datetime
+    outer_start:datetime
+    outer_end:datetime
+
+
+def validate_calibration_plan(folds,lockbox_start,embargo,families):
+    folds=tuple(folds);families=tuple(families)
+    if (not _utc(lockbox_start) or not isinstance(embargo,timedelta)
+            or not timedelta(0)<embargo<=timedelta(days=30)
+            or not 2<=len(folds)<=4 or not families or any(type(f) is not str for f in families)
+            or len(set(families))!=len(families) or any(f not in CALIBRATION_MODELS for f in families)):
+        raise ValueError("invalid fixed calibration plan")
+    previous=None
+    for f in folds:
+        if (type(f) is not CalibrationFold or any(not _utc(v) for v in
+                (f.calibration_start,f.outer_start,f.outer_end))
+                or not f.calibration_start<f.outer_start-embargo<f.outer_start<f.outer_end<=lockbox_start
+                or previous is not None and f.outer_start<previous):
+            raise ValueError("invalid or overlapping calibration/outer windows")
+        previous=f.outer_end
+    return folds,families
+
+
+def _logit(probability):
+    p=min(1-CALIBRATION_CLIP,max(CALIBRATION_CLIP,probability))
+    return log(p/(1-p))
+
+
+def _fit_sigmoid(probabilities,labels):
+    """Fixed, regularized monotone sigmoid on distinct calibration labels only."""
+    p,y=_binary_inputs(probabilities,labels)
+    result=dict(status="insufficient_calibration_observations",observations=len(y),
+                positives=sum(y),negatives=len(y)-sum(y),clip=CALIBRATION_CLIP,
+                l2_C=1.,solver="lbfgs",slope=None,intercept=None,
+                calibration_verified=False,execution_authorized=False)
+    if len(y)<CALIBRATION_MIN:return result
+    if min(sum(y),len(y)-sum(y))<CALIBRATION_MIN_CLASS:
+        return dict(result,status="insufficient_calibration_classes")
+    logits=[_logit(v) for v in p]
+    if max(logits)-min(logits)<=1e-12:
+        return dict(result,status="constant_probability")
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.exceptions import ConvergenceWarning
+    from threadpoolctl import threadpool_limits
+    model=LogisticRegression(C=1.,solver="lbfgs",max_iter=300,random_state=17)
+    with warnings.catch_warnings(record=True) as caught,threadpool_limits(limits=1):
+        warnings.simplefilter("always",ConvergenceWarning)
+        model.fit([[v] for v in logits],y)
+    if any(issubclass(w.category,ConvergenceWarning) for w in caught):
+        return dict(result,status="calibrator_not_converged")
+    slope=float(model.coef_[0,0]);intercept=float(model.intercept_[0])
+    if not isfinite(slope) or not isfinite(intercept):
+        return dict(result,status="nonfinite_calibrator")
+    if slope<=0:
+        return dict(result,status="nonpositive_slope")
+    return dict(result,status="fitted_diagnostic",slope=slope,intercept=intercept)
+
+
+def _apply_sigmoid(calibrator,probabilities):
+    if (calibrator.get("status")!="fitted_diagnostic"
+            or calibrator.get("clip")!=CALIBRATION_CLIP
+            or not all(type(calibrator.get(k)) in (int,float) and isfinite(calibrator[k])
+                       for k in ("slope","intercept")) or calibrator["slope"]<=0):
+        raise ValueError("unqualified fixed calibrator")
+    p=list(probabilities)
+    p,_=_binary_inputs(p,[0]*len(p))
+    out=[]
+    for v in p:
+        z=calibrator["slope"]*_logit(v)+calibrator["intercept"]
+        if not isfinite(z):raise ValueError("nonfinite calibrated logit")
+        if z>=0:out.append(1/(1+exp(-z)))
+        else:
+            e=exp(z);out.append(e/(1+e))
+    return out
+
+
+def _calib_scores(probabilities,labels):
+    p,y=_binary_inputs(probabilities,labels)
+    return _score(p,y),binary_reliability_report(p,y)
+
+
+def _weighted_calibration_scores(records,names):
+    if not records:return None
+    count=sum(c["outer_n"] for c in records)
+    return {name:{metric:sum(c["outer_n"]*c["outer_scores"][name][metric] for c in records)/count
+                  for metric in ("log_loss","brier")} for name in names}
+
+
+def _calibration_beats_controls(scores):
+    return all(scores["calibrated"][metric]<scores[baseline][metric]
+               for metric in ("log_loss","brier") for baseline in ("raw","updated_prior"))
+
+
+def fixed_calibration_development(rows,*,folds,lockbox_start,embargo=timedelta(hours=24),
+                                  families=tuple(CALIBRATION_MODELS)):
+    """Base fitting, calibration and outer scoring are three separate windows.
+
+    Weak/unavailable calibration remains visible with the raw comparator;
+    no search, order authority, promotion, or final holdout access.
+    """
+    folds,families=validate_calibration_plan(folds,lockbox_start,embargo,families)
+    rows=_validate(rows)
+    if any(r.issued_at>=lockbox_start or r.resolved_at>=lockbox_start for r in rows):
+        raise ValueError("lockbox observations may not enter calibration development")
+    evidence=[];predictions=[];by_family={f:[] for f in families}
+    # Precompute splits and exact bounds before any fitting operation.
+    split_records=[]
+    for fold in folds:
+        train,calibration=_partition(rows,fold.calibration_start,fold.outer_start-embargo,embargo)
+        _,outer=_partition(rows,fold.outer_start,fold.outer_end,embargo)
+        if (any(r.resolved_at>=fold.calibration_start-embargo for r in train)
+                or any(r.resolved_at>=fold.outer_start-embargo for r in calibration)
+                or any(r.resolved_at>=fold.outer_end for r in outer)):
+            raise ValueError("calibration partition chronology mismatch")
+        split_records.append((fold,train,calibration,outer))
+    for fold,train,calibration,outer in split_records:
+        train_digest=_digest(train);calibration_digest=_digest(calibration);outer_digest=_digest(outer)
+        trained_through=max((r.resolved_at.isoformat() for r in train),default=None)
+        calibration_through=max((r.resolved_at.isoformat() for r in calibration),default=None)
+        family_records=[]
+        for family in families:
+            param=CALIBRATION_MODELS[family]
+            result=dict(family=family,parameter=param,status="insufficient_training_or_outer",
+                        outer_n=len(outer),base_weights_sha256=None,calibrator=None,
+                        outer_predictions_sha256=None,
+                        outer_scores={k:None for k in ("raw","base_prior","updated_prior","calibrated")},
+                        outer_reliability={k:None for k in ("raw","base_prior","updated_prior","calibrated")},
+                        raw_scored=False,calibrated_scored=False)
+            if len(train)>=100 and len({r.label for r in train})==2 and len(outer)>=30:
+                try:
+                    model,converged=_fit(family,param,train)
+                except RuntimeError as exc:
+                    if not str(exc).startswith("resource guard deferred"):
+                        raise
+                    result["status"]="resource_guard_deferred"
+                    family_records.append(result);by_family[family].append(result)
+                    continue
+                weights=_weights(model)
+                result["base_weights_sha256"]=weights
+                result["status"]="base_not_converged"
+                if converged:
+                    base_prior=mean(r.label for r in train)
+                    cal_prior=mean(r.label for r in calibration) if calibration else None
+                    cal_labels=[r.label for r in calibration]
+                    # The base is frozen after training. No outer predictions
+                    # or labels have been read by the calibrator at this point.
+                    if calibration:
+                        cal_prob,cal_labels=_binary_inputs(_prob(model,calibration),cal_labels)
+                        if _weights(model)!=weights:
+                            result["status"]="base_mutated_during_calibration"
+                            family_records.append(result);by_family[family].append(result)
+                            continue
+                        calibrator=_fit_sigmoid(cal_prob,cal_labels)
+                    else:
+                        cal_prob=[]
+                        calibrator=dict(status="insufficient_calibration_observations",
+                                        observations=0,positives=0,negatives=0,clip=CALIBRATION_CLIP,
+                                        l2_C=1.,solver="lbfgs",slope=None,intercept=None,
+                                        calibration_verified=False,execution_authorized=False)
+                    calibrator.update(base_weight_sha256=weights,calibration_samples_sha256=calibration_digest,
+                        calibration_probabilities_sha256=_sha(cal_prob),training_sha256=train_digest,
+                        trained_through=trained_through,calibration_through=calibration_through,
+                        available_before=fold.outer_start.isoformat(),updated_prior_probability=cal_prior)
+                    calibrator["calibrator_sha256"]=_sha(calibrator)
+                    result["calibrator"]=calibrator
+                    raw,labels=_binary_inputs(_prob(model,outer),[r.label for r in outer])
+                    if _weights(model)!=weights:
+                        result["status"]="base_mutated_during_outer"
+                        family_records.append(result);by_family[family].append(result)
+                        continue
+                    variants={"raw":raw,"base_prior":[base_prior]*len(raw)}
+                    if cal_prior is not None:variants["updated_prior"]=[cal_prior]*len(raw)
+                    calibrated=None
+                    if calibrator["status"]=="fitted_diagnostic":
+                        calibrated=_apply_sigmoid(calibrator,raw)
+                        variants["calibrated"]=calibrated
+                    for k,p in variants.items():
+                        result["outer_scores"][k],result["outer_reliability"][k]=_calib_scores(p,labels)
+                    records=[dict(family=family,parameter=param,issued_at=r.issued_at.isoformat(),
+                        resolved_at=r.resolved_at.isoformat(),sample_sha256=_digest([r]),actual_label=r.label,
+                        raw_probability=raw[i],base_prior_probability=base_prior,updated_prior_probability=cal_prior,
+                        calibrated_probability=calibrated[i] if calibrated is not None else None,
+                        base_weights_sha256=weights,training_sha256=train_digest,
+                        calibration_sha256=calibration_digest,
+                        calibrator_sha256=calibrator["calibrator_sha256"],trained_through=trained_through,
+                        calibration_through=calibration_through,outer_start=fold.outer_start.isoformat(),
+                        outer_end=fold.outer_end.isoformat()) for i,r in enumerate(outer)]
+                    predictions.extend(records)
+                    result.update(raw_scored=True,calibrated_scored=calibrated is not None,
+                                  outer_predictions_sha256=_sha(records),
+                                  status="raw_and_calibrated_scored" if calibrated is not None
+                                  else "raw_scored_calibration_abstained")
+            family_records.append(result);by_family[family].append(result)
+        evidence.append(dict(calibration_start=fold.calibration_start.isoformat(),
+            outer_start=fold.outer_start.isoformat(),outer_end=fold.outer_end.isoformat(),training_n=len(train),
+            calibration_n=len(calibration),outer_n=len(outer),training_sha256=train_digest,
+            calibration_sha256=calibration_digest,outer_sha256=outer_digest,
+            last_training_resolution=trained_through,last_calibration_resolution=calibration_through,
+            families=family_records))
+    aggregates={}
+    for family,cells in by_family.items():
+        raw=[c for c in cells if c["raw_scored"]]
+        paired=[c for c in cells if c["calibrated_scored"]]
+        matched=_weighted_calibration_scores(paired,("raw","base_prior","updated_prior","calibrated"))
+        improvements=sum(_calibration_beats_controls(c["outer_scores"]) for c in paired)
+        aggregates[family]=dict(planned_outer_folds=len(folds),planned_outer_samples=sum(c["outer_n"] for c in cells),
+            raw_scored_outer_folds=len(raw),raw_scored_samples=sum(c["outer_n"] for c in raw),
+            calibrated_outer_folds=len(paired),calibrated_samples=sum(c["outer_n"] for c in paired),
+            raw_matched_scores=_weighted_calibration_scores(raw,("raw","base_prior")),
+            matched_calibration_scores=matched,folds_beating_both_controls=improvements,
+            predictive_calibration_diagnostic_pass=bool(len(paired)==len(folds) and matched is not None
+                and _calibration_beats_controls(matched) and improvements>=ceil(2*len(folds)/3)))
+    return dict(protocol=CALIBRATION_PROTOCOL,source_fingerprint=fingerprint(),
+        development_observation_sha256=_digest(rows),lockbox_start=lockbox_start.isoformat(),
+        embargo_seconds=embargo.total_seconds(),fixed_model_parameters={f:CALIBRATION_MODELS[f] for f in families},
+        environment_versions={p:version(p) for p in ("numpy","scikit-learn","scipy","threadpoolctl")},
+        folds=evidence,aggregates=aggregates,outer_predictions=predictions,
+        outer_predictions_sha256=_sha(predictions),calibration_verified=False,
+        final_parameters_selected=False,holdout_accessed=False,promotion_allowed=False,execution_authorized=False,
+        limitations="Fixed historical proxy diagnostic; distinct past calibration labels; no PnL or trading gate selection.")

@@ -1637,3 +1637,43 @@ Exact v0.3.61 parent all four green: 52937442967 research,
 52937442839 APEX, 52937442924 installer, 52937442867 media.
 Candidate hosted exact-head checks pending. No protected prospective,
 final holdout, broker or deployment action.
+
+### R7/F52 — fixed causally fitted probability calibration, v0.3.63
+
+Existing nested Stage 1 previously scored descriptive reliability only.
+Now a separate fixed calibration protocol reuses purged partitioning,
+bounded logistic/RF fit, base weight digests, scoring and fixed-bin
+reliability. Three distinct ordered train/calibrate/outer intervals,
+24h embargo on issue and label maturity, frozen base model verified
+unchanged during predict; positive-slope regularized logit-sigmoid fit
+only on later calibration labels, abstain constant/negative/insufficient
+or deferred evidence. Raw/updated prevalence controls and all planned
+denominators retained; no trading threshold tuning, promotion or live
+calibration authority. Parent red 7 missing calibration cases, 9 new
+total, 18 focused including existing nested tests.
+
+Actual frozen ETHUSDT 2021 Jan–Oct H1 development archive (no Nov–Dec
+lockbox files or protected observer access): 20 provider ZIP/checksum
+pairs, 7,296 continuous bars, 912 funding events, 488 matched unique
+outer proxy opportunities in 3 folds per base family, 976 scored
+model-event records not independent trades. All calibrators fit.
+Logistic raw/calibrated LL .685133/.686173, Brier .246129/.246553;
+RF raw/calibrated LL .688449/.687416, Brier .247689/.247154, base
+prior LL .686797. RF beats updated prior in pooled scores but only
+one fold meets both controls; logistic zero folds. Lower ECE alone
+did not establish better predictive skill. Neither passed gate.
+Frozen predictions and scores reproduced exactly after defensive
+base-weight mutation guard, no parameter reselection. Plan SHA
+097463f41ddeb6f20ded5ba05a1f6bf68134912472fdb03f648782cabf45bfa3,
+OOF SHA 8d85f7008996f43c1fff926e832d663fb552c6c715d2318c75117c832e05c986,
+full final report SHA 8baa48fd62fe53875b5571d9bbb992a4651ae0b946b4549dd94f28e9281ade54,
+summary SHA 6359c3883fef886e27a50a0bfd5237189fb9db99e71425a3bcfb0af08cb393e7.
+See institutional-programme/FIXED_PROBABILITY_CALIBRATION.md.
+
+1,638 strict full passed / 5 skipped / 18 warnings, compile, pip
+consistency, wheel and diff pass. No new dependency. Wheel SHA-256
+383f5f254a3f7e140851157a33e62dc111c63923ee4d6cc65eff88e1d079bc9b.
+Exact v0.3.62 parent all four green: 52945611697 research,
+52945611747 APEX, 52945611800 installer, 52945611721 media.
+Candidate exact hosted checks pending. No broker/deployment,
+prospective or holdout access.
