@@ -38,6 +38,10 @@ jobs:
           python -m ict_smc_quant.desktop_ports
           if ($LASTEXITCODE -ne 0) { throw 'Port preflight failed' }
           $env:ICTSMC_DESKTOP_INSTANCE = [Guid]::NewGuid().ToString('N')
+          $env:ICT_SMC_DATA_DIR = Join-Path $env:RUNNER_TEMP ('ictsmc-macro-' + $env:ICTSMC_DESKTOP_INSTANCE)
+          python tests/fixtures/macro_vintage_fixture.py $env:ICT_SMC_DATA_DIR
+          if ($LASTEXITCODE -ne 0) { throw 'Macro vintage fixture failed' }
+          $env:EXPECT_MACRO_VINTAGE_FIXTURE = '1'
           $backend = Start-Process python -ArgumentList '-m','ict_smc_quant.broker_manager' -PassThru -RedirectStandardOutput backend.log -RedirectStandardError backend.err
           $frontend = Start-Process node -ArgumentList 'frontend/node_modules/next/dist/bin/next','start','frontend','--hostname','127.0.0.1','--port','8766' -PassThru -RedirectStandardOutput frontend.log -RedirectStandardError frontend.err
           try {
@@ -64,6 +68,8 @@ jobs:
           } finally {
             Stop-Process -Id $frontend.Id,$backend.Id -ErrorAction SilentlyContinue
             Remove-Item Env:ICTSMC_DESKTOP_INSTANCE -ErrorAction SilentlyContinue
+            Remove-Item Env:ICT_SMC_DATA_DIR -ErrorAction SilentlyContinue
+            Remove-Item Env:EXPECT_MACRO_VINTAGE_FIXTURE -ErrorAction SilentlyContinue
             Get-Content backend.err,frontend.err
           }
       - name: Demo risk preview browser fixture (no broker)

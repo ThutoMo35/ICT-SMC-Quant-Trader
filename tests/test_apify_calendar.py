@@ -269,3 +269,19 @@ def test_guarded_runtime_blocks_before_forecast_and_reservation(monkeypatch):
                     require_macro_evidence=True)
     assert result["trace"]["reason"]=="macro_calendar_unqualified"
     assert not rt.engine.events and result["execution_authorized"] is False
+
+
+def test_vintage_envelope_reuses_apify_overlay_without_replacing_forecast(monkeypatch):
+    from ict_smc_quant.macro_vintages import seal_snapshot, vintage_envelope
+    s = receipt(monkeypatch,[row(when=T-timedelta(minutes=2))])
+    pre_at = T-timedelta(minutes=3)
+    event_at = T-timedelta(minutes=2)
+    pre = primary([dict(event(event_at),actual=None,consensus_forecast=3)])
+    pre["retrieved_at"] = pre_at.isoformat()
+    post = primary([dict(event(event_at),status="released",actual=5,consensus_forecast=4)])
+    v = vintage_envelope([seal_snapshot(pre),seal_snapshot(post)])
+    r = overlay(s,v)
+    assert r["apify_overlay"]["matched"] == 1 and len(r["events"]) == 1
+    note = r["events"][0]
+    assert note["surprise"] == 2 and note["actual"] == 5 and note["pre_release_forecast"] == 3
+    assert not r["calendar_verified"] and not r["paper_review_clear"] and not r["execution_authorized"]

@@ -1489,3 +1489,34 @@ Wheel SHA-256 c13d88d49f61698c89e6bc5b0c0dfde818e4a8ac0f9cdd1bc0c4af7bed4851b5.
 Exact v0.3.56 parent required CI green (52913064334 research,
 52913064337 APEX, 52913064333 installer); optional media
 52913064336 remains quarantined. Candidate hosted CI pending.
+
+### M2 / R4 / F48 — economic release observation vintages, v0.3.58
+
+The parent treated a post-release-only actual/forecast difference as a
+surprise. The existing macro context now distinguishes that descriptive
+difference from a comparison between an actually earlier observed consensus
+and the first subsequently observed released figure. Immutable bounded
+receipts, exact UTC receipt and scope checks, event identity/revision
+handling, no backdating, future receipt exclusion, canonical archive and
+catalog linkage. Later revisions cannot rewrite the observed comparison.
+Existing daily-plan/runtime and Apify timing overlay reuse the same gate;
+APEX separates latest values from observed vintages and prior revisions.
+No trade authority, model promotion or first-print/calendar verification.
+
+Actual read-only Impact response 62 events at 08:00:10.215 UTC, 55 EURUSD
+relevant, 9 descriptive differences, 4 previous-period revisions,
+4 pre-release observed EURUSD-relevant forecasts, zero paired actuals.
+Archive and catalog repeat verified; independent after-release evidence
+still required. See institutional-programme/MACRO_CALENDAR_VINTAGES.md.
+No sealed holdout or separate prospective evidence used.
+
+Parent reproduced incorrect surprise; missing vintage API red.
+15 added tests, 47 focused passed, final 1578 passed / 5 skipped /
+18 warnings. Compile, pip check, wheel, diff, frontend lint / contracts
+(3), production build, npm lock audit (zero vulnerabilities) and actual
+Next loopback daily-plan task passed. Local browser binary absent and
+download unavailable; new fixture checked by hosted APEX smoke pending.
+Wheel SHA-256 f3ad75e495f389e809cdea0d0e184bf173deeb204852c26bf4eb2b9c7209b51f.
+Exact v0.3.57 parent required CI green (52921187067 research,
+52921187064 APEX, 52921187090 installer); optional media 52921187050
+remains quarantined. Candidate hosted CI pending.

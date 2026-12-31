@@ -34,6 +34,20 @@ def _countries(symbol):
 def _primary_calendar_context(snapshot, *, as_of, instrument):
     result=dict(status="unavailable",paper_review_clear=False,calendar_verified=False,
                 news_clear_for_live=False,execution_authorized=False,events=[],blackout=[])
+    if isinstance(snapshot, dict) and snapshot.get("provider") == "macro_calendar_vintages":
+        try:
+            from .macro_vintages import observed_receipts, enrich_notes
+            receipts = observed_receipts(snapshot, as_of)
+            if not receipts:
+                return dict(result, status="calendar_vintage_unavailable")
+            context = _primary_calendar_context(receipts[-1]["snapshot"], as_of=as_of, instrument=instrument)
+            if context["status"] == "provider_observation":
+                enrich_notes(context["events"], receipts)
+                context["vintage_receipt_sha256"] = [r["receipt_sha256"] for r in receipts]
+                context["vintage_status"] = "local_observations_not_attested"
+            return context
+        except (KeyError, TypeError, ValueError, AttributeError, OverflowError, RecursionError):
+            return dict(result, status="invalid_calendar_vintage")
     try:
         if as_of.utcoffset()!=timedelta(0) or not isinstance(snapshot,dict):
             return result
@@ -68,12 +82,19 @@ def _primary_calendar_context(snapshot, *, as_of, instrument):
             # Never expose future prints as known at this decision.
             released=e.get("status")=="released" and t<=retrieved
             if not released:actual=None
-            vals=(actual,estimate)
+            previous=e.get("previous")
+            revised=e.get("previous_revised_to") if released else None
+            vals=(actual,estimate,previous,revised)
             if any(v is not None and (type(v) not in (float,int) or not isfinite(v)) for v in vals):
                 return dict(result,status="invalid_calendar_value")
-            surprise=actual-estimate if actual is not None and estimate is not None else None
+            difference=actual-estimate if actual is not None and estimate is not None else None
+            if difference is not None and not isfinite(difference):
+                return dict(result,status="invalid_calendar_value")
             note=dict(release_id=eid,name=name,time_utc=t.isoformat(),country=country,
-                      impact=severity,actual=actual,forecast=estimate,surprise=surprise,
+                      impact=severity,actual=actual,forecast=estimate,surprise=None,
+                      reported_difference=difference,previous=previous,previous_revised_to=revised,
+                      surprise_status="forecast_vintage_missing" if released else "release_not_observed",
+                      first_print_verified=False,
                       released=released,direction="not_inferred",known_at=retrieved.isoformat())
             notes.append(note)
             # All relevant event types have unknown or potentially high impact.
@@ -83,7 +104,7 @@ def _primary_calendar_context(snapshot, *, as_of, instrument):
         return dict(result,status="provider_observation",provider=snapshot["provider"],
                     snapshot_sha256=digest,events=notes,blackout=blackout,
                     paper_review_clear=not blackout,
-                    limitation="provider observation only; severity name proxy and actual/forecast surprise are not forecasts")
+                    limitation="provider observation only; severity name proxy and same-snapshot difference is descriptive; only observed pre-release vintages can provide a delayed comparison")
     except (KeyError,TypeError,ValueError,AttributeError,OverflowError):
         return result
 
