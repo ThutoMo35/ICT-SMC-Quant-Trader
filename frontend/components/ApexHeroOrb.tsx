@@ -17,23 +17,13 @@ const STAGE_H = 900;
 
 export type OrbState = "idle" | "thinking" | "speaking";
 
-export default function ApexHeroOrb({ state: controlled, onStateChange, interactive = true }: { state?: OrbState; onStateChange?: (s: OrbState) => void; interactive?: boolean } = {}) {
+export default function ApexHeroOrb({ state: controlled, onStateChange, interactive = true, motionEnabled = false }: { state?: OrbState; onStateChange?: (s: OrbState) => void; interactive?: boolean; motionEnabled?: boolean } = {}) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.6);
   const [inner, setInner] = useState<OrbState>("idle");
   const state = controlled ?? inner;
-  const [reducedMotion, setReducedMotion] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const update = (s: OrbState) => { setInner(s); onStateChange?.(s); };
-
-  // Motion-sensitive users get the static golden ring without the particle sim.
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const apply = () => setReducedMotion(mq.matches);
-    apply();
-    mq.addEventListener("change", apply);
-    return () => mq.removeEventListener("change", apply);
-  }, []);
 
   useEffect(() => {
     const el = boxRef.current;
@@ -94,8 +84,8 @@ export default function ApexHeroOrb({ state: controlled, onStateChange, interact
           <ApexOrb state={state} variant="frame" onRingClick={undefined} />
         </div>
         {/* cyan particle core - contained to this stage instead of full-screen.
-            Skipped entirely under prefers-reduced-motion (static ring remains). */}
-        {!reducedMotion && <ApexCore3D state={state} variant="particles" contained onClick={undefined} />}
+            Skipped entirely when workstation motion is paused (static ring remains). */}
+        {motionEnabled && <ApexCore3D state={state} variant="particles" contained onClick={undefined} />}
       </div>
     </div>
   );

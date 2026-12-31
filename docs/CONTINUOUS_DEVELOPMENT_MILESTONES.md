@@ -1799,3 +1799,51 @@ No prediction, trade, or protected cohort access.
 Exact v0.3.65 parent all four green: 52971141641 research, 52971141499 APEX,
 52971141463 installer, 52971141480 media; candidate exact hosted checks
 pending. No deployment, broker or real/demo execution.
+
+## UI-A1 / F56 — workstation visual motion lifecycle (v0.3.67)
+
+Owner request 31 Dec 2026: fluid flock-inspired APEX and resolution adaptation.
+This increment is **motion lifecycle only**; preserve the existing 19 semantic
+controls, task receipts, independent risk governor and backend polling. The
+existing graph sampled reduced motion only at mount, ran an unbounded-in-time
+animation loop, and had no explicit persistent calm preference. The existing
+orb separately tracked reduced motion but not viewport or page visibility.
+
+- One presentation-only preference (`ictsmc.apex.motion.v1`, local browser
+  storage). Start static until observed; OS reduced motion always wins over
+  selected Fluid. Storage failure leaves a functional session-only control.
+- One network visibility predicate combines preference, OS media query changes,
+  document visibility and intersection evidence. No intersection evidence means
+  static decoration. The existing SVG instance cancels its frame loop, trace
+  timers and particle objects without rebuilding focusable nodes. While calm,
+  actual trace selection uses a static spoke highlight; no animation replay on
+  resume. The contained 3D canvas is removed while paused; existing CSS motion
+  stops, with the core ring, controls and task/status labels still present.
+- Preserve keyboard focus across OS preference changes and restore SVG as well
+  as HTML control focus on cockpit close. No backend writes or authorization
+  changes arise from visual controls.
+- `frontend/tests/motion-smoke.mjs` is included in the existing Windows APEX
+  workflow. Production parent browser red: missing Calm control timeout; local
+  candidate browser green covers dynamic OS preference, persisted calm, observed
+  SVG mutation during fluid vs no mutation while calm, simulated document
+  visibility transition, actual offscreen scrolling, keyboard/touch, and all 19
+  controls. Backend status polling continues while calm. Local browser used
+  temporary Chromium 158 from npm's @sparticuz/chromium (test only, no project
+  dependency) because Playwright CDN was unavailable and system Chromium path
+  lacked executable. Hosted Windows uses its existing locked Playwright tooling.
+
+Next UI-A2: localized bounded flock-inspired motion around stable nodes, not a
+second rendering system. UI-A3: responsive resolution/DPR, zoom/reflow, touch,
+constrained GPU pixel budget, shared-layout transitions, monitor/portrait tests,
+and measured performance. No 4K or physical-device claim from this slice.
+Sources: [Boids](https://www.red3d.com/cwr/boids/index.html), [W3C motion accessibility](https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions), [W3C pause/stop/hide](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide), [web.dev animation performance](https://web.dev/articles/animations-guide).
+
+Verification: production Next build/type-check, zero-warning lint and three Node
+contracts passed. New motion browser and existing full 19-cockpit production
+loopback browser suites passed. Strict full Python suite: **1696 passed, 5
+skipped, 18 warnings**; compileall, pip check and v0.3.67 wheel build passed.
+An initial run correctly deferred six ML tests when temporary npm/browser
+artifacts consumed disk reserve; cleared only our temporary download cache,
+observed training budget permitted again, reran unchanged full suite. No
+resource-guard weakening, broker orders, deployment or local PC modifications.
+Exact draft PR hosted checks remain the acceptance gate.

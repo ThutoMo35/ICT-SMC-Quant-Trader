@@ -51,7 +51,7 @@ const META = {}; ROSTER.forEach((r) => { META[r[0]] = { label: r[1], col: COL[r[
 
 const LEVEL = { standby: 0.32, listening: 0.6, processing: 0.85, reasoning: 0.95, speaking: 0.78 }
 
-export default function ReasoningWeb({ state = 'standby', trace = null, mode = 'full', coreless = false, onSelect = null, light = false, roster = null, anchor = null, viewBox = null, traces = true }) {
+export default function ReasoningWeb({ state = 'standby', trace = null, mode = 'full', coreless = false, motionEnabled = false, onSelect = null, light = false, roster = null, anchor = null, viewBox = null, traces = true }) {
   const svgRef = useRef(null)
   const apiRef = useRef(null)
   const stateRef = useRef(state)
@@ -64,7 +64,10 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
     const AX = anchor ? anchor[0] : AX_DEFAULT
     const AY = anchor ? anchor[1] : AY_DEFAULT
     const NODES = roster || ROSTER
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let running = false
+    let latestIds = []
+    let resetTrace = () => {}
+    let markStatic = () => {}
     const timers = new Set()
     const schedule = (fn, delay) => {
       const id = setTimeout(() => { timers.delete(id); fn() }, delay)
@@ -201,6 +204,17 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
         t.addEventListener('click', select)
         nodesG.append(hit)
       })
+      resetTrace = () => pts.forEach(n => {
+        n.spoke.setAttribute('stroke', P.spoke); n.spoke.setAttribute('stroke-width', 1)
+        n.spoke.setAttribute('opacity', n.live ? 0.78 : 0.4)
+        n.circ.removeAttribute('filter'); n.circ.setAttribute('r', n.live ? n.r : 5.5)
+        n.circ.setAttribute('stroke-width', n.live ? 2 : 1.3); n.circ.setAttribute('opacity', n.live ? 1 : 0.6)
+        n.halo.setAttribute('r', n.haloR); n.halo.setAttribute('opacity', n.live ? 0.34 : 0.2)
+      })
+      markStatic = (ids) => {
+        resetTrace()
+        ids.forEach(id => { const n = map[id]; if (n) { n.spoke.setAttribute('stroke', P.spokeHot); n.spoke.setAttribute('stroke-width', 1.6) } })
+      }
       fire = (ids) => {
         ids.forEach((id, k) => {
           const n = map[id]; if (!n) return
@@ -208,7 +222,7 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
             n.spoke.setAttribute('stroke', P.spokeHot); n.spoke.setAttribute('stroke-width', 1.6)
             n.spoke.setAttribute('opacity', 0.7)
             n._until = performance.now() + 1150
-            const stream = () => { if (!reduced && performance.now() < n._until) { spawn(n.spoke, false); schedule(stream, 105) } }
+            const stream = () => { if (running && performance.now() < n._until) { spawn(n.spoke, false); schedule(stream, 105) } }
             stream()
             schedule(() => { n.circ.setAttribute('filter', 'url(#rw-glow)'); n.circ.setAttribute('r', (n.live ? n.r : 5.5) + 3); n.circ.setAttribute('stroke-width', n.live ? 3 : 2); n.circ.setAttribute('opacity', 1) }, 560)
             schedule(() => {
@@ -247,7 +261,7 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
         const sp = mk('path', { d: `M${AX} ${AY} Q${cpx} ${cpy} ${nx} ${ny}`, fill: 'none', stroke: info.col, 'stroke-width': 1.6, opacity: 0 })
         spokesG.append(sp); store.push(sp); sp.style.transition = 'opacity .3s'; requestAnimationFrame(() => sp.setAttribute('opacity', 0.5))
         const until = performance.now() + 1100
-        const stream = () => { if (!reduced && performance.now() < until) { spawn(sp, false); schedule(stream, 105) } }
+        const stream = () => { if (running && performance.now() < until) { spawn(sp, false); schedule(stream, 105) } }
         stream()
         schedule(() => {
           const g = mk('circle', { cx: nx, cy: ny, r: 0, fill: info.col, filter: 'url(#rw-glow)' }); nodesG.append(g); store.push(g)
@@ -273,7 +287,8 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
 
     let raf = 0, last = performance.now(), phase = 0, nextAmbient = last + 1200
     const loop = (t) => {
-      const dt = Math.min(0.05, (t - last) / 1000); last = t
+      if (!running) return
+      const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t
       const lvl = LEVEL[stateRef.current] ?? 0.4
       const awake = stateRef.current !== 'standby'
       // One phase clock that runs FASTER when Apex is awake — drives all the glow/pulsing, so the
@@ -295,7 +310,7 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
       }
       // Ambient "thinking" — a constant gentle drift of faint motes from the core out to ALL parts.
       // Denser + faster when Apex is awake (two at a time), so the whole web feels alive.
-      if (!reduced && mode === 'full' && t > nextAmbient && live.length < (awake ? 18 : 8)) {
+      if (running && mode === 'full' && t > nextAmbient && live.length < (awake ? 18 : 8)) {
         const sp = apiRef.current.allSpokes
         if (sp.length) { spawn(sp[(Math.random() * sp.length) | 0], true); if (awake && Math.random() < 0.6) spawn(sp[(Math.random() * sp.length) | 0], true) }
         const base = 470 - 330 * lvl
@@ -310,18 +325,33 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
       }
       raf = requestAnimationFrame(loop)
     }
-    if (!reduced) raf = requestAnimationFrame(loop)
-    return () => { cancelAnimationFrame(raf); timers.forEach(clearTimeout); timers.clear(); apiRef.current = null; svg.replaceChildren() }
+    const stop = () => {
+      running = false; cancelAnimationFrame(raf); raf = 0
+      timers.forEach(clearTimeout); timers.clear(); live.length = 0; pulsesG.replaceChildren()
+    }
+    apiRef.current.fire = (ids) => {
+      latestIds = ids
+      if (running) fire(ids)
+      else markStatic(ids)
+    }
+    apiRef.current.setMotion = (enabled) => {
+      if (enabled === running) return
+      if (!enabled) { stop(); markStatic(latestIds); return }
+      resetTrace(); running = true; last = performance.now(); nextAmbient = last + 1200
+      raf = requestAnimationFrame(loop)
+    }
+    return () => { stop(); apiRef.current = null; svg.replaceChildren() }
   }, [mode, coreless, roster, anchor, viewBox, traces, light])
 
   // The parent recreates trace objects on status polling. Use the value
   // identity so identical observations do not re-fire the animation, while
   // changed helper IDs or a rebuilt graph receive the current observation.
+  useEffect(() => { apiRef.current?.setMotion(motionEnabled) }, [motionEnabled, mode, coreless, roster, anchor, viewBox, traces, light])
   const traceEvent = traceEventKey(trace)
   useEffect(() => {
-    if (!traceEvent || !apiRef.current) return
-    const ids = traceIdsForRoster(traceEvent, roster || ROSTER)
-    if (ids.length) apiRef.current.fire(ids)
+    if (!apiRef.current) return
+    const ids = traceEvent ? traceIdsForRoster(traceEvent, roster || ROSTER) : []
+    apiRef.current.fire(ids)
   }, [traceEvent, roster, mode, coreless, anchor, viewBox, traces, light])
 
   return (
@@ -330,7 +360,7 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
       <svg ref={svgRef} width="100%" height="100%" viewBox={viewBox || "0 0 680 480"}
            preserveAspectRatio="xMidYMid meet"
            style={{ fontFamily: 'inherit', pointerEvents: 'none', overflow: 'visible' }}
-           role={onSelect ? "group" : "img"} aria-label="Apex reasoning web" />
+           data-motion-running={String(motionEnabled)} role={onSelect ? "group" : "img"} aria-label="Apex reasoning web" />
     </>
   )
 }

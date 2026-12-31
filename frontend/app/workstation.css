@@ -127,3 +127,13 @@
 }
 @media(prefers-reduced-motion:reduce){.workstation *{scroll-behavior:auto!important;transition:none!important}.cockpit[open]{animation:none}.node-grid button:hover,.node-grid button:active{transform:none}}
 @media(forced-colors:active){.app-titlebar,.network-panel,.command-surface,.cockpit,.node-grid button,.app-badge,.node-icon,.command-search,.cockpit-titlebar{background:Canvas!important;border:1px solid CanvasText;color:CanvasText!important;box-shadow:none}.app-mark,.app-kicker,.surface-note,.node-label small{color:CanvasText!important}.status-dot{background:CanvasText!important}}
+
+/* One presentation-only motion policy for CSS, SVG and the optional 3D core. */
+.workstation .motion-control{font-size:.75rem;min-height:40px;margin:0;padding:6px 10px;white-space:nowrap}
+.workstation .motion-control[aria-pressed="true"]{border-color:var(--ws-accent);color:var(--ws-accent)}
+.workstation[data-motion="calm"] *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+.workstation[data-motion="calm"] .node-grid button:is(:hover,:active){transform:none}
+.network[data-network-motion="paused"] *{animation:none!important;transition:none!important}
+.network[data-network-motion="paused"] .ict-pulse{opacity:0}
+
+.network-panel .surface-heading{flex-wrap:wrap}
