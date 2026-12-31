@@ -1915,3 +1915,36 @@ identity change, not a legal clearance finding or a change to broker permissions
 Strict full **1724 passed, 5 skipped, 18 warnings**; compileall, pip check,
 v0.3.69 wheel build and staged diff check passed. Exact hosted CI pending;
 required workflow identity remains historically named to preserve gate continuity.
+
+## F60 / UI-A3a — readable chart and responsive viewport reflow (v0.3.70)
+
+The prior F58 branding commit passed all four hosted workflows. Concurrent
+F59 risk-reconciliation commit `0df7c780e8f8882b728969f9fd9dbcbcbe0cfab8`
+also passed all four; it is preserved as the exact parent of this change.
+
+- Reproduced in a production browser at 320 CSS px, DPR 2: the historical
+  candlestick price axis rendered 12-unit lettering at **4.41 CSS px**.
+  The shell itself already reflowed. Fix the existing chart, not a new widget:
+  keep its 800-unit SVG at least 800 CSS px wide inside a locally scrollable,
+  keyboard-focusable labelled region, with the latest data and price scale
+  initially visible. Home/End scroll horizontally; selecting a candle does
+  not move the reader. A new load or explicit bar-count change starts at the
+  latest candle. No chart data, time, strategy, or authority changes.
+- Parent browser regression failed at 4.41px; candidate passed the minimum
+  12 CSS px price-axis assertion, initial latest position, keyboard Home/End,
+  and shell reflow at 320, 360, 768, 1024, 1920, 2560, 3840 and 640 CSS px
+  widths, including portrait-to-landscape-to-portrait viewport resizing.
+  Opened all 19 cockpits at 320 and 640 px; no outer horizontal overflow,
+  close controls accessible, no API mutations in the new test.
+- Next.js production build/type checking, strict lint, three contract tests,
+  branding, shared motion, and existing 19-cockpit actual backend loopback
+  browser suite passed. Added new smoke to existing required Windows workflow.
+  Local headless Chromium (DPR 2) is not a physical Windows/Android/iOS/Linux
+  monitor test or a complete GPU/DPI/zoom qualification. Full adaptive GPU
+  rendering, physical monitor/zoom acceptance and flock motion remain open.
+
+Strict local full regression: **1731 passed, 5 skipped, 18 warnings** (Linux
+with optional extras), compileall and pip check passed. Wheel build
+`ict_smc_quant_trader-0.3.70-py3-none-any.whl` SHA256
+`0b1f4a6c54b7e925ebb3766b670b9eedf7b62c2bb8d0c346013a0395a64c347f`.
+Exact hosted CI pending. No deployment, order authority or broker change.
