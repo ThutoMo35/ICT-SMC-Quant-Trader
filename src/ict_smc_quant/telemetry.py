@@ -893,6 +893,37 @@ class TelemetryStore:
             public["metrics"]={k:public["metrics"][k] for k in metric_keys}
         return public
 
+    def record_spot_epoch_fixture(self, fixture_id: str, observation: dict) -> dict:
+        """Append a scoped synthetic reset observation to existing audit events.
+
+        Never write to broker closed trades, actual account snapshots or the
+        independently enforced risk ledger. Replay under one writer transaction.
+        """
+        from . import sandbox_epochs as se
+        scope=se.component(fixture_id);normalized=se.normalize(observation)
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            records=se.read_events(db,scope)
+            current=se.replay(scope,records)
+            # Exact old observation replay is idempotent even across a reset.
+            if any(body["observation"]==normalized for _,body in records):return current
+            if len(records)>=se.MAX_OBSERVATIONS:raise ValueError("fixture observation limit exceeded")
+            body=se.receipt(scope,current["last_receipt_id"],normalized);ident=paper.digest(body)
+            result=se.replay(scope,[*records,(ident,body)])
+            db.execute("""INSERT INTO operational_events
+                (event_key,observed_at_utc,source,component,event_type,severity,detail,raw_json)
+                VALUES(?,?,?,?,?,?,?,?)""",(ident,normalized["observed_at_utc"],se.SOURCE,scope,se.EVENT,
+                "warning" if result["status"]=="continuity_unknown" else "info",
+                "Synthetic sandbox epoch reconciliation only",paper.canonical(body)))
+            return result
+
+    def spot_epoch_fixture_review(self, fixture_id: str) -> dict:
+        from . import sandbox_epochs as se
+        scope=se.component(fixture_id)
+        with self._connect() as db:
+            db.execute("BEGIN")
+            return se.replay(scope,se.read_events(db,scope))
+
     def record_operational_event(self, *, source: str, component: str,
                                  event_type: str, severity: str = "info",
                                  detail: str = "", metric_name: str | None = None,

@@ -80,3 +80,20 @@ No trade authority. Browser execution was blocked locally by the missing
 Chromium binary and unavailable Playwright browser download; the required
 Windows APEX workflow now creates the synthetic fixture and checks the
 rendered fields in its existing real-browser command-center smoke.
+
+### Independent development pre/post observation, 2026-12-31
+
+[Observed comparison receipt](../research/2026-12-31-impact-prepost-claims.json):
+identical Impact query (2026-12-29 through 2027-01-04, US/EU/GB/JP) captured
+at 08:00:10.215 UTC and 14:06:21.021 UTC, 62 rows in each; exact archive
+and catalog hashes recorded. U.S. Initial Jobless Claims, release ID
+`rel_158466_ZxsmCzNEMT1lbDTv`, scheduled 13:30 UTC: pre-release observation
+188, first later observed actual 188, difference 0, previous 181 revised
+to 182 (provider-reported values). Exactly one paired observed comparison
+among 55 EURUSD-relevant events; 10 descriptive differences and five
+previous-revision fields. Earlier pre-release receipt and later actual
+receipt are distinct, not an independently verified consensus or first
+print. Re-import idempotent, two complete catalog entries. Natural Gas
+Storage still scheduled, forecast -92 and no actual on this capture. No
+forecast direction, trade or performance association; not the protected
+prospective paper cohort.

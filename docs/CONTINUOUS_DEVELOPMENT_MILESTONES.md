@@ -1752,3 +1752,50 @@ Exact parent v0.3.64 all four green 52961109467 research, 52961109609 APEX,
 52961109333 installer, 52961109348 media. Candidate hosted checks pending.
 Open F45: genuine depth/flow, current/full options chain and performance.
 No holdout/prospective access, broker action or deployment.
+
+### F53/F55 — Spot sandbox reset-accounting fixture, v0.3.66
+
+Reuse existing TelemetryStore operational_events journal and transaction/hash
+chain, no new schema or parallel ledger. Exact synthetic Spot fixture scope,
+USDT virtual quote-cash only, UTC and finite decimal inputs, cumulative
+complete history prefix and balance reconciliation. Missing/changed history,
+unexplained balances or prior-epoch ticket reuse quarantine continuity;
+previous accepted P&L preserved. An explicitly linked synthetic reset marker
+must corroborate an unresolved observation, exact previous epoch and clean
+baseline before a separate new epoch is started. Restart and old exact replay
+are idempotent; no risk clearing, account/fill claims or order authority.
+Actual broker/account records and prospective/paper result cohorts unchanged.
+
+Executed fixture 1000→900 closed -100, then unexplained reload to 1000: old
+loss preserved, continuous return null. Corroborated fixture reset new
+baseline 1000 with no closed records, no invented +100 gain. Old exact
+receipt replay unchanged; reused prior ticket quarantined. Five immutable
+operational events, six review steps, zero broker/account records. Exact
+fixture SHA be76d0d6e5f58da22c2f3d0d8f57a4d1ec80ae3dc85f4950560179661774a721;
+see SPOT_SANDBOX_EPOCH_FIXTURE.md, research/2026-12-31-spot-reset-fixture.json.
+Parent red 12 missing API cases; 16 new, 101 focused including recovery,
+concurrency, tamper, independent risk/ledger, backup/staged restore. 1,696
+strict full passed, 5 skipped, 18 warnings; compile/pip/wheel/diff passed,
+no new dependency or schema. Wheel SHA
+2dd56e53a19b786a96209e17de427e14a8db68d07acda7bf63902331401ac36c.
+Actual Binance account and reset corroboration/holdings valuation/fees unverified.
+
+Independent scheduled R4/F48 source follow-up (not strategy tuning): same
+Impact scope 2026-12-29..2027-01-04 US/EU/GB/JP, source retrieval 14:06:21.021Z
+compared with 08:00:10.215Z prior. 62 rows each, 55 EURUSD-relevant events,
+10 reported differences, 5 prior revision fields, 4 observed prerelease
+forecasts, exactly one paired observation: U.S. Initial Jobless Claims
+13:30 UTC, earlier forecast 188 and later actual 188, paired difference 0,
+prior 181 revised 182. First-print/publication/consensus independently
+unverified. Natural Gas Storage scheduled 15:30 UTC, forecast -92, actual
+not yet observed. Current receipt bf93c3873147bc16821694d904b207762d95a6672f64fdc94b9c8bd219f293ec,
+archive SHA f0f2e0f52cc0bc55960d862a0120f99e6abfaa4029edf5340532ba3f65219511,
+catalog SHA f950b2423a34f05d81fa85862edc21eda26a65892a54b3733b2754916a8137b1;
+summary SHA f2bd16d2d3474dd4408036ec9d18e011ec397354020076a7842fdfa7e60400dd.
+Reimport exact, two complete catalog records. See institutional-programme/
+MACRO_CALENDAR_VINTAGES.md and research/2026-12-31-impact-prepost-claims.json.
+No prediction, trade, or protected cohort access.
+
+Exact v0.3.65 parent all four green: 52971141641 research, 52971141499 APEX,
+52971141463 installer, 52971141480 media; candidate exact hosted checks
+pending. No deployment, broker or real/demo execution.

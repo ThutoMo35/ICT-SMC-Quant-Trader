@@ -1,0 +1,91 @@
+{
+  "schema": "development_macro_vintage_comparison_v1",
+  "provider": "impact_economic_calendar",
+  "scope": {
+    "start_date": "2026-12-29",
+    "end_date": "2027-01-04",
+    "countries": [
+      "US",
+      "EU",
+      "GB",
+      "JP"
+    ],
+    "instrument_review": "EURUSD"
+  },
+  "receipts": [
+    {
+      "retrieved_at": "2026-12-31T08:00:10.215Z",
+      "receipt_sha256": "1bc5ce02613697c3dfb2873b75b2585d933c389d0940509a35496900e4ddc031",
+      "raw_archive_sha256": "54bc1d6485506ec6b9f4cee1190fdd1cc5b7a9835e25598fc96ef6c1f2454980",
+      "catalog_receipt_sha256": "a882a7a7e0dd622551b49a016514d367a9a434c1b78f5a34c53ce95f7e4f185e",
+      "count": 62
+    },
+    {
+      "retrieved_at": "2026-12-31T14:06:21.021Z",
+      "receipt_sha256": "bf93c3873147bc16821694d904b207762d95a6672f64fdc94b9c8bd219f293ec",
+      "raw_archive_sha256": "f0f2e0f52cc0bc55960d862a0120f99e6abfaa4029edf5340532ba3f65219511",
+      "catalog_receipt_sha256": "f950b2423a34f05d81fa85862edc21eda26a65892a54b3733b2754916a8137b1",
+      "count": 62
+    }
+  ],
+  "relevant_events": 55,
+  "descriptive_differences": 10,
+  "previous_revision_fields": 5,
+  "observed_pre_release_forecasts": 4,
+  "paired_observations": 1,
+  "targets": [
+    {
+      "release_id": "rel_158466_ZxsmCzNEMT1lbDTv",
+      "name": "U.S. Initial Jobless Claims",
+      "time_utc": "2026-12-31T13:30:00+00:00",
+      "country": "US",
+      "impact": "unknown",
+      "actual": 188,
+      "forecast": 188,
+      "surprise": 0,
+      "reported_difference": 0,
+      "previous": 181,
+      "previous_revised_to": 182,
+      "surprise_status": "observed_pre_release_forecast_comparison",
+      "first_print_verified": false,
+      "released": true,
+      "direction": "not_inferred",
+      "known_at": "2026-12-31T14:06:21.021000+00:00",
+      "pre_release_forecast": 188,
+      "pre_release_forecast_observed_at": "2026-12-31T08:00:10.215000+00:00",
+      "first_observed_actual": 188,
+      "first_actual_observed_at": "2026-12-31T14:06:21.021000+00:00",
+      "actual_changed_since_first_observation": false,
+      "surprise_known_at": "2026-12-31T14:06:21.021000+00:00"
+    },
+    {
+      "release_id": "rel_158469_gnpNiJIb1DPHLdeo",
+      "name": "U.S. Natural Gas Storage",
+      "time_utc": "2026-12-31T15:30:00+00:00",
+      "country": "US",
+      "impact": "unknown",
+      "actual": null,
+      "forecast": -92,
+      "surprise": null,
+      "reported_difference": null,
+      "previous": -101,
+      "previous_revised_to": null,
+      "surprise_status": "release_not_observed",
+      "first_print_verified": false,
+      "released": false,
+      "direction": "not_inferred",
+      "known_at": "2026-12-31T14:06:21.021000+00:00",
+      "pre_release_forecast": -92,
+      "pre_release_forecast_observed_at": "2026-12-31T14:06:21.021000+00:00",
+      "first_observed_actual": null,
+      "first_actual_observed_at": null,
+      "actual_changed_since_first_observation": null,
+      "surprise_known_at": null
+    }
+  ],
+  "provider_first_print_independently_verified": false,
+  "official_release_time_verified": false,
+  "execution_authorized": false,
+  "vintage_status": "local_observations_not_attested",
+  "limitation": "Observed comparisons only; no first-print validation, direction, profitability or broker orders; independent development archive, not protected prospective cohort."
+}
