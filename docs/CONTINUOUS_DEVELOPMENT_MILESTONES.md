@@ -1563,3 +1563,41 @@ Parent research 52931446698 and APEX 52931446627 passed; media
 52931446637 and installer 52931446634 failed only the one reproduced
 Windows MIME assertion. Candidate exact all four hosted runs pending.
 Same F49 milestone, not an additional completed acceptance gate.
+
+### R5/F50 — balanced currency momentum / trend reference, v0.3.61
+
+Fixed new diagnostic preregistered before numerical data/evaluation.
+Seven H.10 USD currencies normalized to USD per foreign currency,
+monthly nonoverlapping common grid, prior-reference lag, publication
+interruption excluded, same trailing risk estimate and down-only active
+portfolio volatility matching, neutral initial USD leg, fixed comparator
+and reverse hybrid ablation. User's earlier forward windows and protected
+observer/lockbox not accessed. Indicative reference only, no execution,
+actual carry or first-vintage authentication. Six frozen arms and 12
+paired cost contrasts; retain all abstentions and missing opportunities.
+
+Actual 4,342 common reference dates, 169 in-scope incomplete dates,
+182/183 eligible monthly episodes in the two pre-2019 segments; 16
+calendar-year blocks, 5,000 shared resamples. All six arms negative
+at both 12/24 bps round trip plus 1/2 bps/day adverse financing
+assumptions. Hybrid rank -17.325/-34.024 bps per eligible episode;
+identically exposed reverse hybrid -16.073/-32.772; difference -1.252
+bps, familywise nominal lower -20.822. No directional edge or
+promotion; less loss against always-active losing comparator can
+reflect abstention and gross exposure. See CURRENCY_MOMENTUM_REFERENCE.md
+and plan/report summary. Plan SHA 1b8083e8c7058f2c54ede83d3f3ace13bcb1a36f91ed5fa40669bb5f9285c5ba;
+summary SHA 298db9e25719b70574726cb81b4b48fc35b48a8cb0826b6c5101c000e3f4e6e5.
+Final output reproduced exactly under source/plan hashes without
+reselecting any parameter.
+
+Parent API absent, eight new cases (orientation, ties, matched risk,
+no future influence, lag, duplicate/missing scope, complete grid and
+shared bootstrap, invalid receipts/numeric values). 1,618 strict local
+passed / 5 skipped / 18 warnings; compile, pip check, wheel and diff
+pass. Wheel SHA-256
+939cc9d7e48a72d4bdc66b9e29cb81ee8985653070540b48efcde406d14d6d6e.
+No new runtime dependency. Exact v0.3.60 parent all four green:
+52932641604 research, 52932641517 APEX, 52932641552 installer,
+52932641547 media (both Windows audits zero known findings).
+Candidate exact hosted checks pending. Independent executable cost and
+future evidence still required; no deployment or broker change.
