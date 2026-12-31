@@ -2090,3 +2090,54 @@ tests, 29 focused passed; full strict **1759 passed, 5 skipped,
 18 warnings**. Compileall, pip check, wheel build passed; wheel
 SHA256 `93d6c6a8e7d7fec26d34a0dfceeb17c4bc1d21a0bacfc1e56cfa81db23184c6f`.
 No frontend or dependency changes. Hosted exact-head CI pending.
+
+### F65 — POI quote-side pending-limit replay (v0.3.74; 1 January CAT)
+
+Exact parent v0.3.73 `7ab24dd482d69439b6a63c74232e5816e6fc42fe`
+passed all four hosted PR workflows: research 53046171037, Windows
+media 53046171115, existing browser 53046171062, installer 53046171050.
+
+Fixed development protocol before evaluation: extend the existing
+`quote_exit_replay` module, not the live/paper runtime or baseline.
+Recompute the canonical protection receipt from its original scoped
+quote and reject a changed geometry. One lower-timeframe bar is the
+pending limit lifetime; four lower bars from decision is the position
+horizon. Same source, instrument, venue and receipt basis; event and
+receipt strictly later than decision/previous observation, gap and quote
+age at most five seconds. Within-file source sequence increments by one;
+a new file starts at zero and cannot reappear. Same-millisecond events
+are explicitly rejected rather than reordered. This is bounded observed
+coverage, not proof of complete venue history or actual client latency.
+
+Pending expiry precedes touch, and a pre-entry sweep breach or spread
+veto withdraws. Use the existing canonical executable-side limit test
+with strict penetration, hypothetical entry at the limit (no favorable
+price improvement). Only subsequent quotes can trigger exits: stop
+priority at observed adverse liquidation side, strictly penetrated target
+at fixed target, then horizon liquidation, using existing protection
+crossings. Missing/invalid coverage or incomplete path is unscored; no
+artificial return. A withdrawal or expiry does not count as a trade.
+
+Separate base, doubled additional fee/slippage, and doubled symmetric
+bid/ask spread scenarios hold the plan fixed. A stressed anchor that
+fails existing cap/entry-side checks is unqualified. Additional assumed
+cost C charged once; net R uses planned risk plus C as denominator.
+Not a claim of filled orders, executable depth or measured broker costs.
+
+Parent red missing replay entry point; candidate 14 new synthetic
+contracts, 44 focused tests passed (mirrored entry/target, adverse stops,
+expiry, scope, gaps, cost/spread stress, strict equality, same-ms ambiguity
+and late receipt). Full strict **1773 passed, 5 skipped, 18 warnings**,
+compileall, pip check and wheel build passed. Wheel SHA256
+`dd42800c671535a4ecdae13b39105fe4169a5c96d9782ab81caf7ce1f0d91ed8`.
+
+Previously examined HistData XAUUSD January/July 2024 bid/ask archives
+are still present and verified against the previously registered SHA256
+checks (5b73733b… and cec29b35…; clock review df5f9c39…).
+No strategy replay or historical performance results computed in this
+cycle. Before evaluating those development-only assets, freeze the
+bar construction, fixed spread/cost assumption, decision opportunities,
+deduplication, scenario denominator and coverage/chronology policy.
+NASDAQ executable quote archive still unverified. No protected
+prospective or holdout access, strategy promotion, orders or deployment.
+Exact hosted CI pending.
