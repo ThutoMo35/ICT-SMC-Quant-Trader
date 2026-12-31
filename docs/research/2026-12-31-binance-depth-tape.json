@@ -1,0 +1,158 @@
+{
+  "available_at": "2026-12-31T16:00:10.257000+00:00",
+  "books": [
+    {
+      "ask_total": "10.706",
+      "best_ask": "49667.10",
+      "best_bid": "49667.00",
+      "bid_total": "13.237",
+      "compared_levels": 20,
+      "displayed_imbalance": "0.1057093931420456918514805998",
+      "last_update_id": 12594734693108,
+      "message_utc": "2026-12-31T15:59:41.278000+00:00",
+      "received_at": "2026-12-31T15:59:41.429000+00:00",
+      "requested_levels": 20,
+      "spread": "0.10",
+      "spread_bps": "0.02013407279071336026601136971",
+      "transaction_utc": "2026-12-31T15:59:41.274000+00:00"
+    },
+    {
+      "ask_total": "9.562",
+      "best_ask": "49656.10",
+      "best_bid": "49656.00",
+      "bid_total": "7.841",
+      "compared_levels": 20,
+      "displayed_imbalance": "-0.09889099580532092168017008562",
+      "last_update_id": 12594736240067,
+      "message_utc": "2026-12-31T15:59:49.872000+00:00",
+      "received_at": "2026-12-31T15:59:49.950000+00:00",
+      "requested_levels": 50,
+      "spread": "0.10",
+      "spread_bps": "0.02013853296828885906148394808",
+      "transaction_utc": "2026-12-31T15:59:49.869000+00:00"
+    }
+  ],
+  "catalog_receipt_sha256": "27dbceedf889ad56ee1d7bb83df535efe088e8e446b6467ff888c8947156c1eb",
+  "comparable_depth_levels": 20,
+  "depth_sequence_verified": false,
+  "duplicate_book_receipts": 1,
+  "execution_authorized": false,
+  "first_aggregate_id": 3663478612,
+  "independent_coverage_verified": false,
+  "instrument": "BTCUSDT",
+  "interval_ms": 8595,
+  "last_aggregate_id": 3663479732,
+  "limitation": "Two sampled non-RPI books; aggregate tape may include RPI and excludes some trade types. No reconstructed depth, order queue, passive absorption, execution or predictive claim.",
+  "normal_quantity": {
+    "buy": "75.964",
+    "delta": "-47.805",
+    "rpi_inclusive_minus_normal": "0.000",
+    "sell": "123.769",
+    "total": "199.733"
+  },
+  "passive_replenishment_verified": false,
+  "provider_span_closed": true,
+  "raw_trade_id_gaps": 0,
+  "receipts": [
+    {
+      "args": {
+        "limit": 20,
+        "symbol": "BTCUSDT"
+      },
+      "payload_sha256": "7bebd562a3aefc567d86ea0437b128cf3c5811388af7afa3000cdb65044ad94c",
+      "received_at": "2026-12-31T15:59:41.429000+00:00",
+      "started_at": "2026-12-31T15:59:40.746000+00:00",
+      "tool": "binance_get_futures_usds_order_book"
+    },
+    {
+      "args": {
+        "limit": 20,
+        "symbol": "BTCUSDT"
+      },
+      "payload_sha256": "7bebd562a3aefc567d86ea0437b128cf3c5811388af7afa3000cdb65044ad94c",
+      "received_at": "2026-12-31T15:59:43.585000+00:00",
+      "started_at": "2026-12-31T15:59:42.930000+00:00",
+      "tool": "binance_get_futures_usds_order_book"
+    },
+    {
+      "args": {
+        "limit": 50,
+        "symbol": "BTCUSDT"
+      },
+      "payload_sha256": "5bb2f05046301700c19ea7f1ca388fb1706e72121abb54627303bd78d3109716",
+      "received_at": "2026-12-31T15:59:49.950000+00:00",
+      "started_at": "2026-12-31T15:59:49.329000+00:00",
+      "tool": "binance_get_futures_usds_order_book"
+    },
+    {
+      "args": {
+        "endTime": 1798732789868,
+        "limit": 1000,
+        "startTime": 1798732781275,
+        "symbol": "BTCUSDT"
+      },
+      "payload_sha256": "c00f403620b1745b375f15921de3ef62289e7f66c1fde88520555dd840413c23",
+      "received_at": "2026-12-31T15:59:55.513000+00:00",
+      "started_at": "2026-12-31T15:59:54.409000+00:00",
+      "tool": "binance_get_futures_usds_compressed_aggregate_trades_list"
+    },
+    {
+      "args": {
+        "fromId": 3663479612,
+        "limit": 1000,
+        "symbol": "BTCUSDT"
+      },
+      "payload_sha256": "0fe2086869ee76b6bf3ccc1a7a0197c113c6afd340108d0b4e7dc2004e80a27b",
+      "received_at": "2026-12-31T16:00:10.257000+00:00",
+      "started_at": "2026-12-31T16:00:08.447000+00:00",
+      "tool": "binance_get_futures_usds_compressed_aggregate_trades_list"
+    }
+  ],
+  "schema": "usdm_sampled_depth_tape_v1",
+  "source_sha256": "8f19ca78fa3faa6ecf6ded77381306a16769c8ebcb9d8d4fef1d9fe85b1979c3",
+  "status": "observed_depth_and_tape",
+  "tape_pages": 2,
+  "tape_rows_outside_window": 879,
+  "venue": "BINANCE_FUTURES_USDM",
+  "footprint": {
+    "as_of": "2026-12-31T16:00:10.257000+00:00",
+    "bin_size": "1",
+    "coverage_independently_verified": false,
+    "delta": "-47.805",
+    "delta_ratio": -0.23934452494079597,
+    "end": "2026-12-31T15:59:49.869000+00:00",
+    "execution_authorized": false,
+    "instrument": "BTCUSDT",
+    "poc_price": "49645",
+    "prints": 1121,
+    "reversal_context": {
+      "absorption": null,
+      "execution_authorized": false,
+      "exhaustion": null,
+      "independent_vote": false,
+      "passive_replenishment_verified": false,
+      "reason": "insufficient_or_ambiguous_trade_sequence",
+      "status": "unavailable"
+    },
+    "start": "2026-12-31T15:59:41.275000+00:00",
+    "status": "observed_window",
+    "total_volume": "199.733",
+    "totals": {
+      "buy": "75.964",
+      "sell": "123.769",
+      "unknown": "0"
+    },
+    "venue": "BINANCE_FUTURES_USDM",
+    "window_complete": true
+  },
+  "review_raw_sha256": "566ad9c8e9de2460143b4629d430b9ff6c8968db3045e9f299e97821afa70589",
+  "direct_http_probe": {
+    "status": "connection_timeout",
+    "curl_exit": 28,
+    "http_status": null,
+    "started_at": "2026-12-31T15:59:16.269Z",
+    "ended_at": "2026-12-31T15:59:31.291Z",
+    "subsequent_transport": "Binance public MCP (not direct HTTP attestation)"
+  },
+  "source_attestation": "local public MCP receipts; hashes ensure replay identity, not independent attestation"
+}

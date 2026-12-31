@@ -1847,3 +1847,36 @@ artifacts consumed disk reserve; cleared only our temporary download cache,
 observed training budget permitted again, reran unchanged full suite. No
 resource-guard weakening, broker orders, deployment or local PC modifications.
 Exact draft PR hosted checks remain the acceptance gate.
+
+## F45/F57 — sampled USD-M production depth and matched trade window (v0.3.68)
+
+Use the existing footprint and dataset catalog without new authority or an order
+book engine. Direct Binance public HTTP probe timed out; Binance public MCP
+provided five local source receipts, including a duplicate snapshot, two distinct
+exchange transaction timestamps and two trade pages. Require exact scope, bounded
+clock, strictly sorted uncrossed depth, monotone update IDs, matching top-N, raw
+payload consistency, contiguous aggregate IDs, strict interior window and explicit
+continuation past saturated boundary. No independently verified feed completeness
+or diff-depth sequence, no passive queue proof. Actual BTCUSDT USD-M window
+8.595 s, top 20 each: displayed bid/ask 13.237/10.706 then 7.841/9.562;
+1,121 aggregate records in bracket and 879 excluded; buy 75.964, sell 123.769,
+delta -47.805 base units, normal equals total in window. Existing reversal proxy
+abstains on sequence ambiguity. No edge, trade or execution permission claimed.
+Exact raw capture and local replay hashed in
+`docs/research/2026-12-31-binance-depth-tape.json`. Same capture reimport identical
+catalog receipt, one metadata dataset. Full mechanism `docs/USDM_DEPTH_TAPE.md`.
+Parent red missing reviewer; 26 new unit cases and 52 focused tests pass;
+strict full **1722 passed, 5 skipped, 18 warnings**, compileall and pip check
+pass. No new dependency/schema. Hosted CI is the separate acceptance gate.
+
+### R4 independent follow-up: Natural Gas Storage (not protected cohort)
+
+Impact source 62-event archive observed at actual 2026-12-31T15:58:24.001Z,
+after provider-scheduled 15:30Z. Same coverage and prior receipts. Earlier
+forecast -92 observed at 14:06:21.021Z; first observed actual -79, difference
++13 in provider's reported units; previous -101 unchanged. No independently
+verified official release clock/first print or direction inference. Exact
+macro vintage archive reimport idempotent (three catalog rows); evidence
+`docs/research/2026-12-31-impact-prepost-gas.json`. Target observed; stop specific
+polling. This is scheduled read-only independent development, no prospective
+cohort access, no trade, no risk or execution authority.
