@@ -109,6 +109,72 @@ def test_adverse_fill_failure_latches_halt_and_retains_reservation(tmp_path):
     assert s["snapshot"]["kill_switch"] and s["snapshot"]["reserved_loss"]==11
 
 
+def test_duplicate_fill_and_exit_cannot_credit_two_orders(tmp_path):
+    path = tmp_path/"risk.db"
+    d = setup(path)
+    for intent in ("a", "b"):
+        assert reserve(d, intent)["status"] == "applied"
+    for intent in ("a", "b"):
+        through_accept(d, intent)
+    entry = {"deal_ticket": "9101", "volume": 10, "price": 100, "cost": .5}
+    exit_deal = {"deal_ticket": "9102", "volume": 10, "price": 101, "cost": .5}
+    life(d, "a", 5, "filled", evidence=entry)
+    d.reconcile_fixture(ACCOUNT, "fill-a", "a", NOW + timedelta(seconds=5))
+    life(d, "a", 6, "closed", evidence=exit_deal)
+    settled = d.reconcile_fixture(ACCOUNT, "close-a", "a", NOW + timedelta(seconds=6))
+    assert settled["result"] == 9 and not settled["broker_execution_authorized"]
+
+    d = DurableFixtureRiskBook(path)
+    with pytest.raises(ValueError, match="deal already recorded"):
+        life(d, "b", 5, "filled", evidence=entry)
+    life(d, "b", 5, "filled", evidence=dict(entry, deal_ticket="9103"), sec=7)
+    d.reconcile_fixture(ACCOUNT, "fill-b", "b", NOW + timedelta(seconds=7))
+    with pytest.raises(ValueError, match="deal already recorded"):
+        life(d, "b", 6, "closed", evidence=exit_deal, sec=8)
+    assert d.reconcile_fixture(ACCOUNT, "close-b", "b", NOW + timedelta(seconds=8))["status"] == "hold_retained"
+    state = DurableFixtureRiskBook(path).status_fixture(ACCOUNT)
+    assert state["intents"] == {"a": "settled", "b": "filled"}
+    assert state["snapshot"]["equity"] == 10009 and state["snapshot"]["reserved_loss"] == 11
+    life(d, "b", 6, "closed", evidence=dict(exit_deal, deal_ticket="9104", price=99), sec=9)
+    assert d.reconcile_fixture(ACCOUNT, "close-b", "b", NOW + timedelta(seconds=9))["result"] == -11
+    assert d.status_fixture(ACCOUNT)["snapshot"]["equity"] == 9998
+    assert reserve(d, "larger", q=11, sec=10)["reasons"] == ["post_loss_size_increase"]
+
+
+def test_legacy_duplicate_deal_blocks_only_its_account_without_rewriting_history(tmp_path):
+    import json
+    path = tmp_path/"risk.db"
+    d = setup(path)
+    other = "fixture-other"
+    setup(path, other)
+    for intent in ("a", "b"):
+        reserve(d, intent)
+    for intent, ticket in (("a", "51"), ("b", "52")):
+        through_accept(d, intent)
+        life(d, intent, 5, "filled", evidence={"deal_ticket": ticket, "volume": 10, "price": 100, "cost": 0})
+        d.reconcile_fixture(ACCOUNT, "fill-" + intent, intent, NOW + timedelta(seconds=5))
+    # Recreate an older journal with a reused ticket on a different intent.
+    with d._transaction() as db:
+        raw = db.execute("SELECT body FROM demo_lifecycle_events WHERE event_id='b-5'").fetchone()[0]
+        body = json.loads(raw)
+        body["evidence"]["deal_ticket"] = 51
+        db.execute("UPDATE demo_lifecycle_events SET body=? WHERE event_id='b-5'", (json.dumps(body),))
+        original = db.execute("SELECT * FROM demo_lifecycle_events ORDER BY event_id").fetchall()
+    d = DurableFixtureRiskBook(path)
+    with pytest.raises(ValueError, match="duplicate.*deal"):
+        d.status_fixture(ACCOUNT)
+    with pytest.raises(ValueError, match="duplicate.*deal"):
+        d.reconcile_fixture(ACCOUNT, "fill-b", "b", NOW + timedelta(seconds=6))
+    with d._transaction() as db:
+        assert db.execute("SELECT * FROM demo_lifecycle_events ORDER BY event_id").fetchall() == original
+    for seq, phase in enumerate(("prepared", "checking", "check_passed", "submission_started", "broker_accepted")):
+        life(d, "c", seq, phase, account=other, vol=10 if seq == 0 else None)
+        if seq == 0:
+            assert d.reserve("risk-c", "c", proposal(account=other), series=SERIES, now=NOW)["status"] == "applied"
+    life(d, "c", 5, "filled", account=other, evidence={"deal_ticket": "51", "volume": 10, "price": 100, "cost": 0})
+    assert d.reconcile_fixture(other, "fill-c", "c", NOW + timedelta(seconds=5))["status"] == "applied"
+
+
 def test_risk_baseline_never_reset_or_cross_day_without_evidence(tmp_path):
     path=tmp_path/"risk.db";d=setup(path)
     with pytest.raises(ValueError,match="already exists"):

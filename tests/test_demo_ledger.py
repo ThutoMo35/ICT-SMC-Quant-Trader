@@ -152,6 +152,62 @@ def test_fixture_lifecycle_restart_and_partial_fill(tmp_path):
         append(ledger,"submission_started",9)
 
 
+def _accepted(ledger, intent):
+    for seq, state in enumerate(("prepared", "checking", "check_passed", "submission_started", "broker_accepted")):
+        append(ledger, state, seq, {"requested_volume": 2} if seq == 0 else {}, intent=intent)
+
+
+@pytest.mark.parametrize("state", ["partially_filled", "filled", "partially_closed", "closed"])
+def test_deal_ticket_belongs_to_one_event_across_intents(tmp_path, state):
+    path = tmp_path/"db"
+    ledger = DemoLedger(path)
+    _accepted(ledger, "a")
+    _accepted(ledger, "b")
+    ticket = 18446744073709551615
+    first = append(ledger, "filled", 5, {"deal_ticket": ticket, "volume": 2}, intent="a")
+    ledger = DemoLedger(path)
+    assert append(ledger, "filled", 5, {"deal_ticket": ticket, "volume": 2}, intent="a") == first
+    closing = state in ("partially_closed", "closed")
+    if closing:
+        append(ledger, "filled", 5, {"deal_ticket": str(ticket - 1), "volume": 2}, intent="b")
+    before = ledger.fixture_state("fixture-account", "b")
+    with pytest.raises(ValueError, match="deal already recorded"):
+        append(ledger, state, 6 if closing else 5,
+               {"deal_ticket": "00" + str(ticket), "volume": 1 if state.startswith("partially") else 2},
+               intent="b")
+    assert ledger.fixture_state("fixture-account", "b") == before
+
+
+@pytest.mark.parametrize("ticket", [0, "000", "²", "１２"])
+def test_fixture_deal_requires_positive_ascii_ticket(tmp_path, ticket):
+    ledger = DemoLedger(tmp_path/"db")
+    _accepted(ledger, "a")
+    with pytest.raises(ValueError, match="ticket"):
+        append(ledger, "filled", 5, {"deal_ticket": ticket, "volume": 2}, intent="a")
+    assert ledger.fixture_state("fixture-account", "a")["state"] == "broker_accepted"
+
+
+def test_concurrent_deal_reuse_has_one_winner_across_intents(tmp_path):
+    path = tmp_path/"db"
+    ledger = DemoLedger(path)
+    intents = [f"order-{n}" for n in range(6)]
+    for intent in intents:
+        _accepted(ledger, intent)
+
+    def claim(intent):
+        try:
+            append(DemoLedger(path), "filled", 5, {"deal_ticket": "4401", "volume": 2}, intent=intent)
+            return True
+        except ValueError as exc:
+            assert "deal already recorded" in str(exc)
+            return False
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        assert sum(pool.map(claim, intents)) == 1
+    states = [ledger.fixture_state("fixture-account", key)["state"] for key in intents]
+    assert states.count("filled") == 1 and states.count("broker_accepted") == 5
+
+
 def test_uncertain_submission_cannot_be_blindly_retried(tmp_path):
     path=tmp_path/"db";d=DemoLedger(path)
     for i,s in enumerate(("prepared","checking","check_passed","submission_started","submission_unknown")):

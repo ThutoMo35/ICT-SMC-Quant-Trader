@@ -13,7 +13,7 @@ import json
 from math import isfinite
 from typing import Any
 
-from .demo_ledger import DemoLedger, _json, _text, _utc, _number
+from .demo_ledger import DemoLedger, _fixture_deal_tickets, _json, _text, _utc, _number
 from .reservations import ReservationBook
 from .risk_boundary import Limits, Proposal, Snapshot
 
@@ -83,6 +83,9 @@ class DurableFixtureRiskBook(DemoLedger):
 
     @staticmethod
     def _events(db, account):
+        # Older fixture journals could assign one deal to several intents.
+        # Never project that balance or return a cached settlement from it.
+        _fixture_deal_tickets(db, account)
         rows = db.execute("SELECT * FROM fixture_risk_events WHERE account_id=? ORDER BY seq", (account,)).fetchall()
         # Older journals could have freed a hold using a future cancellation
         # or close. Check the time of each supporting transition before

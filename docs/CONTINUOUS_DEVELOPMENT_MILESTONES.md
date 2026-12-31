@@ -1253,3 +1253,21 @@ d1c64ea60a0c4bea979f860c2d98c62396bfc268bffac9d56503f87ca1c4e618.
 Exact v0.3.47 parent ef6a514 passed all three required hosted checks,
 optional media remains quarantined. v0.3.48 exact hosted CI pending.
 No actual local PC commissioning, broker order or deployment authority.
+
+## D5.5 / M6 — account-wide fixture deal identity (v0.3.49)
+
+On the exact 5467a60 parent, two synthetic intents could claim the same
+entry or exit ticket. Each reservation then settled independently, turning a
+single gain into two credits. The lifecycle ledger now normalizes positive
+ASCII ticket identities and checks them across every deal event for the
+account while holding the existing SQLite writer transaction. Leading-zero
+aliases are treated as the same ticket. A previously duplicated journal is
+rejected during durable-risk replay and is left unchanged. Separate fixture
+accounts retain isolation.
+
+Eleven red regressions reproduced the defect on the parent. The fix passes
+60 focused ledger/risk tests, 108 focused risk and broker tests, 467
+integration probes across 23 layers, and the full Python suite at 1,461
+passed with one Windows-only skip. Compilation, dependency consistency and
+diff checks pass. This is simulated evidence only. Actual broker deal
+reconciliation remains open under F15/F16.

@@ -54,6 +54,30 @@ def _ticket(value) -> str:
     return str(value)
 
 
+def _fixture_deal_ticket(value) -> str:
+    """Compare numeric ticket identities without rounding large JSON integers."""
+    if type(value) is int:
+        return _ticket(value)
+    if type(value) is str and value.isascii() and value.isdigit():
+        ticket = value.lstrip("0")
+        if ticket:
+            return ticket
+    raise ValueError("invalid fixture deal ticket")
+
+
+def _fixture_deal_tickets(db, account_id):
+    """Validate one account's immutable history under the current writer lock."""
+    tickets = set()
+    rows = db.execute("SELECT state,body FROM demo_lifecycle_events WHERE account_id=?", (account_id,))
+    for row in rows:
+        if row["state"] in DEAL_EVENTS:
+            ticket = _fixture_deal_ticket(json.loads(row["body"])["evidence"].get("deal_ticket"))
+            if ticket in tickets:
+                raise ValueError("duplicate deal ticket in fixture history")
+            tickets.add(ticket)
+    return tickets
+
+
 def _integer(value, *, minimum=0) -> int:
     if type(value) is not int or value < minimum:
         raise ValueError("invalid broker integer")
@@ -587,14 +611,20 @@ class DemoLedger:
         stamp = _utc(observed_at)
         if state == "prepared" and _number(evidence.get("requested_volume"), minimum=0) <= 0:
             raise ValueError("fixture requires positive requested volume")
-        if state in DEAL_EVENTS:
-            if not str(evidence.get("deal_ticket", "")).isdigit() or _number(evidence.get("volume"), minimum=0) <= 0:
-                raise ValueError("fill/close requires deal evidence")
+        if state in DEAL_EVENTS and _number(evidence.get("volume"), minimum=0) <= 0:
+            raise ValueError("fill/close requires deal evidence")
         body = {"schema": SCHEMA_VERSION, "mode": "FIXTURE_ONLY", "observed_at": stamp,
                 "evidence": evidence, "state": state}
         serialized = _json(body)
         with self._transaction() as db:
             old = db.execute("SELECT * FROM demo_lifecycle_events WHERE event_id=?", (event_id,)).fetchone()
+            if state in DEAL_EVENTS:
+                # A different intent or lifecycle phase cannot claim this deal.
+                # Keep the original body for the exact event retry check below.
+                ticket = _fixture_deal_ticket(json.loads(serialized)["evidence"].get("deal_ticket"))
+                tickets = _fixture_deal_tickets(db, account_id)
+                if not old and ticket in tickets:
+                    raise ValueError("deal already recorded")
             if old:
                 if (old["account_id"], old["intent_id"], old["seq"], old["body"]) != (account_id, intent_id, expected_seq + 1, serialized):
                     raise ValueError("conflicting idempotency key")
@@ -616,8 +646,6 @@ class DemoLedger:
                 requested = Decimal(str(prior_events[0]["evidence"]["requested_volume"]))
                 fills = sum((Decimal(str(e["evidence"]["volume"])) for e in prior_events if e["state"] in {"partially_filled", "filled"}), Decimal(0))
                 closes = sum((Decimal(str(e["evidence"]["volume"])) for e in prior_events if e["state"] in {"partially_closed", "closed"}), Decimal(0))
-                if any(str(e["evidence"].get("deal_ticket")) == str(evidence["deal_ticket"]) for e in prior_events):
-                    raise ValueError("deal already recorded")
                 if state in {"partially_filled", "filled"}:
                     total = fills + Decimal(str(amount))
                     if total > requested or (state == "filled" and total != requested) or (state == "partially_filled" and total >= requested):
