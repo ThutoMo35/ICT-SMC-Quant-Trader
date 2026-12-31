@@ -54,7 +54,30 @@ try{
  await page.unroute('**/api/chart?*');
  await dialog.getByRole('button',{name:'Reload chart'}).click();
  await dialog.getByRole('img',{name:'Historical XAUUSD candlesticks'}).waitFor();
+ // Deliberately resolve an older native request after a newer bundled
+ // chart is visible. The cleanup must invalidate the latest generation,
+ // not restore the generation captured on mount.
+ let releaseNative;
+ const nativeGate=new Promise(resolve=>{releaseNative=resolve});
+ let startedNative;
+ const nativeStarted=new Promise(resolve=>{startedNative=resolve});
+ await page.route('**/api/chart?source=native&*',async route=>{
+   startedNative();
+   await nativeGate;
+   await route.fulfill({json:chart});
+ });
+ await dialog.getByRole('button',{name:'Reload chart'}).click();
+ let startTimer;
+ try{await Promise.race([nativeStarted,new Promise((_,reject)=>{startTimer=setTimeout(()=>reject(Error('Native chart route did not start')),8000)})]);}
+ finally{clearTimeout(startTimer);}
  await dialog.getByLabel('Chart source').selectOption('bundled');
  await dialog.getByRole('img',{name:'Historical BTCUSDT candlesticks'}).waitFor();
- console.log('native archive and chart actual loopback -> APEX, exact selection, redaction, mobile, outage and recovery passed');
+ const olderResponse=page.waitForResponse(r=>r.url()===path);
+ releaseNative();
+ await (await olderResponse).finished();
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ if(await dialog.getByRole('img',{name:'Historical XAUUSD candlesticks'}).count())throw Error('Late native response replaced the selected bundled chart');
+ await dialog.getByRole('img',{name:'Historical BTCUSDT candlesticks'}).waitFor();
+ await page.unroute('**/api/chart?source=native&*');
+ console.log('native archive and chart actual loopback -> APEX, exact selection, redaction, mobile, outage, recovery and late-response isolation passed');
 }finally{await browser.close();}

@@ -121,7 +121,6 @@ function Core({ state, variant, corner = false, bigDock = false }) {
   const points = useRef()
   const spreadRef = useRef(0)
   const rtRef = useRef(0.85)   // smoothed ball outer radius (state-driven)
-  const armRef = useRef(0)     // smoothed arm engagement (0 asleep â†’ 1 awake)
   const ringsRef = useRef([])
   const ballsRef = useRef([])
   const st = normalizeState(state)

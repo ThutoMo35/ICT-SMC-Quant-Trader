@@ -1215,3 +1215,41 @@ optional media remains quarantined. v0.3.47 hosted checks pending.
 See [local recovery guide](LOCAL_STATE_RECOVERY.md). Actual PC recovery,
 data/model stores, ACLs, encryption, RPO/RTO and activation remain
 separate. No actual broker orders, risk authority or deployment changes.
+
+## F31 / M5 — noninteractive frontend fitness gate (v0.3.48)
+
+On the exact v0.3.47 parent, npm lint opened the deprecated Next lint
+setup prompt and exited nonzero. The earlier fitness audit found one
+JSX escaping error and eleven warnings (six hook-dependency / five
+unused values); current checks reproduced those findings. The existing
+Next.js 15 Core Web Vitals and TypeScript ESLint presets now run through
+a committed flat configuration, explicit existing lockfile dependency
+and zero-warning command. CI checks lint and three Node contract tests
+before production build. No rules globally suppressed.
+
+The JSX text escape preserves its displayed wording. Three generation
+cleanup warnings were intentional numeric-reference invalidation, not
+DOM references: a shared helper retains the latest-generation semantics.
+The timezone request callback is stable and reads the current onSaved
+callback without restarting initialization on parent polling. The
+reasoning web includes its palette dependency and uses semantic event
+identity, filtering helpers against the current roster instead of
+replaying identical poll objects. Five unused private values were
+removed after reviewing references; comparison identity still excludes
+only the testing mode. Pure contract tests exercise these invariants.
+The hosted browser suite adds an out-of-order native chart response
+after a bundled selection and timezone initialization during parent
+status refresh; existing 19-panel/read-only browser tests preserved.
+
+Local final results: npm lint zero errors/warnings, three frontend
+contract tests passed, production Next build and TypeScript passed,
+seven actual production Next/Python loopback checks passed using
+isolated native receipt fixtures, npm audit zero known vulnerabilities.
+Local browser binary is not available in the attached Linux environment;
+the new actual rendered browser checks are pending hosted Windows CI,
+not reported as passed. Python full suite 1,446 passed, five skipped,
+18 warnings; compile/pip check and wheel SHA-256
+d1c64ea60a0c4bea979f860c2d98c62396bfc268bffac9d56503f87ca1c4e618.
+Exact v0.3.47 parent ef6a514 passed all three required hosted checks,
+optional media remains quarantined. v0.3.48 exact hosted CI pending.
+No actual local PC commissioning, broker order or deployment authority.

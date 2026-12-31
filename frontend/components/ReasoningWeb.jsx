@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from 'react'
+import { traceEventKey, traceIdsForRoster } from '../lib/trace-event.mjs'
 
 // Apex's reasoning web — the lean-orchestrator brain. Two modes:
 //   mode="full"  → the whole circuit-brain constellation (front / overview). Orbit rings + PCB
@@ -49,11 +50,6 @@ const ROSTER = [
 const META = {}; ROSTER.forEach((r) => { META[r[0]] = { label: r[1], col: COL[r[2]] } })
 
 const LEVEL = { standby: 0.32, listening: 0.6, processing: 0.85, reasoning: 0.95, speaking: 0.78 }
-
-function nodeIdFromHelper(h) {
-  const s = String(h || '').replace(/^(ask_|call_|run_|fetch_|get_|delegate_to_|delegate_)/, '')
-  return ({ create_visual: 'design', render_visual: 'design', visual: 'design' })[s] || s   // a visual lights Design
-}
 
 export default function ReasoningWeb({ state = 'standby', trace = null, mode = 'full', coreless = false, onSelect = null, light = false, roster = null, anchor = null, viewBox = null, traces = true }) {
   const svgRef = useRef(null)
@@ -316,14 +312,17 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
     }
     if (!reduced) raf = requestAnimationFrame(loop)
     return () => { cancelAnimationFrame(raf); timers.forEach(clearTimeout); timers.clear(); apiRef.current = null; svg.replaceChildren() }
-  }, [mode, coreless, roster, anchor, viewBox, traces])
+  }, [mode, coreless, roster, anchor, viewBox, traces, light])
 
+  // The parent recreates trace objects on status polling. Use the value
+  // identity so identical observations do not re-fire the animation, while
+  // changed helper IDs or a rebuilt graph receive the current observation.
+  const traceEvent = traceEventKey(trace)
   useEffect(() => {
-    if (!trace || !apiRef.current) return
-    const validIds = new Set((roster || ROSTER).map(r => r[0]))
-    const ids = (trace.trace || []).map((h) => nodeIdFromHelper(h.helper)).filter((id) => validIds.has(id))
+    if (!traceEvent || !apiRef.current) return
+    const ids = traceIdsForRoster(traceEvent, roster || ROSTER)
     if (ids.length) apiRef.current.fire(ids)
-  }, [trace?.n])
+  }, [traceEvent, roster, mode, coreless, anchor, viewBox, traces, light])
 
   return (
     <>

@@ -6,7 +6,6 @@ type Scope=Record<typeof scopeFields[number],string>&{evidence_mode:Mode;horizon
 const countFields=["attempt_count","scan_attempts","scans_with_candidates","observed_empty_scans","scans_skipped","forecast_attempts","empty_forecasts","validated_forecasts","forecasts_skipped","accepted_intents","risk_rejections"] as const;
 type Counts=Record<typeof countFields[number],number>;
 const statuses=["abstain","stale_bars","market_diagnostic_block","blocked_dynamic_fx_settlement","risk_rejected","paper_pending"] as const;
-type Status=typeof statuses[number];
 type CountMap=Record<string,number>;
 export type CoverageGroup=Counts&{scope:Scope;first_decision_utc:string;last_decision_utc:string;accepted_attempt_fraction:number;status_counts:CountMap;reason_counts:CountMap};
 export type CoverageReport={groups:CoverageGroup[];attempt_count:number;accepted_decisions_without_cycle_receipt:number;evidence_basis:"completed_paper_runtime_evaluations_only";independent_opportunities_verified:false;missed_opportunity_profit:null;execution_authorized:false};

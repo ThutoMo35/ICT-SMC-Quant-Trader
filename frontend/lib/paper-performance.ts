@@ -44,8 +44,7 @@ function projectEntries(g:PaperGroup):EntrySummary{
 export function comparisonKey(scope:Scope){
  // Deliberately exclude only testing mode. Cohort, configuration, exact
  // source version, model, currency and all other dimensions must match.
- const {evidence_mode:_,...other}=scope;
- return JSON.stringify(Object.entries(other).sort(([a],[b])=>a.localeCompare(b)));
+ return JSON.stringify(Object.entries(scope).filter(([key])=>key!=="evidence_mode").sort(([a],[b])=>a.localeCompare(b)));
 }
 export function projectPaperReport(input:unknown):PaperReport{
  if(!input||typeof input!=="object")return failure();

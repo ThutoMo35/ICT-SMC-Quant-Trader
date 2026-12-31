@@ -1,5 +1,6 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
+import {invalidateRequestEpoch} from "@/lib/request-epoch";
 
 type MarketSeries={symbol:string;timeframe:string;requested_bars:number;closed_bars:number;series_status:string;nonuniform_bar_intervals:number;local_observed_utc:string;quote_status:string;server_time_mapping_verified:boolean};
 type Evidence={
@@ -32,7 +33,7 @@ export default function NativeEvidence(){
   }catch{if(request===epoch.current)setFailed(true)}
   finally{if(request===epoch.current)setBusy(false)}
  },[]);
- useEffect(()=>{void refresh();return()=>{epoch.current++}},[refresh]);
+ useEffect(()=>{void refresh();return()=>{invalidateRequestEpoch(epoch)}},[refresh]);
  return <section aria-label="Native check evidence"><h3>Native MT5 check evidence (read-only)</h3>
  <button disabled={busy} onClick={()=>void refresh()}>Refresh native check evidence</button>
  {busy&&<p role="status">Reviewing local check archive…</p>}

@@ -211,7 +211,6 @@ export default function ShaderBackground({ opacity = 0.18, voiceActive = false, 
     resize()
 
     let rafId
-    const startTime = Date.now()
     let lastFrame = Date.now()
     let calmFrame = 0
 

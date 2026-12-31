@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useState,useCallback,useRef} from "react";
+import {invalidateRequestEpoch} from "@/lib/request-epoch";
 import {Chart,ChartQuery,chartPath,projectChart,validSeries} from "@/lib/chart-contract";
 import {formatVerifiedUtc} from "@/lib/timezone-view";
 type Series={symbol:string;timeframe:string};
@@ -34,7 +35,7 @@ export default function MarketChart({displayZone=null}:{displayZone?:string|null
  // The catalogue load updates series; do not loop on that update. The selected
  // query is driven only by source and explicit choice.
  const loadRef=useRef(load);loadRef.current=load;
- useEffect(()=>{void loadRef.current();return()=>{epoch.current++;}},[source,choice]);
+ useEffect(()=>{void loadRef.current();return()=>{invalidateRequestEpoch(epoch);}},[source,choice]);
  const changeSource=(value:"bundled"|"native")=>{if(value===source)return;epoch.current++;setData(null);setError("");setSeries([]);setChoice("");setSource(value);};
  const changeChoice=(value:string)=>{if(value===choice)return;epoch.current++;setData(null);setError("");setChoice(value);};
  const bars=data?.bars.slice(-count)??[];
