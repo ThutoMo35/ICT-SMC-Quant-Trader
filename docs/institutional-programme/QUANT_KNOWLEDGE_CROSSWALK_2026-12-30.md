@@ -16,3 +16,9 @@ Research findings link to one existing canonical capability and add only the mis
 **Priority:** complete PDCA Check/Act on genuine existing ledger receipts, then R1 cost forecasting + TCA and R2 placebo tests. Build only missing behavior in existing modules after tests prove useful. Preserve original failed-task recovery register and 23 layer acceptance criteria. No new vendor subscription, execution authority or real-money action.
 
 **31 December institutional supplement:** [verified sources and implementation crosswalk](QUANT_KNOWLEDGE_SUPPLEMENT_2026-12-31.md). R1 cost forecast is implemented as an advisory/optional conservative veto in v0.3.51; the prior-viewed development archive does not qualify profitability. Other source proposals remain queued.
+
+R4 positioning implementation: [CFTC futures positioning](CFTC_POSITIONING.md)
+now uses the existing catalogue, daily plan and advisory runtime. Actual
+public retrieval evidence is separate from publication dates and trading
+qualification. Other R4 research (news surprise and true queue OFI) remains
+in the original backlog.

@@ -1353,3 +1353,40 @@ continues rejecting any other unexpected schema change. A synthetic backup
 and staged-restore drill verifies the journal table survives unchanged. This
 is local fixture evidence only. Actual broker reconciliation, recovery on the
 user's PC and execution authority remain unverified.
+
+## R4 / F43 / M2 / M5 — point-in-time CFTC futures positioning (v0.3.53)
+
+One bounded public CFTC adapter uses the reviewed financial futures-only
+and disaggregated futures-only datasets with eleven exact contract
+mappings, category separation, positive open interest and consistent
+counts, duplicate/conflicting-record handling and FX pair orientation.
+Reviewed ordinary release schedules use Eastern daylight saving time;
+holiday exceptions and actual publication timestamps remain unknown
+where unsupported. No report-date backfill: every row becomes available
+only at the observed retrieval receipt; five-figure history does not
+become thousands of independent vintage observations. Historical
+percentiles are explicitly retrospective as-retrieved. Ten-day stale
+check and unsupported symbol rejection. Raw receipt hashes and a
+canonical catalogue entry persist; named local snapshots feed the
+daily plan, and optional runtime context is included in paper attribution
+without altering decisions or risk authority.
+
+Eleven actual public reads, 53 rows each (583 scoped reports), latest
+report date 2026-12-28. The complete receipts were observed between
+04:02:36 and 04:02:59 UTC on 2026-12-31; the final validator returned
+unavailable one microsecond before each observed receipt. Canonical
+Parquet integration verified on 53 EURUSD rows. No API credentials,
+paid calls, broker orders, or trading P&L. See
+[CFTC guide](institutional-programme/CFTC_POSITIONING.md) and
+[actual retrieval summary](research/2026-12-31-cftc-positioning-development.json),
+SHA-256 788b1d9b6b1571fb0f848cdd9d4043b741e6a9bca2dd200fc8d962e817386594.
+Raw receipts retained separately in development archive; no independent
+publication attestation, forward performance or strategy promotion.
+
+Red feature test on exact v0.3.52 parent, 22 new cases, 126 focused
+integration tests, 1,506 full regressions passed, five skipped and
+18 warnings. Compile, dependency check, wheel build and diff clean.
+Wheel SHA-256 58e3d508d243d3e3c3e254ab35a15170c3ff5f0497652c630b1d10035d94195d.
+Exact v0.3.52 e9858f1 parent passed research, APEX integration, installer
+workflows (52893477065, 52893477062, 52893477077). Optional media
+52893477096 remains quarantined. Candidate hosted CI pending.

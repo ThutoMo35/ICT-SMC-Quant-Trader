@@ -148,7 +148,7 @@ class UnifiedRuntime:
 
     def cycle(self, adapter, bars, *, now, forecast, rates, proposal, target,
               loss_history=(), cost_bps=6, version="paper-v1", directional_context=None,
-              trailing_distance=None, breakeven_after=None, trailing_activation=None, trailing_step=None, max_holding_seconds=None, horizon_bars=1, h4_reference=None, higher_timeframes=None, require_top_down=False, require_valid_zone=False, trusted_intelligence_sources=(), session_matrix=None, require_session_affinity=False, reference_feed=(), require_crosscheck=False, primary_market=None, reference_market=None, crosscheck_tolerance_bps=5, reference_timestamp_verified=False, footprint_trades=(), footprint_window=None, footprint_bin=None, footprint_window_complete=False, require_footprint=False, m1_bars=(), require_precision_entry=False, macro_calendar=None, require_macro_evidence=False, strategy_rule=None, require_day_affinity=False, day_discovery=None, day_evaluation=None, require_pd_array=False, require_ote=False, model_pool_history=None, fx_friction=None, require_fx_model_review=False, require_spread_forecast=False, require_entropy_review=False, max_normalized_entropy=.8, max_normalized_disagreement=.1):
+              trailing_distance=None, breakeven_after=None, trailing_activation=None, trailing_step=None, max_holding_seconds=None, horizon_bars=1, h4_reference=None, higher_timeframes=None, require_top_down=False, require_valid_zone=False, trusted_intelligence_sources=(), session_matrix=None, require_session_affinity=False, reference_feed=(), require_crosscheck=False, primary_market=None, reference_market=None, crosscheck_tolerance_bps=5, reference_timestamp_verified=False, footprint_trades=(), footprint_window=None, footprint_bin=None, footprint_window_complete=False, require_footprint=False, m1_bars=(), require_precision_entry=False, macro_calendar=None, require_macro_evidence=False, positioning_snapshot=None, strategy_rule=None, require_day_affinity=False, day_discovery=None, day_evaluation=None, require_pd_array=False, require_ote=False, model_pool_history=None, fx_friction=None, require_fx_model_review=False, require_spread_forecast=False, require_entropy_review=False, max_normalized_entropy=.8, max_normalized_disagreement=.1):
         if (now.utcoffset() != timedelta(0) or (self.last is not None and now <= self.last)
                 or (self._last_quote is not None and now < self._last_quote)):
             raise ValueError("nonmonotonic decision clock")
@@ -179,6 +179,9 @@ class UnifiedRuntime:
         result = {**self._entry_result(), "technical": {"regime_shocks": shock}, "execution_authorized": False,
                   "session_profile":session_profile(now,crypto=self.venue=="BINANCE_FUTURES_USDM"),
                   "event_ids": [], "weights": {}}
+        if positioning_snapshot is not None:
+            from .cftc_positioning import positioning_context
+            result["positioning_context"]=positioning_context(positioning_snapshot,as_of=now,instrument=self.instrument)
         trace = {"as_of": now.isoformat(), "bar_open": last.timestamp.isoformat(),
                  "regime": shock["regime"], "session": result["session_profile"]["session"],
                  "setup_ids": [], "scan_ran": False, "model_count": 0,

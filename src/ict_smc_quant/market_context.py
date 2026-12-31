@@ -103,7 +103,7 @@ def balance_of_power(bars, window=20):
 DEFAULT_WATCHLIST=('BTCUSDT','ETHUSDT','XRPUSDT','EURUSD','XAUUSD')
 
 
-def daily_trading_plan(as_of, observations=(), *, macro_calendar_verified=False, macro_events=(), risk_limits=None, macro_calendar_snapshot=None, display_zone=DEFAULT_DISPLAY_ZONE):
+def daily_trading_plan(as_of, observations=(), *, macro_calendar_verified=False, macro_events=(), risk_limits=None, macro_calendar_snapshot=None, positioning_snapshots=None, display_zone=DEFAULT_DISPLAY_ZONE):
     """Daily evidence-readiness plan, not orders or an account allocation.
 
     Only fresh prior-observed receipts can be reviewed. Even an aligned chart is
@@ -141,6 +141,7 @@ def daily_trading_plan(as_of, observations=(), *, macro_calendar_verified=False,
     news_ok=macro_calendar_verified is True and not blackout
     assets=[]
     from .macro_calendar import calendar_context
+    from .cftc_positioning import positioning_context
     for sym in DEFAULT_WATCHLIST:
         receipt=by.get(sym);reasons=[];bias=None;stamp=None
         if receipt:
@@ -157,7 +158,8 @@ def daily_trading_plan(as_of, observations=(), *, macro_calendar_verified=False,
         if not news_ok:reasons.append('news_calendar_unverified_or_blackout')
         macro=calendar_context(macro_calendar_snapshot,as_of=as_of,instrument=sym)
         if macro_calendar_snapshot is not None and not macro['paper_review_clear']:reasons.append('macro_snapshot_unqualified')
-        assets.append(dict(symbol=sym,macro_context=macro,bias=bias,receipt_at=stamp.isoformat() if stamp else None,
+        positioning=positioning_context((positioning_snapshots or {}).get(sym) if isinstance(positioning_snapshots,dict) else None,as_of=as_of,instrument=sym)
+        assets.append(dict(symbol=sym,macro_context=macro,positioning_context=positioning,bias=bias,receipt_at=stamp.isoformat() if stamp else None,
                            state='abstain' if reasons else 'shadow_review',reasons=reasons,execution_authorized=False))
     return dict(date_local=local.date().isoformat(),generated_at=as_of.isoformat(),display_zone=display_zone,
                 sessions=session_schedule(as_of,display_zone),opening_windows=windows,watchlist=assets,news_calendar_verified=macro_calendar_verified is True,
@@ -175,7 +177,7 @@ def daily_plan_from_local_receipt(*, display_zone=DEFAULT_DISPLAY_ZONE):
     from pathlib import Path
     from datetime import timezone
     root=os.environ.get('ICT_SMC_DATA_DIR')
-    observations=[];macro_snapshot=None
+    observations=[];macro_snapshot=None;positioning_snapshots={}
     if root:
         receipt=Path(root)/'paper_observation.json'
         if receipt.is_file() and not receipt.is_symlink() and receipt.stat().st_size<=1024*1024:
@@ -199,5 +201,8 @@ def daily_plan_from_local_receipt(*, display_zone=DEFAULT_DISPLAY_ZONE):
                 macro_snapshot={"provider":"macro_calendar_overlay", "primary":macro_snapshot,
                                 "apify":supplemental}
             except (ValueError,OSError,AttributeError):pass
+        from .cftc_positioning import CONTRACTS,load_positioning_snapshot
+        for symbol in DEFAULT_WATCHLIST:
+            if symbol in CONTRACTS:positioning_snapshots[symbol]=load_positioning_snapshot(root,symbol)
     # Provider observation is not an authenticated broker calendar or account snapshot.
-    return daily_trading_plan(datetime.now(timezone.utc),observations,macro_calendar_snapshot=macro_snapshot,display_zone=display_zone)
+    return daily_trading_plan(datetime.now(timezone.utc),observations,macro_calendar_snapshot=macro_snapshot,positioning_snapshots=positioning_snapshots,display_zone=display_zone)
