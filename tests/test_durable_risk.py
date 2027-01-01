@@ -1,6 +1,7 @@
 from dataclasses import replace
 from datetime import datetime,timedelta,timezone
 from concurrent.futures import ThreadPoolExecutor
+import json
 import pytest
 
 from ict_smc_quant.durable_risk import DurableFixtureRiskBook, MAX_LIMITS
@@ -178,6 +179,101 @@ def test_adverse_fill_failure_latches_halt_and_retains_reservation(tmp_path):
     assert r["status"]=="denied" and r["hold_retained"] and r["halted"]
     s=DurableFixtureRiskBook(path).status_fixture(ACCOUNT)
     assert s["snapshot"]["kill_switch"] and s["snapshot"]["reserved_loss"]==11
+
+
+def test_entry_fees_across_partial_deals_cannot_breach_trade_limit(tmp_path):
+    path = tmp_path / "risk.db"
+    d = setup(path)
+    assert reserve(d, "i", 49)["status"] == "applied"
+    through_accept(d, "i")
+    for seq, state, qty in [(5, "partially_filled", 20), (6, "filled", 29)]:
+        life(d, "i", seq, state, evidence={"deal_ticket": seq, "volume": qty, "price": 100, "cost": 1})
+    due = NOW + timedelta(seconds=6)
+    early = d.reconcile_fixture(ACCOUNT, "fill", "i", due - timedelta(microseconds=1))
+    assert early["status"] == "hold_retained"
+    assert not d.status_fixture(ACCOUNT)["snapshot"]["kill_switch"]
+
+    # Stop risk 49 plus two observed fees exceeds the 50 cap.
+    result = d.reconcile_fixture(ACCOUNT, "fill", "i", due)
+    assert result["status"] == "denied" and result["reasons"] == ["trade_risk"]
+    assert result["hold_retained"] and result["halted"]
+    restarted = DurableFixtureRiskBook(path)
+    assert restarted.reconcile_fixture(ACCOUNT, "fill", "i", due) == result
+    status = restarted.status_fixture(ACCOUNT)
+    assert status["snapshot"]["kill_switch"] and status["snapshot"]["reserved_loss"] == 50
+    assert status["intents"] == {"i": "reserved"} and status["journal_events"] == 3
+    assert reserve(restarted, "next", sec=7)["status"] == "denied"
+
+
+def test_entry_fee_cannot_consume_unavailable_margin(tmp_path):
+    d = setup(tmp_path / "risk.db")
+    life(d, "i", 0, "prepared", vol=10)
+    p = replace(proposal(), required_margin=10000)
+    assert d.reserve("hold", "i", p, series=SERIES, now=NOW)["status"] == "applied"
+    through_accept(d, "i")
+    life(d, "i", 5, "filled", evidence={"deal_ticket": 1, "volume": 10, "price": 100, "cost": 1})
+    result = d.reconcile_fixture(ACCOUNT, "fill", "i", NOW + timedelta(seconds=5))
+    assert result["reasons"] == ["margin"] and result["hold_retained"] and result["halted"]
+
+
+@pytest.mark.parametrize("fee,hold", [(.25, 11), (1, 11), (3, 13)])
+def test_entry_fee_floor_survives_restart_without_double_charge_or_larger_loss_ceiling(tmp_path, fee, hold):
+    path = tmp_path / "risk.db"
+    d = setup(path)
+    reserve(d, "i")
+    through_accept(d, "i")
+    life(d, "i", 5, "filled", evidence={"deal_ticket": 1, "volume": 10, "price": 100, "cost": fee})
+    assert d.reconcile_fixture(ACCOUNT, "fill", "i", NOW + timedelta(seconds=5))["status"] == "applied"
+    d = DurableFixtureRiskBook(path)
+    snapshot = d.status_fixture(ACCOUNT)["snapshot"]
+    assert snapshot["reserved_loss"] == hold and snapshot["equity"] == 10000
+    life(d, "next", 0, "prepared", vol=10)
+    margin = replace(proposal(), required_margin=9980)
+    r = d.reserve("next-hold", "next", margin, series=SERIES, now=NOW + timedelta(seconds=5))
+    assert r["status"] == "denied" and r["reasons"] == ["margin"]
+    life(d, "i", 6, "closed", evidence={"deal_ticket": 2, "volume": 10, "price": 99, "cost": .5})
+    due = NOW + timedelta(seconds=6)
+    settled = d.reconcile_fixture(ACCOUNT, "exit", "i", due)
+    assert settled["result"] == -10 - fee - .5
+    d = DurableFixtureRiskBook(path)
+    assert d.reconcile_fixture(ACCOUNT, "exit", "i", due) == settled
+    snapshot = d.status_fixture(ACCOUNT)["snapshot"]
+    assert snapshot["reserved_loss"] == 0 and snapshot["equity"] == 10000 + settled["result"]
+    # The overrun cannot expand the original 11 risk ceiling after a loss.
+    life(d, "wider", 0, "prepared", vol=10)
+    wider = replace(proposal(), stop=98.9)
+    assert d.reserve("retry", "wider", wider, series=SERIES, now=due)["reasons"] == ["post_loss_size_increase"]
+    assert reserve(d, "same", sec=7)["status"] == "applied"
+
+
+@pytest.mark.parametrize("fee,recorded", [(.5, None), (3, None), (3, 1)])
+def test_entry_fee_proof_on_legacy_replay_and_cached_fill(tmp_path, fee, recorded):
+    path = tmp_path / "risk.db"
+    d = setup(path)
+    reserve(d, "i")
+    through_accept(d, "i")
+    life(d, "i", 5, "filled", evidence={"deal_ticket": 1, "volume": 10, "price": 100, "cost": fee})
+    due = NOW + timedelta(seconds=5)
+    result = d.reconcile_fixture(ACCOUNT, "fill", "i", due)
+    # Emulate a legacy price-only request or an inconsistent recorded cost.
+    with d._transaction() as db:
+        request = json.loads(db.execute("SELECT request FROM fixture_risk_events WHERE event_id='fill'").fetchone()[0])
+        request["params"].pop("entry_cost", None)
+        if recorded is not None:
+            request["params"]["entry_cost"] = recorded
+        db.execute("UPDATE fixture_risk_events SET request=? WHERE event_id='fill'", (json.dumps(request),))
+    d = DurableFixtureRiskBook(path)
+    if fee <= 1:
+        assert d.status_fixture(ACCOUNT)["snapshot"]["reserved_loss"] == 11
+        assert d.reconcile_fixture(ACCOUNT, "fill", "i", due) == result
+        life(d, "next", 0, "prepared", vol=10)
+        margin = replace(proposal(), required_margin=9980)
+        assert d.reserve("next-hold", "next", margin, series=SERIES, now=due)["reasons"] == ["margin"]
+        return
+    with pytest.raises(ValueError, match="entry cost"):
+        d.status_fixture(ACCOUNT)
+    with pytest.raises(ValueError, match="entry cost"):
+        d.reconcile_fixture(ACCOUNT, "fill", "i", due)
 
 
 def test_duplicate_fill_and_exit_cannot_credit_two_orders(tmp_path):

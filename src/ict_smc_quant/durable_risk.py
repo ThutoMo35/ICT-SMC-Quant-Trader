@@ -19,6 +19,7 @@ from .risk_boundary import Limits, Proposal, Snapshot
 
 # Existing paper policy ceilings; a fixture cannot loosen them.
 MAX_LIMITS = Limits(.005, .015, .05, 1., 30.)
+_ENTRY_DEALS = {"partially_filled", "filled"}
 
 # The first complete observation that can support each applied risk event.
 _PROOF_ACTION = {
@@ -91,8 +92,8 @@ class DurableFixtureRiskBook(DemoLedger):
                 action TEXT NOT NULL, observed_at TEXT NOT NULL, request TEXT NOT NULL,
                 outcome TEXT NOT NULL, PRIMARY KEY(account_id,seq), UNIQUE(account_id,event_id))""")
 
-    @staticmethod
-    def _events(db, account):
+    @classmethod
+    def _events(cls, db, account):
         # Older fixture journals could assign one deal to several intents.
         # Never project that balance or return a cached settlement from it.
         _fixture_deal_tickets(db, account)
@@ -100,21 +101,43 @@ class DurableFixtureRiskBook(DemoLedger):
         # Older journals could have freed a hold using a future cancellation
         # or close. Check the time of each supporting transition before
         # replaying the journal or returning an idempotent result.
-        required = {}
+        required, budgets, entry_costs = {}, {}, {}
         for row in rows:
             if row["action"] in _PROOF_ACTION.values() and json.loads(row["outcome"])["status"] == "applied":
-                intent = json.loads(row["request"])["params"]["intent"]
-                required[intent, row["action"]] = datetime.fromisoformat(row["observed_at"])
+                params = json.loads(row["request"])["params"]
+                intent = params["intent"]
+                required[intent, row["action"]] = datetime.fromisoformat(row["observed_at"]), params
+                if row["action"] == "reserve":
+                    budgets[intent] = params["proposal"]["cost_and_gap_reserve"]
         if required:
-            for event in db.execute("SELECT intent_id,state,body FROM demo_lifecycle_events WHERE account_id=?", (account,)):
-                key = (event["intent_id"], _PROOF_ACTION.get(event["state"]))
-                if key in required and _observed(event) <= required[key]:
-                    del required[key]
-                    if not required:
-                        break
+            deals = {}
+            for event in db.execute("""SELECT intent_id,state,body FROM demo_lifecycle_events
+                                       WHERE account_id=? ORDER BY intent_id,seq""", (account,)):
+                intent = event["intent_id"]
+                key = (intent, _PROOF_ACTION.get(event["state"]))
+                if (intent, "fill") in required and event["state"] in _ENTRY_DEALS:
+                    deals.setdefault(intent, []).append(event)
+                if key not in required:
+                    continue
+                deadline, params = required[key]
+                if _observed(event) > deadline:
+                    continue
+                if event["state"] == "filled":
+                    _, cost = cls._deal_price(deals.pop(intent), _ENTRY_DEALS)
+                    # Older price-only fills can replay the observed cost only
+                    # when their original buffer covered it. Never rewrite history.
+                    if "entry_cost" in params:
+                        if _number(params["entry_cost"], minimum=0) != cost:
+                            raise ValueError("risk journal entry cost mismatch")
+                    elif intent not in budgets or cost > budgets[intent]:
+                        raise ValueError("legacy fill understated entry cost")
+                    entry_costs[intent] = cost
+                del required[key]
+                if not required:
+                    break
             if required:
                 raise ValueError("risk journal lacks timely lifecycle evidence")
-        return rows
+        return rows, entry_costs
 
     @staticmethod
     def _find_lifecycle(db, account, intent):
@@ -155,7 +178,7 @@ class DurableFixtureRiskBook(DemoLedger):
         if action == "rollover":
             return book.rollover_day(_snapshot(params["snapshot"]),now)
         if action == "fill":
-            return list(book.fill(params["intent"], now, params["price"]))
+            return list(book.fill(params["intent"], now, params["price"], entry_cost=params["entry_cost"]))
         if action == "release":
             # No broker side effect. Terminal fixture evidence has already been validated.
             book._advance(now)
@@ -169,7 +192,7 @@ class DurableFixtureRiskBook(DemoLedger):
             return []
         raise ValueError("unknown persisted risk event")
 
-    def _replay(self, rows):
+    def _replay(self, rows, entry_costs):
         if not rows:
             raise ValueError("fixture baseline not established")
         first = rows[0]
@@ -188,6 +211,8 @@ class DurableFixtureRiskBook(DemoLedger):
                     book._advance(datetime.fromisoformat(row["observed_at"]));book.halt()
                 continue
             action, params, now = row["action"], req["params"], datetime.fromisoformat(row["observed_at"])
+            if action == "fill":
+                params = dict(params, entry_cost=entry_costs[params["intent"]])
             actual = self._apply(book, action, params, now)
             if actual != result["result"]:
                 raise ValueError("risk journal replay mismatch")
@@ -220,7 +245,7 @@ class DurableFixtureRiskBook(DemoLedger):
         req = {"mode":"FIXTURE_ONLY","snapshot":_snapshot_dict(snapshot),"limits":_limits(limits)}
         out = {"status":"seeded","fixture_only":True,"broker_execution_authorized":False}
         with self._transaction() as db:
-            rows = self._events(db,account)
+            rows, _ = self._events(db,account)
             prior = self._prior(rows,event_id,"seed",req,stamp)
             if prior is not None:
                 return prior
@@ -235,11 +260,11 @@ class DurableFixtureRiskBook(DemoLedger):
         _utc(now)
         req = {"mode":"FIXTURE_ONLY","params":params}
         with self._transaction() as db:
-            rows = self._events(db,account)
+            rows, entry_costs = self._events(db,account)
             prior = self._prior(rows,event_id,action,req,now)
             if prior is not None:
                 return prior
-            book, day, intents = self._replay(rows)
+            book, day, intents = self._replay(rows, entry_costs)
             if now < datetime.fromisoformat(rows[-1]["observed_at"]):
                 raise ValueError("risk event clock regressed")
             reason = None
@@ -365,8 +390,8 @@ class DurableFixtureRiskBook(DemoLedger):
         account=_one_fixture(account)
         _utc(now)
         with self._transaction() as db:
-            risk=self._events(db,account)
-            _, _, intents = self._replay(risk)
+            risk, entry_costs = self._events(db,account)
+            _, _, intents = self._replay(risk, entry_costs)
             for old in risk:
                 if old["event_id"]==event_id:
                     params=json.loads(old["request"]).get("params",{})
@@ -387,11 +412,11 @@ class DurableFixtureRiskBook(DemoLedger):
             if phase=="reserved" and state in {"check_rejected","broker_rejected","cancelled"}:
                 action="release";params={"intent":intent}
             elif phase=="reserved" and state in {"filled","partially_closed","closed"}:
-                price,_=self._deal_price(rows,{"partially_filled","filled"})
-                action="fill";params={"intent":intent,"price":price}
+                price,entry_cost=self._deal_price(rows,_ENTRY_DEALS)
+                action="fill";params={"intent":intent,"price":price,"entry_cost":entry_cost}
             elif phase=="filled" and state=="closed":
                 price,exit_cost=self._deal_price(rows,{"partially_closed","closed"})
-                _,entry_cost=self._deal_price(rows,{"partially_filled","filled"})
+                _,entry_cost=self._deal_price(rows,_ENTRY_DEALS)
                 action="settle";params={"intent":intent,"price":price,"cost":entry_cost+exit_cost}
             else:
                 return {"status":"hold_retained","reason":"fixture lifecycle not complete","broker_execution_authorized":False}
@@ -409,7 +434,8 @@ class DurableFixtureRiskBook(DemoLedger):
     def status_fixture(self,account):
         account=_one_fixture(account)
         with self._transaction() as db:
-            rows=self._events(db,account);book,day,intents=self._replay(rows)
+            rows, entry_costs = self._events(db,account)
+            book, day, intents = self._replay(rows, entry_costs)
         return {"fixture_only":True,"broker_execution_authorized":False,
                 "risk_day_utc":day.isoformat(),"journal_events":len(rows),
                 "snapshot":_snapshot_dict(book.snapshot),"intents":intents}

@@ -23,6 +23,24 @@ def test_lifecycle():
     assert book.snapshot.reserved_loss==11
 
 
+def test_entry_cost_cannot_be_lost_on_mark_or_settlement():
+    book = ReservationBook(S, L)
+    assert book.reserve("a", P, T) == ()
+    for bad in (-1, True, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="invalid entry cost"):
+            book.fill("a", T, P.entry, entry_cost=bad)
+    assert book.fill("a", T, P.entry, entry_cost=3) == ()
+    assert book.marked_snapshot.equity == 9997 and book.marked_snapshot.free_margin == 9897
+    assert book.marked_snapshot.equity - book.marked_snapshot.reserved_loss == 10000 - 13
+    with pytest.raises(ValueError, match="invalid settlement"):
+        book.settle("a", T, P.entry, 2)
+    with pytest.raises(ValueError, match="invalid open position mark"):
+        book.mark("a", T, P.entry, 2)
+    assert book.snapshot.kill_switch and book.snapshot.reserved_loss == 13
+    assert book.settle("a", T, P.entry, 3) == -3
+    assert book.marked_snapshot == book.snapshot == replace(S, equity=9997, free_margin=9997, kill_switch=True)
+
+
 def test_post_loss_sizing_ceiling_applies_to_reservations_and_pending_fills():
     book = ReservationBook(S, L)
     series = ('X', 'SIM')

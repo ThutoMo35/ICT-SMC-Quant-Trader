@@ -32,6 +32,7 @@ class ReservationBook:
         self._account_source = account_source
         self._reconciling = False
         self._marks = {}
+        self._fill_costs = {}
         self._marked_peak = snapshot.peak_equity
         # An already-losing initial snapshot without a restored history cannot
         # establish a safe post-loss sizing ceiling. Fail closed for new risk.
@@ -137,11 +138,12 @@ class ReservationBook:
     def mark(self, order_id, now, price, cost):
         with self._lock:
             p = self._require(order_id, "filled")
+            _, entry_cost = self._fill_costs[order_id]
             units = p.quantity * p.multiplier * p.fx_to_account
             delta = (price - p.entry) * units
             net = (delta if p.side == "buy" else -delta) - cost
             if not (isfinite(price) and price > 0 and isfinite(net)
-                    and 0 <= cost <= p.cost_and_gap_reserve
+                    and entry_cost <= cost <= p.cost_and_gap_reserve
                     and (price > p.stop if p.side == "buy" else price < p.stop)):
                 self.halt()
                 raise ValueError("invalid open position mark")
@@ -228,29 +230,39 @@ class ReservationBook:
             self._snapshot = _allocate(self._snapshot, p, -1)
             self._orders[order_id] = (p, state)
 
-    def fill(self, order_id, now, price):
+    def fill(self, order_id, now, price, *, entry_cost=0.0):
         """Reprice and reauthorize atomically, excluding only this reservation."""
         with self._lock:
             p = self._require(order_id, "pending")
+            if type(entry_cost) not in (int, float) or not isfinite(entry_cost) or entry_cost < 0:
+                raise ValueError("invalid entry cost")
             self._advance(now)
             base = _allocate(self._snapshot, p, -1)
+            # The buffer already covers costs up to its amount. Hold any
+            # overrun as well, but charge actual fees only at settlement.
             actual = replace(p, entry=price,
+                             cost_and_gap_reserve=max(p.cost_and_gap_reserve, entry_cost),
                              required_margin=p.required_margin * max(1.0, price / p.entry))
-            reasons = self._authorize(actual, base, now, self._series[order_id])
+            # A paid fee consumes margin now. After acceptance the open mark
+            # carries that debit until settlement replaces it with realized P&L.
+            check = replace(actual, required_margin=actual.required_margin + entry_cost) if entry_cost else actual
+            reasons = self._authorize(check, base, now, self._series[order_id])
             if reasons:
                 self._snapshot = base
                 self._orders[order_id] = (p, "cancelled")
                 return reasons
             self._snapshot = _allocate(base, actual, 1)
             self._orders[order_id] = (actual, "filled")
-            self._marks[order_id] = (now, 0.0, 0.0)
+            self._fill_costs[order_id] = (p.cost_and_gap_reserve, entry_cost)
+            self._marks[order_id] = (now, -entry_cost, 0.0)
             return ()
 
     def settle(self, order_id, now, price, cost=0.0):
-        """Realize the full exit once. The risk buffer is not a fee."""
+        """Realize the full exit once. Total cost includes any observed entry fee."""
         with self._lock:
             p = self._require(order_id, "filled")
-            if not (isfinite(price) and price > 0 and isfinite(cost) and cost >= 0):
+            budget, entry_cost = self._fill_costs[order_id]
+            if not (isfinite(price) and price > 0 and isfinite(cost) and cost >= entry_cost):
                 raise ValueError("invalid settlement")
             direction = 1 if p.side == "buy" else -1
             net = direction * (price - p.entry) * (p.quantity * p.multiplier * p.fx_to_account) - cost
@@ -265,9 +277,11 @@ class ReservationBook:
                                      peak_equity=max(base.peak_equity, equity),
                                      healthy=base.healthy and equity > 0 and margin >= 0)
             del self._marks[order_id]
+            del self._fill_costs[order_id]
             self._orders[order_id] = (p, "closed")
             if net < 0:
-                risk, notional = _sizing(p)
+                # A fee overrun cannot increase the next trade's sizing ceiling.
+                risk, notional = _sizing(replace(p, cost_and_gap_reserve=budget))
                 previous = self._loss_ceiling or (risk, notional)
                 self._loss_ceiling = (min(previous[0], risk), min(previous[1], notional))
                 key = self._series[order_id]
