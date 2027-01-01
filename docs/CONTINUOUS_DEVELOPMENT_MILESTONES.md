@@ -3149,3 +3149,39 @@ Strict full suite: 2,365 passed, five skipped, 18 warnings. Port
 preflight, compileall, pip check and wheel build passed. Wheel SHA256
 `f23fd658af8c16f40f3cfdfcf8dbece82dc055db2aa196fea58b50b138319613`.
 F88 awaits exact hosted CI on the draft.
+
+### F89 — v0.3.95: terminal discover CLI receipt and failure boundary
+
+F88 v0.3.94 exact hosted all four passed: research 53199839686,
+historical APEX integration 53199839698, Windows installer 53199839716,
+quarantined media audit 53199839708.
+
+Reproduced unhandled OS/runtime exceptions and interruption in the public
+`discover` dispatch, together with malformed, nonfinite, contradictory
+or falsely authorizing local inventory and native hint receipts. Validate
+the existing bounded terminal projection before requesting the native
+hint; require UTC observation, exact non-authorizing fields, unique PID
+and installed-path identities, consistent running/installed state,
+matching local executable names/paths and unverified account identity.
+Multiple legitimate running instances on one executable remain recognized.
+The optional native MT5 server hint retains its local/unattested status,
+with no verified broker identity. A malformed receipt or unexpected error
+returns a sanitized empty JSON unavailable response and exit 4, without
+mutating the original inventory. Expected observed, partial, unavailable
+and unsupported-host outcomes retain their previous wire and exit
+semantics. Unsupported hosts cannot claim a native heartbeat.
+
+Exact parent: 66 failed, 9 passed. Candidate: 75 new cases pass;
+360 focused cases passed, one Windows-only skipped. Actual Linux CLI
+reports unsupported_host and no execution authority. No terminal launch,
+account/keychain access, broker connection, order submission or risk
+control change. No change to HTTP inventory, provider interfaces, or
+frozen forward scanner. Actual Windows inventory and native heartbeat
+evidence on the operator's machine remain pending. F36's post-storage
+adapter and handshake service construction boundary remains a candidate
+for independent reproduction, not a verified fix.
+
+Strict full suite: 2,440 passed, five skipped, 18 warnings. Port
+preflight, compileall, pip check and wheel build passed. Wheel SHA256
+`9acbb809d7441e708d60898166eed4ad2c1ee4a5266559e3b00114109dc72e1d`.
+F89 awaits exact hosted CI on the draft.

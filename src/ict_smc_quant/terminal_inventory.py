@@ -17,6 +17,7 @@ import time
 
 _MAX_ROWS = 128
 _NAMES = {"terminal.exe", "terminal64.exe"}
+INVENTORY_SCOPE = "running_known_executable_names_and_local_install_hints"
 _QUERY = r"""
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
@@ -138,7 +139,7 @@ def discover_terminals(*, windows=None, runner=None):
     runner = subprocess.run if runner is None else runner
     result=dict(status="unsupported_host",terminals=[],execution_authorized=False,
                 observed_at=datetime.now(timezone.utc).isoformat(),
-                scope="running_known_executable_names_and_local_install_hints")
+                scope=INVENTORY_SCOPE)
     if not windows:
         return result
     try:
@@ -155,6 +156,82 @@ def discover_terminals(*, windows=None, runner=None):
     except (OSError,subprocess.SubprocessError,ValueError,TypeError,KeyError,UnicodeError):
         result.update(status="unavailable",terminals=[])
     return result
+
+
+def validate_inventory_receipt(result):
+    """Validate the typed local projection before a CLI exposes it.
+
+    Paths and publisher labels remain hints, not authenticated identity.
+    A process ID is unique, but multiple running instances may share a path.
+    """
+    if (type(result) is not dict
+            or set(result) != {"status", "terminals", "execution_authorized",
+                               "observed_at", "scope"}
+            or result["execution_authorized"] is not False
+            or result["scope"] != INVENTORY_SCOPE
+            or result["status"] not in ("observed", "partial", "unavailable", "unsupported_host")
+            or type(result["observed_at"]) is not str
+            or len(result["observed_at"]) > 64):
+        raise ValueError("invalid inventory receipt")
+    observed = datetime.fromisoformat(result["observed_at"])
+    if observed.tzinfo is None or observed.utcoffset() != timezone.utc.utcoffset(observed):
+        raise ValueError("inventory timestamp must be UTC")
+    rows = result["terminals"]
+    if (type(rows) is not list or len(rows) > _MAX_ROWS
+            or (result["status"] in ("unavailable", "unsupported_host") and rows)):
+        raise ValueError("invalid inventory collection")
+    pids, running_paths, installed_paths = set(), set(), set()
+    for row in rows:
+        if (type(row) is not dict
+                or set(row) != {"platform", "state", "pid", "executable_path",
+                                "executable_name", "platform_evidence", "publisher_label",
+                                "broker_name", "account_mode", "execution_authorized"}
+                or row["execution_authorized"] is not False
+                or row["broker_name"] is not None or row["account_mode"] != "unknown"
+                or row["platform"] not in ("MT4", "MT5", "unknown")
+                or row["platform_evidence"] != ("unverified" if row["platform"] == "unknown"
+                                                else "file_version_metadata")):
+            raise ValueError("invalid terminal record")
+        name = _text(row["executable_name"])
+        path = _path(row["executable_path"])
+        if (not name or name != row["executable_name"] or name.casefold() not in _NAMES
+                or path != row["executable_path"]
+                or (path and ntpath.basename(path).casefold() != name.casefold())
+                or _text(row["publisher_label"]) != row["publisher_label"]):
+            raise ValueError("invalid terminal metadata")
+        pid = row["pid"]
+        if row["state"] == "running":
+            if type(pid) is not int or not 0 < pid < 2**32 or pid in pids:
+                raise ValueError("invalid running process")
+            pids.add(pid)
+            if path:
+                running_paths.add(path.casefold())
+        else:
+            expected = ("installed_running_unknown" if result["status"] == "partial"
+                        else "installed_not_running")
+            if (row["state"] != expected or pid is not None or not path
+                    or path.casefold() in installed_paths):
+                raise ValueError("invalid installed candidate")
+            installed_paths.add(path.casefold())
+    if running_paths & installed_paths:
+        raise ValueError("ambiguous running/installed candidate")
+
+
+def validate_native_hint_receipt(hint):
+    """A native server hint cannot assert a verified account or order access."""
+    if hint is None:
+        return
+    if (type(hint) is not dict
+            or set(hint) != {"platform", "server_name", "broker_name", "account_mode",
+                             "evidence", "instance_pid", "execution_authorized"}
+            or hint["platform"] != "MT5" or hint["broker_name"] is not None
+            or hint["account_mode"] != "demo_reported"
+            or hint["evidence"] != "local_native_heartbeat_unattested"
+            or hint["instance_pid"] is not None
+            or hint["execution_authorized"] is not False
+            or not _text(hint["server_name"])
+            or _text(hint["server_name"]) != hint["server_name"]):
+        raise ValueError("invalid native server hint")
 
 
 def project_broker_observations(snapshots, *, now=None):

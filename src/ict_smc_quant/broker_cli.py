@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+from datetime import datetime, timezone
 from getpass import GetPassWarning, getpass
 import warnings
 from hashlib import sha256
@@ -347,10 +348,28 @@ def main() -> None:
     if args.command == "provider-key-discover":
         raise SystemExit(discover_provider_interactive())
     if args.command == "discover":
-        from .terminal_inventory import discover_terminals,native_server_hint
-        result = discover_terminals()
-        result["native_server_hint"] = native_server_hint()
-        print(json.dumps(result, indent=2, allow_nan=False))
+        try:
+            from .terminal_inventory import (
+                discover_terminals, native_server_hint, validate_inventory_receipt,
+                validate_native_hint_receipt,
+            )
+            result = discover_terminals()
+            validate_inventory_receipt(result)
+            hint = native_server_hint()
+            validate_native_hint_receipt(hint)
+            if result["status"] == "unsupported_host" and hint is not None:
+                raise ValueError("native hint on unsupported host")
+            encoded = json.dumps(dict(result, native_server_hint=hint), indent=2, allow_nan=False)
+        except (Exception, KeyboardInterrupt):
+            # Supply a safe machine-readable failure, never partial metadata,
+            # arbitrary OS/SDK errors or a claim of broker/order authority.
+            print(json.dumps(dict(status="unavailable", terminals=[],
+                                  execution_authorized=False,
+                                  observed_at=datetime.now(timezone.utc).isoformat(),
+                                  scope="running_known_executable_names_and_local_install_hints",
+                                  native_server_hint=None), indent=2, allow_nan=False))
+            raise SystemExit(4) from None
+        print(encoded)
         return
     if args.command.startswith("native-market-"):
         from .native_mt5_probe import common_directory
