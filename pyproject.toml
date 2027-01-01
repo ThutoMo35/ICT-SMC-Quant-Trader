@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ict-smc-quant-trader"
-version = "0.3.92"
+version = "0.3.93"
 description = "Adaptive AI-powered quantitative trading and financial intelligence system"
 requires-python = ">=3.11"
 dependencies = ["tzdata>=2025.2"]
@@ -27,6 +27,7 @@ orchestration = ["langchain[mcp]>=1.4.0", "langgraph>=1.0"]
 ict-smc-broker = "ict_smc_quant.broker_cli:main"
 
 ict-smc-broker-manager = "ict_smc_quant.broker_manager:serve"
+ict-smc-issue28 = "ict_smc_quant.issue28_runner:main"
 
 [tool.setuptools.package-data]
 ict_smc_quant = ["broker_manager.html", "resources/walk_forward/*.csv", "resources/strategy_catalogue*.json", "resources/selection_bias_audit.json", "resources/learning_family_audit.json", "resources/ICTSMC_NativeProbe.mq5", "resources/ICTSMC_NativeRiskProbe.mq5", "resources/NativeCheckBody.mqh", "resources/NativeAdaptiveBody.mqh", "resources/NativeAdaptiveServiceLoop.mqh", "resources/NativeMarketSnapshot.mqh", "resources/validation_summary.json"]

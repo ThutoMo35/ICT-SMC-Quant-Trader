@@ -268,16 +268,30 @@ def _validate_outcome(row, body, ack):
 
 class Issue28Ledger:
     """Dedicated append-only local SQLite ledger; no link to other cohorts."""
-    def __init__(self,path,*,fixture=False):
-        if type(fixture) is not bool:
-            raise ValueError("invalid fixture mode")
+    def __init__(self,path,*,fixture=False,read_only=False):
+        if type(fixture) is not bool or type(read_only) is not bool:
+            raise ValueError("invalid fixture or read-only mode")
         self.fixture=fixture
+        self.read_only=read_only
         self.cohort=FIXTURE_COHORT if fixture else LIVE_COHORT
         path=Path(path).expanduser().absolute()
         if (path.name!=(FIXTURE_DB if fixture else LIVE_DB) or path.resolve()!=path
                 or not path.parent.is_dir()):
             raise ValueError("dedicated issue28 database path required")
         self.path=path
+        if read_only:
+            if not path.is_file():
+                raise ValueError("existing issue28 database required")
+            with self._transaction(read_only=True) as db:
+                app=db.execute("PRAGMA application_id").fetchone()[0]
+                schema=db.execute("PRAGMA user_version").fetchone()[0]
+                objects={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'")}
+                tables={"cohort","observations","confirmations","outcomes"}
+                triggers={f"{table}_no_{op}" for table in tables for op in ("update","delete")}
+                if (app!=APP_ID or schema!=1 or not (tables|triggers)<=objects
+                        or [r[0] for r in db.execute("SELECT name FROM cohort")]!=[self.cohort]):
+                    raise ValueError("unrecognized or damaged issue28 read-only cohort")
+            return
         with self._transaction() as db:
             app=db.execute("PRAGMA application_id").fetchone()[0]
             objects={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'")}
@@ -307,7 +321,10 @@ class Issue28Ledger:
 
     @contextmanager
     def _transaction(self, *, read_only=False):
-        db=sqlite3.connect(self.path,timeout=5,isolation_level=None)
+        if self.read_only and not read_only:
+            raise ValueError("read-only issue28 ledger cannot write")
+        db=sqlite3.connect(self.path.as_uri()+"?mode=ro" if read_only else self.path,
+                           uri=read_only,timeout=5,isolation_level=None)
         try:
             db.row_factory=sqlite3.Row
             db.execute("PRAGMA synchronous=FULL")

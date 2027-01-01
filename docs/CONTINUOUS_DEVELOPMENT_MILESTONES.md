@@ -3052,3 +3052,66 @@ Wheel SHA256 `6f78e53097537089e3fcf2624cdf17536577ea9fc43a2880a75641c805407163`.
 No actual prospective observation, broker operations or risk-policy
 changes. Actual provider capture and separate cohort CLI remain next
 after verification. Protected existing observation cohorts unchanged.
+
+### F86 — v0.3.93: external public candle capture to isolated paper-testing CLI
+
+F86a v0.3.92 exact hosted research, quarantined-media, installer and
+historically named APEX Windows workflows all passed (53177659556,
+53177659494, 53177659490, 53177659580).
+
+The new `ict-smc-issue28` entrypoint accepts only a bounded regular
+JSON file containing the exact BTCUSDT USD-M 15m public response,
+100 raw rows and the actual caller receipt timestamp. The external
+read-only Binance connector remains the caller; no credential, private
+endpoint or order interface is introduced. The envelope has exactly
+`symbol`, `venue`, `interval`, `received_ms`, and `rows`. Capture
+the actual UTC millisecond receipt time immediately on response, not
+the requested candle time. No clock override or fixture mode is
+exposed through the CLI. The 15-second transport age and exact latest
+completed candle rules remain unchanged.
+
+Commands (the state directory is an existing dedicated directory;
+do not point it at any protected earlier ledger):
+
+- `ict-smc-issue28 validate-input --input receipt.json`: validation
+  only, no scanner, database or observation.
+- `ict-smc-issue28 cycle --input receipt.json --state-dir <dedicated-dir>`:
+  only after separate commissioning. Validate first, settle prior
+  confirmed candidate first, then observe with actual local clock.
+  Duplicate, abstention, missed and pending statuses remain explicit.
+  If settlement fails, do not observe. If observation fails after
+  settlement, return the known settlement result and indicate review
+  of the ledger; do not pretend earlier receipt was rolled back.
+- `ict-smc-issue28 report --state-dir <dedicated-dir>`: opens the
+  existing scoped SQLite database read-only (mode=ro), refuses
+  missing/corrupt/old schema, verifies receipts without migration,
+  reports per-status counts and confirmed scored mean net log bps
+  and positive-rate fractions at 0/6/12bps. Undefined metrics (no
+  score) are null. Cumulative duplicate count is null because
+  duplicates never write records. No account PnL or realized fills.
+
+Exact real public receipt: 2027-01-01 19:07:35.702 UTC, CLI validated
+19:07:36.108 UTC; 100 raw, 99 eligible closed; final eligible open
+2027-01-01 18:45 UTC. Receipt SHA256
+`9da69f96a48d34c3d51ee17a18bc8932b3d71bc0141bbb96cf9f9c4b57a0c4e2`
+and parsed content SHA256
+`eccd9177e5b0978ce6dda3878049d7d9da6e21f742bf5fe3853b81d7434198af`.
+Local caller receipt and provider identity remain unattested. The
+same input was subsequently rejected as stale. The dry-run never
+executed the scanner, created a prospective database, issued or
+scored a candidate; never reuse this already-viewed receipt for a
+prospective cycle. No private data, actual broker operation, or
+change to the scanner, governor or protective controls.
+
+The ledger source hash necessarily changes for read-only opening
+support before commissioning; no existing real cohort was created
+in F84–F86. Fixture records are confined to disposable tests. Prior
+mirror and separate protected daily benchmark remain unchanged.
+32 new exact-parent failures (missing capability), all 32 pass;
+98 focused including frozen reproduction and isolated ledger fixtures.
+Strict full suite: 2,309 passed, five skipped, 18 warnings. Port
+preflight, compileall, pip check, installed command help and wheel
+build passed. Wheel SHA256
+`a99081c4a3e3aced56279898f9442ec9a729ddab969758db6edc3cc22fe0c1a5`.
+F86 awaits exact hosted CI; only after that gate may a distinct
+fresh BTC M15 commissioning receipt be obtained and recorded.
