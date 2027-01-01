@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import ApexOrb from "./ApexOrb";
+import { ORB_STAGE_PX, orbRenderDpr } from "@/lib/orb-render-budget";
 import "./apex-orb.css";
 
 // three/fiber must never SSR
@@ -12,14 +13,15 @@ const ApexCore3D = dynamic(() => import("./ApexCore3D"), { ssr: false });
 // natural 900×520 and the particle canvas gets ~900px of height, so the awake
 // ball (~166px) fills the R=155 ring exactly like in the app. The whole stage
 // scales down to fit whatever container the hero gives it.
-const STAGE_W = 900;
-const STAGE_H = 900;
+const STAGE_W = ORB_STAGE_PX;
+const STAGE_H = ORB_STAGE_PX;
 
 export type OrbState = "idle" | "thinking" | "speaking";
 
 export default function ApexHeroOrb({ state: controlled, onStateChange, interactive = true, motionEnabled = false }: { state?: OrbState; onStateChange?: (s: OrbState) => void; interactive?: boolean; motionEnabled?: boolean } = {}) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.6);
+  const [deviceDpr, setDeviceDpr] = useState(1);
   const [inner, setInner] = useState<OrbState>("idle");
   const state = controlled ?? inner;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -40,6 +42,26 @@ export default function ApexHeroOrb({ state: controlled, onStateChange, interact
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  // Device pixel density can change without a layout resize (monitor/zoom).
+  // Re-arm the resolution query to observe successive changes, no polling.
+  useEffect(() => {
+    if (!motionEnabled) return;
+    let query: MediaQueryList | undefined;
+    const updateDensity = () => {
+      query?.removeEventListener("change", updateDensity);
+      const density = window.devicePixelRatio;
+      setDeviceDpr(density);
+      query = window.matchMedia(`(resolution: ${density}dppx)`);
+      query.addEventListener("change", updateDensity);
+    };
+    updateDensity();
+    window.addEventListener("resize", updateDensity);
+    return () => {
+      window.removeEventListener("resize", updateDensity);
+      query?.removeEventListener("change", updateDensity);
+    };
+  }, [motionEnabled]);
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
@@ -85,7 +107,7 @@ export default function ApexHeroOrb({ state: controlled, onStateChange, interact
         </div>
         {/* cyan particle core - contained to this stage instead of full-screen.
             Skipped entirely when workstation motion is paused (static ring remains). */}
-        {motionEnabled && <ApexCore3D state={state} variant="particles" contained onClick={undefined} />}
+        {motionEnabled && <ApexCore3D state={state} variant="particles" contained renderDpr={orbRenderDpr(scale, deviceDpr)} observedDensity={deviceDpr} onDensityChange={setDeviceDpr} onClick={undefined} />}
       </div>
     </div>
   );

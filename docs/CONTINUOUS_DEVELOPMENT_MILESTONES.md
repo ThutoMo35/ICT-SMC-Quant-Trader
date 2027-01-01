@@ -2367,3 +2367,70 @@ Full Python 1,820 passed / 5 skipped / 18 warnings; compileall,
 pip check, wheel SHA256
 `10c31865875572b9d00b0af0ffe51717450330a9df642973e133524503846d50`.
 No dependency or API/risk/strategy change; hosted CI pending.
+
+### F72 / UI-A3b — bounded decorative framebuffer adaptation (v0.3.79)
+
+The existing R3F canvas used a [1, 1.5] DPR range and measured the
+transformed visual box, not the 900px layout dimensions. Actual
+parent production WebGL2 at 1440×900 CSS pixels had a 530.36px
+visible square, 530×530 backing pixels at device DPR1 and 795×795
+at DPR2. The former matches the display demand; the latter is
+below its 1060px physical-pixel demand. Do not multiply the stage
+scale twice or treat the 900px layout width as displayed width.
+
+For the contained decorative orb only, measure untransformed layout
+size (R3F resize offsetSize), and derive a numeric renderer DPR
+from scale × device DPR × stage size, rounded down and bounded to
+90–840 backing pixels per dimension. The 840px cap preserves the
+former theoretical maximum for the actual Command Center shell
+(560px maximum network height, 60% core height, 540→900 stage
+conversion, 1.5 renderer DPR), not a universal GPU performance
+claim. Small stages get a proportionate buffer; high-density
+displays may get more detail within this single capped allocation.
+The SVG, text, controls and underlying API/risk state are not scaled
+or modified by this setting.
+
+Window resize and a rearmed resolution media query update density
+without a polling timer, following
+[MDN devicePixelRatio](https://developer.mozilla.org/en-US/docs/Web/API/Window/devicePixelRatio)
+and [R3F Canvas](https://r3f.docs.pmnd.rs/api/canvas).
+In actual Chromium CDP emulation a DPR-only change 1→2 changed the
+resolution match but emitted neither a media-query change nor
+resize, leaving the initial candidate buffer 530 until a one-pixel
+viewport resize delivered resize and updated it to 840. Retain
+that failure. The existing visible frame loop checks density at
+most twice per second and updates React only on a discrepancy
+with observed density. No new timer/frame loop; the existing
+Calm/reduced-motion/offscreen/hidden/context-loss lifecycle remains
+in force. No network/device telemetry or API writes.
+
+Actual production SwiftShader WebGL2 drawing buffer and canvas backing
+size matched all seven observations: 1440×900 DPR1/2/3 =
+530/840/840px sides; 1920×1080 DPR2 = 840px; 640×900
+DPR2/3 = 787/840px; return to 1440×900 DPR1 = 530px.
+All actual contexts remained non-lost; at 640px the CSS square
+was 393.75px, so DPR2 obtained its 787px physical-pixel budget
+without exceeding the capped 705,600 backing pixels. Reduced
+motion unmounted the canvas and controls remained accessible,
+with zero API writes/page errors. Test uses Chromium headless
+software rendering and CDP density emulation, not physical
+monitor, VRAM, frame-rate or multi-monitor qualification.
+Seven deterministic Node contracts passed; the new browser
+test is part of the existing Windows integration workflow.
+
+The remaining production browser suites passed unchanged: flock
+(constrained callback return 2,298ms within the original 8s gate),
+motion, viewport reflow, branding and all 19 cockpit/backend
+fixture flows. Immediately after browser teardown, the first
+strict Python run had three desktop port fixture bind failures
+(EADDRINUSE) before host code ran; 1,817 passed, 5 skipped.
+Do not attribute these to the renderer or suppress the failures.
+After the ports released, unchanged local preflight and all 12
+desktop-port tests passed. Full strict rerun in a separate clean
+command is required before publication.
+
+Clean full rerun: 1,820 passed, 5 skipped, 18 warnings; compileall,
+pip check and wheel build passed. Wheel SHA256
+`4bce45e3236795c44fd16b3a9c1f5906c769755e6e9765ea2092ceccc0f6edfe`.
+No dependencies, lockfiles, strategy/risk/authorization, broker
+or deployment change. Hosted exact-head CI pending.

@@ -116,7 +116,7 @@ function Equalizer() {
   )
 }
 
-function Core({ state, variant, corner = false, bigDock = false }) {
+function Core({ state, variant, corner = false, bigDock = false, observedDensity, onDensityChange }) {
   const group = useRef()
   const points = useRef()
   const spreadRef = useRef(0)
@@ -165,7 +165,21 @@ function Core({ state, variant, corner = false, bigDock = false }) {
   const calmStartRef = useRef(0)
   const calmCarryRef = useRef(0)
 
+  const densityProbe = useRef(-Infinity)
   useFrame((frame, dt) => {
+    // Some browser environments change DPR without dispatching either a
+    // resolution-query or resize event. Check at most twice a second within
+    // this existing visible frame loop; never start a timer or render loop.
+    if (onDensityChange) {
+      const now = performance.now()
+      if (now - densityProbe.current >= 500) {
+        densityProbe.current = now
+        const density = window.devicePixelRatio
+        if (Number.isFinite(density) && density > 0 && density !== observedDensity) {
+          onDensityChange(density)
+        }
+      }
+    }
     // [perf] Tier B Step 1: while a reply streams / Apex speaks, halve the per-frame particle work (skip
     // every other frame) so the main thread stops starving the WS audio-delivery queue. Two guards keep
     // the throttle from reading as a FROZEN orb (Ruben saw the ball stop mid-way through long replies):
@@ -421,7 +435,8 @@ function Core({ state, variant, corner = false, bigDock = false }) {
   )
 }
 
-export default function ApexCore3D({ state = 'idle', variant = 'geodesic', onClick, corner = false, bigDock = false, contained = false }) {
+/** @param {{state?: string, variant?: string, onClick?: React.MouseEventHandler<HTMLDivElement>, corner?: boolean, bigDock?: boolean, contained?: boolean, renderDpr?: number | null, observedDensity?: number, onDensityChange?: (density: number) => void}} props */
+export default function ApexCore3D({ state = 'idle', variant = 'geodesic', onClick, corner = false, bigDock = false, contained = false, renderDpr = null, observedDensity, onDensityChange }) {
   const st = normalizeState(state)
   const label = st === 'processing' ? 'Processing' : st === 'listening' ? 'Listening' : st === 'speaking' ? 'Speaking' : 'Standby'
   const [bgIdx, setBgIdx] = useState(2) // Grid default
@@ -448,7 +463,10 @@ export default function ApexCore3D({ state = 'idle', variant = 'geodesic', onCli
       <OrbBoundary>
       <Canvas
         camera={{ position: [0, 0, 4.8], fov: 50 }}
-        dpr={[1, 1.5]}
+        // The contained stage is transformed in CSS. Measure layout dimensions
+        // here so the explicit DPR already accounts for that scale exactly once.
+        resize={renderDpr == null ? undefined : { offsetSize: true }}
+        dpr={renderDpr ?? [1, 1.5]}
         gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
         style={{ background: 'transparent', pointerEvents: 'none' }}
         onCreated={({ gl, setFrameloop }) => {
@@ -468,7 +486,7 @@ export default function ApexCore3D({ state = 'idle', variant = 'geodesic', onCli
         }}
       >{/* canvas must NOT capture pointers â€” it sat over the reasoning web and ate every agent click.
             The orb's stop-on-click is handled by the wrapper div (onClick), not the 3D scene. */}
-        <Core state={state} variant={variant} corner={corner} bigDock={bigDock} />
+        <Core state={state} variant={variant} corner={corner} bigDock={bigDock} observedDensity={observedDensity} onDensityChange={onDensityChange} />
         <EffectComposer>
           {/* Site copy — FINAL: everything else in this scene is byte-matched to the app
               (particle sizes, layers, blend modes). The one non-copyable difference is the

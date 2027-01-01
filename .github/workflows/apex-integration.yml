@@ -71,6 +71,8 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Command Center branding smoke test failed' }
             node frontend/tests/resolution-smoke.mjs
             if ($LASTEXITCODE -ne 0) { throw 'Command Center viewport reflow smoke test failed' }
+            node frontend/tests/render-budget-smoke.mjs
+            if ($LASTEXITCODE -ne 0) { throw 'Command Center render budget smoke test failed' }
             node frontend/tests/flock-smoke.mjs
             if ($LASTEXITCODE -ne 0) { throw 'Command Center anchored flock smoke test failed' }
           } finally {
