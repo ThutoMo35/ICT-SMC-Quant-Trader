@@ -113,7 +113,7 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
     const mk = (t, a = {}) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e }
     const defs = mk('defs')
     defs.innerHTML = '<filter id="rw-glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="rw-soft" x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="9"/></filter><filter id="rw-line" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
-    const flockG=mk('g',{'data-flock':'','aria-hidden':'true','pointer-events':'none'})
+    const flockG=mk('g',{'data-flock':'','data-flock-state':'anchored','aria-hidden':'true','pointer-events':'none'})
     const ringsG = mk('g'), pcbG = mk('g'), fillG = mk('g'), meshG = mk('g'), spokesG = mk('g'), pulsesG = mk('g'), nodesG = mk('g'), coreG = mk('g')
     svg.append(defs, pcbG, ringsG, fillG, meshG, spokesG, flockG, pulsesG, nodesG, coreG)
     // Soft glow on the connective tissue (lines/traces) so the whole web shimmers (ref look). Text
@@ -321,7 +321,8 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
     let raf = 0, last = performance.now(), phase = 0
     const loop = (t) => {
       if (!running) return
-      const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t
+      const elapsed = Math.max(0, (t - last) / 1000); last = t
+      const dt = Math.min(0.05, elapsed)
       const lvl = LEVEL[stateRef.current] ?? 0.4
       const awake = stateRef.current !== 'standby'
       // One phase clock that runs FASTER when Apex is awake — drives all the glow/pulsing, so the
@@ -345,10 +346,14 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
       // particles with bounded anchored decoration. Actual receipt-driven
       // trace particles remain separate and are never spawned by the cursor.
       if(mode==='full'&&flock.length&&(awake||pointer||flock.some((a,i)=>a!==flockStart[i]))){
-        const next=advanceAnchoredFlock(flock,dt,{pointer,active:awake,phase})
+        const next=advanceAnchoredFlock(flock,elapsed,{pointer,active:awake,phase})
         // Use the original objects once settled, eliminating idle writes.
         paintFlock(next.map((a,i)=>a.x===a.homeX&&a.y===a.homeY&&a.vx===0&&a.vy===0?flockStart[i]:a))
       }
+      // Local diagnostic state changes only when engagement/return changes.
+      // Never expose pointer coordinates, market values, or task contents.
+      const flockState=awake?'task_active':pointer?'pointer_active':flock.some((a,i)=>a!==flockStart[i])?'returning':'anchored'
+      if(mode==='full'&&flock.length&&flockG.getAttribute('data-flock-state')!==flockState)flockG.setAttribute('data-flock-state',flockState)
       for (let i = live.length - 1; i >= 0; i--) {
         const p = live[i], pr = (t - p.born) / 620
         if (pr >= 1) { p.el.remove(); live.splice(i, 1); continue }
@@ -362,6 +367,7 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
       running = false; cancelAnimationFrame(raf); raf = 0
       timers.forEach(clearTimeout); timers.clear(); live.length = 0; pulsesG.replaceChildren()
       pointer=null;paintFlock(flockStart)
+      flockG.setAttribute('data-flock-state','anchored')
     }
     apiRef.current.fire = (ids) => {
       latestIds = ids

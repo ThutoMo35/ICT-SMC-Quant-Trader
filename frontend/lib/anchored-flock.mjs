@@ -1,7 +1,7 @@
 // Presentation-only adaptation of Reynolds' separation, alignment and cohesion.
 // https://www.red3d.com/cwr/boids/ — no model, market-data or order semantics.
-export const FLOCK_LIMITS=Object.freeze({groups:3,perGroup:4,maxOffset:8,maxSpeed:18,maxDt:0.05,neighborRadius:26,separationRadius:9});
-const {groups,perGroup,maxOffset,maxSpeed,maxDt,neighborRadius,separationRadius}=FLOCK_LIMITS;
+export const FLOCK_LIMITS=Object.freeze({groups:3,perGroup:4,maxOffset:8,maxSpeed:18,maxDt:0.05,maxReturnDt:0.25,neighborRadius:26,separationRadius:9});
+const {groups,perGroup,maxOffset,maxSpeed,maxDt,maxReturnDt,neighborRadius,separationRadius}=FLOCK_LIMITS;
 const cap=(x,y,max)=>{const d=Math.hypot(x,y);return d>max?[x*max/d,y*max/d]:[x,y]};
 
 export function createAnchoredFlock(nodes,ax,ay){
@@ -20,9 +20,19 @@ export function createAnchoredFlock(nodes,ax,ay){
 }
 
 export function advanceAnchoredFlock(agents,elapsed,{pointer=null,active=false,phase=0}={}){
- const dt=Number.isFinite(elapsed)?Math.max(0,Math.min(maxDt,elapsed)):0;
- if(!dt)return agents;
  const engaged=active||!!pointer;
+ const dt=Number.isFinite(elapsed)?Math.max(0,Math.min(engaged?maxDt:maxReturnDt,elapsed)):0;
+ if(!dt)return agents;
+ // Under slow rendering, the old single-step 50ms cap discarded most of
+ // the time spent returning home. Advance an idle return by bounded stable
+ // substeps, painting once per actual frame. Engaged motion still discards
+ // long gaps, and lifecycle stop still resets immediately.
+ if(!engaged&&dt>maxDt){
+  const steps=Math.ceil(dt/maxDt),step=dt/steps;
+  let next=agents;
+  for(let i=0;i<steps;i++)next=advanceAnchoredFlock(next,step);
+  return next;
+ }
  return agents.map(a=>{
   if(!engaged&&a.x===a.homeX&&a.y===a.homeY&&a.vx===0&&a.vy===0)return a;
   let fx=(engaged?7:18)*(a.homeX-a.x),fy=(engaged?7:18)*(a.homeY-a.y);

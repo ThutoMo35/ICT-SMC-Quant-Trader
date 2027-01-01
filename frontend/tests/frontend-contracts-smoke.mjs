@@ -72,3 +72,23 @@ test("neighbor separation, alignment and cohesion steer locally; pointer is a vi
  assert.equal(run(agent(0,0),agent(40,6)).vx,0,"outside neighbor radius");
  assert.ok(advanceAnchoredFlock([agent(0,0)],.05,{pointer:{x:20,y:0}})[0].vx>0);
 });
+
+test("idle flock returns inside the existing eight-second bound even at a constrained 2.5fps",()=>{
+ const initial=createAnchoredFlock(nodes,340,240);
+ let a=initial;
+ for(let i=0;i<180;i++)a=advanceAnchoredFlock(a,1/60,{pointer:{x:initial[0].x+35,y:initial[0].y}});
+ assert.notDeepEqual(a,initial);
+ assert.deepEqual(advanceAnchoredFlock(a,900),advanceAnchoredFlock(a,FLOCK_LIMITS.maxReturnDt));
+ assert.deepEqual(advanceAnchoredFlock(a,NaN),a);
+ for(let i=0;i<20;i++){
+  const previous=a;
+  a=advanceAnchoredFlock(a,.4);
+  for(let j=0;j<a.length;j++){
+   const p=a[j];
+   assert.ok(Math.hypot(p.x-p.homeX,p.y-p.homeY)<=FLOCK_LIMITS.maxOffset+1e-9);
+   assert.ok(Math.hypot(p.vx,p.vy)<=FLOCK_LIMITS.maxSpeed+1e-9);
+   assert.ok(Math.hypot(p.x-previous[j].x,p.y-previous[j].y)<=FLOCK_LIMITS.maxSpeed*.4+.08);
+  }
+ }
+ assert.deepEqual(a,initial,"discarded idle wall time leaves the return incomplete");
+});

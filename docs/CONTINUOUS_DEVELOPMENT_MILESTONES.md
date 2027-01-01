@@ -2318,3 +2318,52 @@ focused tests, 1,820 strict full tests passed / 5 skipped / 18 warnings.
 Compileall, pip check and wheel build passed, SHA256
 `a7ebdb4cbe67bc3888380fb65657832eebeee305e4e08a8ebc42c90a83c44285`.
 No dependencies or execution routes changed; hosted CI pending.
+
+### F62a recovery / F71 — bounded flock return under low frame cadence (v0.3.78)
+
+F70 exact `5a79ee177b543d4100a1811013ae961b38ff2d1c` passed all four
+hosted checks (43 verified engineering submilestones before this fix).
+Prior intermittent flock settle failures were retained rather than
+classified as resolved after an unchanged rerun.
+
+Reproduced the failure on the exact F70 parent production build:
+normal browser test passed; controlled 400ms native rAF callback
+delay during idle return caused the original **8-second** target-position
+assertion to time out (8,489ms wall including test overhead).
+Observed 34 callback intervals, median 433.316ms, max 999.960ms;
+one actual pointer-leave event, motion enabled. The pure 2.5fps
+contract also failed: after 20 x 400ms intervals the original code
+still displaced a particle by 0.163169 SVG units. Root mechanism:
+the existing 50ms integration cap discarded most elapsed time when
+returning home at low frame cadence.
+
+Keep the existing single frame loop and engaged-motion 50ms clamp.
+Only when pointer and task engagement are absent, integrate at most
+250ms of actual elapsed time in up to five equal steps of at most
+50ms, with the same spring, damping, speed/excursion limits and
+settle epsilon. Paint once per actual frame, not per substep. Large
+gaps remain bounded. The prior explicit Calm/reduced-motion/offscreen/
+hidden reset, trace integrity, fixed 19 hit targets, focus and
+backend authorization remain unchanged. Transition-only diagnostic
+attribute indicates anchored, returning, pointer-active or task-active;
+no coordinates, data content or external telemetry exposed.
+
+Exact same controlled candidate test: settled in **1,858ms**, 10
+callback intervals, median 416.698ms, max 433.330ms, one actual
+pointer-leave, enabled, anchored. Six Node contracts passed including
+deterministic constrained return, capped large/invalid elapsed and
+existing physics. Original 8s bound, no changes to its timeout or
+coordinate equality. Normal production flock passed. Native headless
+Chromium 158 test fixture artificially delays actual callbacks; these
+measurements do not establish hardware FPS, GPU throughput, device
+DPI accuracy or universal performance. Physical rendering remains a
+separate qualification gate.
+
+Production Next build/typecheck and strict ESLint passed. Actual
+serial loopback flock, motion, eight-width resolution, branding,
+all-19-cockpit command center suites passed, including no writes
+from presentation, focus, keyboard/touch and backend fixture tasks.
+Full Python 1,820 passed / 5 skipped / 18 warnings; compileall,
+pip check, wheel SHA256
+`10c31865875572b9d00b0af0ffe51717450330a9df642973e133524503846d50`.
+No dependency or API/risk/strategy change; hosted CI pending.
