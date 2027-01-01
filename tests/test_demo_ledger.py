@@ -313,3 +313,27 @@ def test_balance_change_during_capture_is_rejected_even_with_mutable_fixture():
     api.orders_get=mutate
     with pytest.raises(ValueError,match="balance changed"):
         receipt(api)
+
+
+def test_read_transaction_is_query_only_and_pins_committed_snapshot(tmp_path):
+    import sqlite3
+    from ict_smc_quant.telemetry import TelemetryStore
+
+    store = TelemetryStore(tmp_path / "telemetry.sqlite3")
+    ledger = DemoLedger(store.path)
+    r = receipt()
+    ledger.record(r)
+    with ledger._transaction(read_only=True) as reader:
+        assert reader.execute("PRAGMA query_only").fetchone()[0] == 1
+        sql = "SELECT COUNT(*) FROM demo_exposure_failures"
+        assert reader.execute(sql).fetchone()[0] == 0
+        # WAL permits a separate writer to commit during this projection,
+        # but the projection must not combine rows across commits.
+        ledger.record_failure(r["account_id"], now=NOW+timedelta(seconds=1))
+        assert reader.execute(sql).fetchone()[0] == 0
+        with pytest.raises(sqlite3.OperationalError, match="readonly"):
+            reader.execute("DELETE FROM demo_exposure_receipts")
+    assert ledger.status(r["account_id"], now=NOW+timedelta(seconds=2))["status"] == "observation_failed"
+    with ledger._transaction() as writer:
+        assert writer.execute("PRAGMA query_only").fetchone()[0] == 0
+        assert writer.execute("SELECT COUNT(*) FROM demo_exposure_receipts").fetchone()[0] == 1

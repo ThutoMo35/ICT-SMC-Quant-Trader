@@ -276,11 +276,17 @@ class DemoLedger:
             """)
 
     @contextmanager
-    def _transaction(self):
+    def _transaction(self, *, read_only=False):
         db = sqlite3.connect(self.path, timeout=10, isolation_level=None)
         try:
             db.row_factory = sqlite3.Row
-            db.execute("BEGIN IMMEDIATE")
+            if read_only:
+                # Status projection must observe a consistent committed snapshot,
+                # not contend for the writer lock held by broker diagnostics.
+                db.execute("PRAGMA query_only=ON")
+                db.execute("BEGIN")
+            else:
+                db.execute("BEGIN IMMEDIATE")
             yield db
             db.commit()
         except BaseException:
@@ -325,7 +331,7 @@ class DemoLedger:
     def status(self, account_id: str | None, *, now=None) -> dict:
         current = now or datetime.now(timezone.utc)
         _utc(current)
-        with self._transaction() as db:
+        with self._transaction(read_only=True) as db:
             row = db.execute("SELECT receipt_id, observed_at, body FROM demo_exposure_receipts WHERE account_id=? ORDER BY observed_at DESC LIMIT 1", (account_id,)).fetchone()
             failure = db.execute("SELECT observed_at, reason FROM demo_exposure_failures WHERE account_id=? ORDER BY observed_at DESC LIMIT 1", (account_id,)).fetchone()
         if failure and (row is None or failure["observed_at"] >= row["observed_at"]):
@@ -448,7 +454,7 @@ class DemoLedger:
     def account_risk_status(self, account_id: str | None, *, now=None) -> dict:
         current=now or datetime.now(timezone.utc);_utc(current)
         from .broker_account_risk import MAX_RISK_AGE
-        with self._transaction() as db:
+        with self._transaction(read_only=True) as db:
             row=db.execute("""SELECT r.*, i.stored_body_digest FROM demo_account_risk_receipts r LEFT JOIN demo_account_risk_integrity i USING(receipt_id) WHERE r.account_id=? ORDER BY r.observed_at DESC LIMIT 1""",(account_id,)).fetchone()
             latest=db.execute("SELECT receipt_id,observed_at FROM demo_exposure_receipts WHERE account_id=? ORDER BY observed_at DESC LIMIT 1",(account_id,)).fetchone()
             failure=db.execute("SELECT observed_at FROM demo_exposure_failures WHERE account_id=? ORDER BY observed_at DESC LIMIT 1",(account_id,)).fetchone()
@@ -497,7 +503,7 @@ class DemoLedger:
     def order_check_status(self, account_id: str | None, *, now=None) -> dict:
         """Historical receipt only. Do not infer current tradeability from it."""
         current=now or datetime.now(timezone.utc);_utc(current)
-        with self._transaction() as db:
+        with self._transaction(read_only=True) as db:
             row=db.execute("SELECT * FROM demo_order_check_receipts WHERE account_id=? ORDER BY observed_at DESC LIMIT 1",(account_id,)).fetchone()
             failure=db.execute("SELECT observed_at FROM demo_exposure_failures WHERE account_id=? ORDER BY observed_at DESC LIMIT 1",(account_id,)).fetchone()
             latest=db.execute("SELECT receipt_id FROM demo_exposure_receipts WHERE account_id=? ORDER BY observed_at DESC LIMIT 1",(account_id,)).fetchone()

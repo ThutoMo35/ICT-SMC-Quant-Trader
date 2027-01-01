@@ -2757,3 +2757,46 @@ discover/provider/pairing CLI prompts and profitability remain open.
 F78 exact v0.3.85 hosted all four workflows passed
 (53123761963, 53123761919, 53123761983, 53123761978). F79 awaits exact
 hosted CI.
+
+### F80 / F79a recovery — broker status reads under database contention (v0.3.87)
+
+The exact v0.3.86 Windows installer workflow (run 53129751848,
+job 164523341986) failed `test_failed_poll_is_not_current_but_retains_last_snapshot`
+on its first healthy HTTP read (two-second client timeout; server later
+aborted its response). It reported 2,125 passed, one failed and four
+skipped. Other three exact workflows succeeded. The ordinary failing test
+passed locally, so the exact Windows timing root cause is not proven.
+The failed job was rerun once without changing its tests or workflow.
+Exact v0.3.86 rerun job 164542686855 passed (2,126 passed, four
+skipped, 11 warnings; zero known default dependency vulnerabilities).
+All four required v0.3.86 workflows are now green. The independently
+reproduced contention defect is fixed below, not claimed as a proven
+explanation of the original Windows timing incident.
+
+Inspection revealed a related, independently reproducible blocking
+defect: the three demo receipt status readers started BEGIN IMMEDIATE
+transactions, unnecessarily acquiring SQLite's writer reservation even
+when the broker lock was busy. With a real WAL writer holding an
+uncommitted invalidation, the production HTTP handler timed out under
+the existing one-second busy-read budget on the exact parent.
+The new query-only transaction contract was also absent on the parent
+(two failed, 33 passed on the paired test files).
+
+Use a deferred, query-only read transaction for inventory, account-risk
+and order-check status. These reads retain a consistent committed
+SQLite snapshot for every projection. Existing write transactions
+continue to use BEGIN IMMEDIATE, with unchanged receipt validation and
+risk predicates. The HTTP test proves the busy response displays only
+committed evidence, invalidates freshness and never authorizes orders;
+the committed invalidation becomes visible on the next read. The direct
+test proves a concurrent WAL writer can commit without changing an
+already-established reader snapshot, and query-only rejects writes.
+
+Both new tests passed; 35 paired-file tests passed. Earlier expanded
+focused set (before adding the direct transaction test): 113 passed.
+Strict full regression: 2,127 passed, five skipped, 18 warnings. Port
+preflight, compileall, pip check and wheel build passed. Wheel SHA256:
+`5ef0e2829dd0afec0495defb5b23bcbc43436f2a9382800b69120625f02f5e57`.
+No timeout budget, test coverage or workflow gate weakened. No real
+terminal, order, governor or credential operations. Actual Windows
+commissioning and profitable forward results remain distinct gates.

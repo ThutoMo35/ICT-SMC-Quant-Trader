@@ -114,3 +114,39 @@ def test_busy_during_native_status_refresh(broker, monkeypatch):
         thread.join(timeout=10)
     assert results[0][0] == 200
     assert results[0][1]["mt5_latency"]["state"] == "healthy"
+
+
+def test_busy_status_reads_committed_evidence_while_sqlite_writer_holds_lock(broker):
+    """A busy native operation must not make the read-only UI wait on its SQL writer."""
+    import sqlite3
+    from datetime import datetime, timezone
+    from ict_smc_quant.telemetry import stable_account_id
+
+    state, api, request = broker
+    account = stable_account_id("MT5", state.mt5_config.server_name, state.mt5_config.login)
+    assert request("/api/status")[1]["mt5_latency"]["state"] == "healthy"
+    assert state.reconcile_demo()["fresh"]
+    stamp = datetime.now(timezone.utc).isoformat()
+    db = sqlite3.connect(state.telemetry.path, isolation_level=None)
+    try:
+        assert db.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
+        with state.mt5_lock:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("INSERT INTO demo_exposure_failures VALUES(?,?,?)",
+                       (account, stamp, "session_changed"))
+            try:
+                code, status = request("/api/status", timeout=1)
+                assert code == 200
+                assert status["mt5_latency"]["state"] == "busy"
+                assert status["demo_readiness"]["reconciliation"]["status"] == "observed"
+                assert not status["demo_readiness"]["reconciliation"]["fresh"]
+                assert not status["demo_readiness"]["checks"]["fresh_broker_heartbeat"]
+                assert not status["demo_readiness"]["demo_order_routing_enabled"]
+            finally:
+                db.commit()
+        code, status = request("/api/status")
+        assert code == 200
+        assert status["demo_readiness"]["reconciliation"]["status"] == "not_observed_this_session"
+        assert not status["demo_readiness"]["reconciliation"]["fresh"]
+    finally:
+        db.close()
