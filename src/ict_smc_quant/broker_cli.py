@@ -106,11 +106,19 @@ def connect_interactive(*, check=False, state_dir=None, show_password=False) -> 
     finally:
         secret = None
 
-    adapters = {
-        TerminalKind.MT5: MetaTrader5ReadOnlyAdapter(),
-        TerminalKind.MT4: MT4ReadOnlyBridgeAdapter(),
-    }
-    service = BrokerHandshakeService(adapters)
+    try:
+        # These constructors are local and inert. Only prepare the operator's
+        # selected adapter; an unrelated platform must not block pairing.
+        adapter = (MetaTrader5ReadOnlyAdapter() if terminal == TerminalKind.MT5
+                   else MT4ReadOnlyBridgeAdapter())
+        service = BrokerHandshakeService({terminal: adapter})
+    except (Exception, KeyboardInterrupt):
+        # The keychain write already completed; do not claim rollback or
+        # attempt a handshake (or disconnect a terminal we never acquired).
+        print("Terminal setup unavailable or cancelled. No handshake attempted.")
+        print("Credential remains in the OS keychain; remove it through your OS credential manager if no longer needed.")
+        return 4
+
     connected = False
     paired = False
     status = 4
@@ -130,7 +138,7 @@ def connect_interactive(*, check=False, state_dir=None, show_password=False) -> 
         print("Access mode: READ ONLY")
         print("No orders were submitted or modified.")
         print(result.message)
-        status = check_interactive(adapters[terminal], config, state_dir) if check else 0
+        status = check_interactive(adapter, config, state_dir) if check else 0
     except (Exception, KeyboardInterrupt) as exc:
         if paired and check:
             print("Demo broker check unavailable or invalidated; no order submitted.")

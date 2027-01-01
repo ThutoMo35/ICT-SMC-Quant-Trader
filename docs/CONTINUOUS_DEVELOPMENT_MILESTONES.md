@@ -3185,3 +3185,33 @@ Strict full suite: 2,440 passed, five skipped, 18 warnings. Port
 preflight, compileall, pip check and wheel build passed. Wheel SHA256
 `9acbb809d7441e708d60898166eed4ad2c1ee4a5266559e3b00114109dc72e1d`.
 F89 awaits exact hosted CI on the draft.
+
+### F90 — v0.3.96: post-storage broker CLI adapter setup isolation
+
+F89 v0.3.95 exact hosted all four passed: research 53206908745,
+historical APEX integration 53206908650, quarantined media 53206908713,
+Windows installer 53206908665.
+
+The post-keychain CLI constructed both MT4 and MT5 adapters and the
+handshake service outside its controlled exception boundary. Reproduced
+selected-adapter and service constructor failures/interruption plus
+unselected-platform failure blocking a valid selected-platform flow.
+Only build the operator's selected inert read-only adapter; guard
+construction of that adapter and its handshake service before attempting
+the handshake. Unexpected setup exceptions/interruption fail with exit 4
+and a fixed message; the successful preceding keychain write is not
+claimed undone. Do not initiate a connection, diagnostic check or
+disconnect after a constructor failure. Preserve the existing verified
+handshake identity checks, actual connection ownership and cleanup
+boundary, masked account display and check return status.
+
+Exact parent: all 30 new public connect/check tests failed; candidate:
+all 30 passed (24 selected-adapter/service failure cases and six
+unselected-adapter isolation cases). 378 focused passed, one Windows-only
+skipped. Strict full suite: 2,470 passed, five skipped, 18 warnings.
+Port preflight, compileall, pip check and wheel build passed; wheel SHA256
+`549a682ccfd31256b6ea0e87c62b26c814d8fe8e7cdd0b31d99f481fb00879fd`.
+No actual keychain, terminal, provider or broker connection, no trade or
+risk control change. Local CLI fixtures verify the named F36 families;
+actual physical platform/broker commissioning and F90 hosted CI remain
+separate gates.
