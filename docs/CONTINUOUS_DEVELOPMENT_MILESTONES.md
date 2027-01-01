@@ -2564,3 +2564,64 @@ Full strict suite: 1,969 passed, 5 skipped, 18 warnings. Local port
 preflight, compileall, pip check and wheel build passed. Wheel SHA256
 `66b22c11156129bf63d453525f830592c7906c39e94c1a982244e72e43ae4264`.
 Hosted exact-head CI remains pending.
+
+### F76 / F36 recovery — read-only pairing lifecycle and safe CLI diagnostics (v0.3.83)
+
+On exact v0.3.82, the real CLI/service and adapter with an inert MT5
+library and keychain reproduced a failure family: arbitrary SDK
+exception text reached the console, discovery failure after successful
+initialization left a half-open adapter, and disappearance or changes
+in terminal/account identity between initial snapshot and discovery
+still reported connected_read_only. A disconnected terminal, changed
+login on the same server and changed demo mode could even reach the
+hypothetical check callback. Interruptions and cleanup exceptions
+could escape as raw tracebacks. These are fixture reproductions, not
+observations of the operator's actual terminal.
+
+Require the second observation to confirm terminal, connectivity,
+server, login and mode against the initial scoped account before
+reporting a successful read-only pairing. Existing local installation
+inventory continues to leave account and connection evidence unknown.
+A typed locally constructed failure retains canonical numeric IPC
+guidance (including -10005) and known scope/bridge diagnostics without
+echoing arbitrary external exception text. The adapter and handshake
+service release their failed initialization/discovery, while the CLI
+releases a returned successful handshake on all paths. Unconfirmed
+cleanup returns a nonzero status and explicit guidance, not a success
+or blind retry. Keep masked account output, visible-password opt-in,
+native keychain behavior, successful return codes and existing
+hypothetical check path. No submit path, no MT4 bridge claim, no new
+authority, no risk policy changes and no broker or credential access.
+
+33 new inert pairing cases, 24 failing on the exact unmodified parent
+and nine passing; all 33 passed after the fix. 103 focused tests passed,
+one platform-dependent test skipped. Focused combined statement/branch coverage measured
+42% of broker_cli and 82% of broker_connection (combined 61%);
+command dispatch and other uncovered CLI families remain open rather
+than counting F36 complete. Physical Windows connection and actual
+brokers remain separately unqualified.
+
+F75 exact v0.3.82 hosted research, installer, browser and quarantined
+media audit all passed (53104905803, 53104905862, 53104905878,
+53104905817). This is compatibility evidence, not a new native compile
+or an actual MT5 connection.
+
+The first full regression completed with 2,001 passing, five skipped
+and one failure in the unchanged provider-key HTTP test, which
+expected a provider status after a successful save acknowledgement.
+A deterministic inert HTTP reproduction on both the exact unmodified
+parent and candidate paused the handler immediately after its
+successful POST response write (no sleeps or real provider calls).
+The follow-up GET returned 409 Credential operation in progress while
+provider_key_lock was still held. The credential operation is already
+complete but the lock is released in finally only after emitting the
+response. This is a pre-existing acknowledgement race, not a pairing
+regression; the provider manager and secret broker source files are
+unchanged. Preserve it as separate F76a recovery work, with no bypass
+of genuine concurrent-operation checks. A full rerun is required
+before publishing F76; the identified race remains open regardless.
+
+Unmodified full strict rerun: 2,002 passed, five skipped, 18 warnings.
+Port preflight, compileall, pip check and wheel build passed. Wheel
+SHA256 `fbfac6e8acccf01cbe4834d604bdf58346cfdbd6244df4a21d2a0b8db073bf74`.
+Hosted exact-head CI pending; F76a remains the next repair priority.

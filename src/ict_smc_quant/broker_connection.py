@@ -5,7 +5,7 @@ They are never part of a serializable config, log record, or persisted contract.
 This module intentionally exposes no order-placement or trade-modification API.
 """
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import Mapping, Protocol, Sequence
 from .broker_detection import account_detection,symbol_detection
@@ -24,6 +24,31 @@ class ConnectionState(str, Enum):
     CONNECTED_READ_ONLY = "connected_read_only"
     DISCONNECTED = "disconnected"
     ERROR = "error"
+
+
+class BrokerHandshakeError(RuntimeError):
+    """Controlled local guidance; never accepts raw SDK exception text."""
+
+    _MESSAGES = {
+        "package_unavailable": "MT5 bridge unavailable: install the 'mt5' optional extra on the Windows machine running the MetaTrader 5 terminal",
+        "live_disabled": "Live account pairing is disabled in this release",
+        "login_mismatch": "MT5 returned a different account login; connection rejected",
+        "server_mismatch": "Connected server does not match the selected server",
+        "demo_unverified": "Selected demo profile but MT5 reports a non-demo or unknown account mode",
+        "mt4_unavailable": "MT4 handshake is not yet available. Install and pair the local read-only MT4 bridge before attempting a connection.",
+        "discovery_unverified": "Terminal/account connectivity or identity changed during read-only pairing; connection rejected. Run diagnose and verify the selected terminal.",
+        "disconnect_unconfirmed": "Read-only disconnect could not be confirmed. Check the local terminal before retrying.",
+    }
+
+    def __init__(self, reason: str, code: int | None = None):
+        code = code if type(code) is int else None
+        if reason == "ipc_failed":
+            message = f"MT5 handshake failed ({code}). {error_guidance(code)}"
+        elif reason == "account_unavailable":
+            message = f"MT5 connected but account_info unavailable ({code})"
+        else:
+            message = self._MESSAGES.get(reason, "Read-only broker handshake unavailable.")
+        super().__init__(message)
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,6 +132,10 @@ class TerminalDiscovery:
     server_name: str | None
     logged_in: bool
     details: str
+    # Point-in-time connected discovery; installation inventory leaves these unknown.
+    account_login: str | None = field(default=None, repr=False)
+    account_mode: str | None = None
+    broker_connected: bool | None = None
 
 
 def _local_terminal_discovery(terminal: TerminalKind) -> TerminalDiscovery:
@@ -242,10 +271,7 @@ class MetaTrader5ReadOnlyAdapter:
             try:
                 import MetaTrader5 as mt5
             except ImportError as exc:
-                raise RuntimeError(
-                    "MT5 bridge unavailable: install the 'mt5' optional extra "
-                    "on the Windows machine running the MetaTrader 5 terminal"
-                ) from exc
+                raise BrokerHandshakeError("package_unavailable") from exc
             self._mt5 = mt5
         return self._mt5
 
@@ -255,8 +281,9 @@ class MetaTrader5ReadOnlyAdapter:
         mt5 = self._library()
         info = mt5.terminal_info()
         if info is None:
+            code = error_code(mt5)
             return TerminalDiscovery(self.terminal, False, None, None, None, False,
-                                     f"MT5 terminal not detected: {mt5.last_error()}")
+                                     f"MT5 terminal not detected ({code}). {error_guidance(code)}")
         account = mt5.account_info()
         return TerminalDiscovery(
             self.terminal, True, getattr(info, "path", None),
@@ -264,12 +291,15 @@ class MetaTrader5ReadOnlyAdapter:
             getattr(account, "server", None) if account else None,
             account is not None,
             "Detected terminal; account metadata is read-only.",
+            account_login=str(getattr(account, "login", "")) if account is not None else None,
+            account_mode=account_detection(mt5, account)["account_mode"] if account is not None else None,
+            broker_connected=getattr(info, "connected", False) is True,
         )
 
     def connect_read_only(self, config: BrokerConnectionConfig,
                           secret_provider: SecretProvider) -> BrokerAccountSnapshot:
         if config.account_label == "live":
-            raise RuntimeError("Live account pairing is disabled in this release")
+            raise BrokerHandshakeError("live_disabled")
         if config.server_name.strip().casefold() in {"demo", "live", "unknown"}:
             raise ValueError("Enter the exact server name shown in MT5, not an account environment label.")
         mt5 = self._library()
@@ -279,21 +309,21 @@ class MetaTrader5ReadOnlyAdapter:
         try:
             if not mt5.initialize(*args, **kwargs):
                 code = error_code(mt5)
-                raise RuntimeError(f"MT5 handshake failed ({code}). {error_guidance(code)}")
+                raise BrokerHandshakeError("ipc_failed", code)
             account = mt5.account_info()
             if account is None:
-                raise RuntimeError(f"MT5 connected but account_info unavailable ({error_code(mt5)})")
+                raise BrokerHandshakeError("account_unavailable", error_code(mt5))
             if str(account.login) != str(config.login):
-                raise RuntimeError("MT5 returned a different account login; connection rejected")
+                raise BrokerHandshakeError("login_mismatch")
             if str(account.server).casefold() != config.server_name.casefold():
-                raise RuntimeError("Connected server does not match the selected server")
+                raise BrokerHandshakeError("server_mismatch")
             from datetime import datetime, timezone
             detection=account_detection(mt5,account)
             account_mode=detection["account_mode"]
             if config.account_label == "demo" and account_mode != "demo":
-                raise RuntimeError("Selected demo profile but MT5 reports a non-demo or unknown account mode")
+                raise BrokerHandshakeError("demo_unverified")
             if config.account_label == "live":
-                raise RuntimeError("Live account pairing is disabled in this release")
+                raise BrokerHandshakeError("live_disabled")
             self._connected = True
             return BrokerAccountSnapshot(
                 terminal=self.terminal, broker_name=str(account.company),
@@ -305,12 +335,14 @@ class MetaTrader5ReadOnlyAdapter:
                 observed_at_utc=datetime.now(timezone.utc).isoformat(),
                 account_mode=account_mode,broker_detection=detection,
             )
-        except Exception:
+        except (Exception, KeyboardInterrupt):
             self._connected = False
             try:
                 mt5.shutdown()
-            except Exception:
-                pass
+            except (Exception, KeyboardInterrupt):
+                # Preserve an explicit cleanup failure rather than implying
+                # that the bridge was certainly released.
+                raise BrokerHandshakeError("disconnect_unconfirmed") from None
             raise
         finally:
             kwargs.pop("password", None)
@@ -344,10 +376,7 @@ class MT4ReadOnlyBridgeAdapter:
 
     def connect_read_only(self, config: BrokerConnectionConfig,
                           secret_provider: SecretProvider) -> BrokerAccountSnapshot:
-        raise RuntimeError(
-            "MT4 handshake is not yet available. Install and pair the local "
-            "read-only MT4 bridge before attempting a connection."
-        )
+        raise BrokerHandshakeError("mt4_unavailable")
 
     def disconnect(self) -> None:
         return None
@@ -377,9 +406,34 @@ class BrokerHandshakeService:
         adapter = self._adapters[config.terminal]
         matches = locate_broker(config.broker_name)
         account = adapter.connect_read_only(config, secret_provider)
-        return HandshakeResult(ConnectionState.CONNECTED_READ_ONLY, config.terminal,
-                               matches, adapter.discover(), account,
-                               "Read-only broker handshake completed. No trading operation was performed.")
+        # The initial account and subsequent terminal discovery must still agree.
+        # A failed second observation is not a successful read-only pairing.
+        try:
+            discovery = adapter.discover()
+            if not (
+                account.connected is True and account.terminal == config.terminal
+                and account.login == config.login
+                and account.server_name.casefold() == config.server_name.casefold()
+                and (config.account_label != "demo" or account.account_mode == "demo")
+                and discovery.terminal == config.terminal and discovery.installed is True
+                and discovery.logged_in is True and discovery.broker_connected is True
+                and discovery.account_login == account.login
+                and discovery.account_mode == account.account_mode
+                and isinstance(discovery.server_name, str)
+                and discovery.server_name.casefold() == account.server_name.casefold()
+            ):
+                raise BrokerHandshakeError("discovery_unverified")
+            return HandshakeResult(ConnectionState.CONNECTED_READ_ONLY, config.terminal,
+                                   matches, discovery, account,
+                                   "Read-only broker handshake completed. No trading operation was performed.")
+        except BaseException:
+            # The service owns a successful adapter initialization until the
+            # verified handshake is returned; release it on every failed discovery.
+            try:
+                adapter.disconnect()
+            except (Exception, KeyboardInterrupt):
+                raise BrokerHandshakeError("disconnect_unconfirmed") from None
+            raise
 
     def disconnect(self, terminal: TerminalKind) -> None:
         self._adapters[terminal].disconnect()

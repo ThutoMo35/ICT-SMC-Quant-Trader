@@ -9,7 +9,8 @@ from getpass import getpass
 from hashlib import sha256
 
 from .broker_connection import (
-    BrokerConnectionConfig, BrokerHandshakeService, MetaTrader5ReadOnlyAdapter,
+    BrokerConnectionConfig, BrokerHandshakeService, BrokerHandshakeError, ConnectionState,
+    MetaTrader5ReadOnlyAdapter,
     MT4ReadOnlyBridgeAdapter, OSKeyringSecretProvider, TerminalKind, locate_broker,
 )
 
@@ -88,31 +89,46 @@ def connect_interactive(*, check=False, state_dir=None, show_password=False) -> 
         TerminalKind.MT4: MT4ReadOnlyBridgeAdapter(),
     }
     service = BrokerHandshakeService(adapters)
+    connected = False
+    paired = False
+    status = 4
     try:
         result = service.connect(config, vault)
-    except Exception as exc:
-        print(f"Handshake failed: {exc}")
-        print("Credential remains in the OS keychain; remove it through your OS credential manager if no longer needed.")
-        return 4
-
-    print(f"Connection state: {result.state.value}")
-    print(f"Broker: {broker_name}")
-    print(f"Server: {server_name} ({environment})")
-    print(f"Account: {_mask(login)}")
-    if result.account:
+        connected = True
+        if result.state != ConnectionState.CONNECTED_READ_ONLY or result.account is None:
+            raise BrokerHandshakeError("discovery_unverified")
+        paired = True
+        print(f"Connection state: {result.state.value}")
+        print(f"Broker: {broker_name}")
+        print(f"Server: {server_name} ({environment})")
+        print(f"Account: {_mask(login)}")
         print(f"Currency: {result.account.currency}")
         print(f"Balance: {result.account.balance:.2f}")
         print(f"Equity: {result.account.equity:.2f}")
         print("Access mode: READ ONLY")
         print("No orders were submitted or modified.")
-    print(result.message)
-    if not check:
-        service.disconnect(terminal)
-        return 0
-    try:
-        return check_interactive(adapters[terminal],config,state_dir)
+        print(result.message)
+        status = check_interactive(adapters[terminal], config, state_dir) if check else 0
+    except (Exception, KeyboardInterrupt) as exc:
+        if paired and check:
+            print("Demo broker check unavailable or invalidated; no order submitted.")
+            status = 5
+        else:
+            # Only the adapter's controlled diagnostics may cross this boundary.
+            # Unknown SDK/keychain/discovery exceptions can contain credentials.
+            guidance = str(exc) if type(exc) is BrokerHandshakeError else (
+                "Terminal or keychain unavailable. Run the credential-free diagnose command for MT5, or verify the local MT4 bridge."
+            )
+            print(f"Handshake failed: {guidance}")
+            print("Credential remains in the OS keychain; remove it through your OS credential manager if no longer needed.")
     finally:
-        service.disconnect(terminal)
+        if connected:
+            try:
+                service.disconnect(terminal)
+            except (Exception, KeyboardInterrupt):
+                print("Read-only disconnect could not be confirmed. Check the local terminal before retrying. No order submitted.")
+                status = 4
+    return status
 
 def check_interactive(adapter,config,state_dir):
     """Local one-shot checked candidate; user specifies a hypothetical proposal."""
