@@ -60,6 +60,15 @@ def replay_episode(times, bids, asks, *, start_ms, end_ms, direction, atr,
     stop, target = entry-direction*risk, entry+direction*2*risk
     if min(stop, target) <= 0:
         return unavailable("invalid_protection")
+    # A replay cannot score an entry when its first executable quote has
+    # already crossed either planned protection boundary.  Without this
+    # guard, the entry quote itself is counted as a stop/target fill and
+    # creates a fictitious historical outcome.
+    entry_mark = float((b if direction == 1 else a)[i])
+    entry_stop_crossed = entry_mark <= stop if direction == 1 else entry_mark >= stop
+    entry_target_crossed = entry_mark >= target if direction == 1 else entry_mark <= target
+    if entry_stop_crossed or entry_target_crossed:
+        return unavailable("entry_protection_crossed")
     # Include entry-event liquidation quote so an excessive spread cannot hide
     # a stop already crossed. Protective stop fills at observed executable side.
     q = (b if direction == 1 else a)[i:j+1]

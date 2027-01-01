@@ -43,3 +43,14 @@ def test_missing_out_of_order_and_spread_gate():
     r = replay([100,101,102,103], [100.5,101.1,102.1,103.1])
     assert r["spread_gated_fixed"].status == "spread_abstention"
     assert r["fixed_protection"].status != "spread_abstention"
+
+
+@pytest.mark.parametrize("direction,bids,asks", [
+    (1, [90, 100], [100, 101]),
+    (-1, [100, 90], [110, 91]),
+])
+def test_entry_quote_already_through_protection_is_unscored(direction, bids, asks):
+    r = replay_episode([0, 1000], bids, asks, start_ms=0, end_ms=1000,
+                       direction=direction, atr=2/3)
+    assert all(o.status == "entry_protection_crossed" for o in r.values())
+    assert all(o.entry is None and o.net_r == () for o in r.values())
