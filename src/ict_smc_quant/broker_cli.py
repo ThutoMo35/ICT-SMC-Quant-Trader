@@ -5,7 +5,8 @@ import argparse
 import json
 import os
 from pathlib import Path
-from getpass import getpass
+from getpass import GetPassWarning, getpass
+import warnings
 from hashlib import sha256
 
 from .broker_connection import (
@@ -26,64 +27,84 @@ def _credential_ref(terminal: str, server: str, login: str) -> str:
     return f"broker-credential-{digest}"
 
 
+def _read_local_secret(*, visible, visible_prompt, hidden_prompt):
+    """Only explicit local opt-in permits echoed input."""
+    if visible:
+        return input(visible_prompt)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", GetPassWarning)
+        return getpass(hidden_prompt)
+
+
 def connect_interactive(*, check=False, state_dir=None, show_password=False) -> int:
-    raw_terminal = input("Terminal (MT5/MT4): ").strip().upper()
     try:
-        terminal = TerminalKind(raw_terminal.lower())
-    except ValueError:
-        print("Choose MT5 or MT4.")
-        return 2
+        raw_terminal = input("Terminal (MT5/MT4): ").strip().upper()
+        try:
+            terminal = TerminalKind(raw_terminal.lower())
+        except ValueError:
+            print("Choose MT5 or MT4.")
+            return 2
 
-    broker_name = input("Broker name (type any broker): ").strip()
-    matches = locate_broker(broker_name)
-    if matches:
-        print("Broker matches:")
-        for item in matches[:5]:
-            print(f" - {item.profile.display_name} (match {item.confidence:.0%})")
-    else:
-        print("No directory match; continuing with the broker name you entered.")
+        broker_name = input("Broker name (type any broker): ").strip()
+        matches = locate_broker(broker_name)
+        if matches:
+            print("Broker matches:")
+            for item in matches[:5]:
+                print(f" - {item.profile.display_name} (match {item.confidence:.0%})")
+        else:
+            print("No directory match; continuing with the broker name you entered.")
 
-    server_name = input("Exact server name from MT5 (e.g. MetaQuotes-Demo, NOT demo): ").strip()
-    if server_name.casefold() in {"demo", "live", "unknown"}:
-        print("That is an account environment, not a server. Enter the exact name from MT5.")
-        return 2
-    login = input("Trading account login: ").strip()
-    if not all((broker_name, server_name, login)):
-        print("Broker, exact server and account login are required.")
-        return 2
-    environment = input("Account environment (demo/live/unknown): ").strip().lower()
-    if environment not in {"demo", "live", "unknown"}:
-        print("Environment must be demo, live or unknown.")
-        return 2
-    if environment == "live":
-        print("Live pairing is disabled.")
-        return 2
-    if check and (terminal != TerminalKind.MT5 or environment != "demo"):
-        print("Order-check requires an explicitly selected MT5 demo account.")
-        return 2
-    terminal_path = input("Terminal executable path (optional; press Enter to auto-detect): ").strip() or None
+        server_name = input("Exact server name from MT5 (e.g. MetaQuotes-Demo, NOT demo): ").strip()
+        if server_name.casefold() in {"demo", "live", "unknown"}:
+            print("That is an account environment, not a server. Enter the exact name from MT5.")
+            return 2
+        login = input("Trading account login: ").strip()
+        if not all((broker_name, server_name, login)):
+            print("Broker, exact server and account login are required.")
+            return 2
+        environment = input("Account environment (demo/live/unknown): ").strip().lower()
+        if environment not in {"demo", "live", "unknown"}:
+            print("Environment must be demo, live or unknown.")
+            return 2
+        if environment == "live":
+            print("Live pairing is disabled.")
+            return 2
+        if check and (terminal != TerminalKind.MT5 or environment != "demo"):
+            print("Order-check requires an explicitly selected MT5 demo account.")
+            return 2
+        terminal_path = input("Terminal executable path (optional; press Enter to auto-detect): ").strip() or None
 
-    secret = (input("Broker password (visible in local terminal): ") if show_password else
-              getpass("Broker password (hidden input; never sent to ChatGPT): "))
-    if not secret:
-        print("Password was empty; no credential was saved.")
-        return 2
+        config = BrokerConnectionConfig(
+            terminal=terminal, broker_name=broker_name, server_name=server_name,
+            login=login, credential_ref=_credential_ref(terminal.value, server_name, login),
+            terminal_path=terminal_path, account_label=environment,
+        )
+        secret = _read_local_secret(
+            visible=show_password, visible_prompt="Broker password (visible in local terminal): ",
+            hidden_prompt="Broker password (hidden input; never sent to ChatGPT): ",
+        )
+        if not secret:
+            print("Password was empty; no credential was saved.")
+            return 2
 
-    vault = OSKeyringSecretProvider()
-    credential_ref = _credential_ref(terminal.value, server_name, login)
+    except GetPassWarning:
+        print("Pairing cancelled: hidden input unavailable. Use an interactive terminal or explicitly opt in with --show-password. No credential was saved.")
+        return 4
+    except (Exception, KeyboardInterrupt):
+        # Input, local discovery and configuration failures must stop before
+        # opening the vault or constructing a terminal adapter.
+        print("Pairing cancelled or input unavailable. No credential was saved.")
+        return 4
+
     try:
-        vault.store_secret(credential_ref, secret)
-    except Exception as exc:
-        secret = None
+        vault = OSKeyringSecretProvider()
+        vault.store_secret(config.credential_ref, secret)
+    except (Exception, KeyboardInterrupt):
         print("Secure keychain storage failed; connection cancelled.")
         return 3
-    secret = None
+    finally:
+        secret = None
 
-    config = BrokerConnectionConfig(
-        terminal=terminal, broker_name=broker_name, server_name=server_name,
-        login=login, credential_ref=credential_ref, terminal_path=terminal_path,
-        account_label=environment,
-    )
     adapters = {
         TerminalKind.MT5: MetaTrader5ReadOnlyAdapter(),
         TerminalKind.MT4: MT4ReadOnlyBridgeAdapter(),
@@ -358,17 +379,11 @@ def main() -> None:
             parser.error("MCP port must be 1–65535")
         print("Native local MCP discovery only. No account operations or tool calls.")
         try:
-            import warnings
-            from getpass import GetPassWarning
             from .mt5_mcp import diagnose_native_mcp
-            if args.show_password:
-                key = input("Terminal MCP API key (visible): ")
-            else:
-                # getpass can otherwise fall back to echoed stdin. Stop before
-                # that fallback, even in a redirected/non-interactive shell.
-                with warnings.catch_warnings():
-                    warnings.simplefilter("error", GetPassWarning)
-                    key = getpass("Terminal MCP API key (hidden): ")
+            key = _read_local_secret(
+                visible=args.show_password, visible_prompt="Terminal MCP API key (visible): ",
+                hidden_prompt="Terminal MCP API key (hidden): ",
+            )
             result = diagnose_native_mcp(port=args.mcp_port, api_key=key)
             return_code = _print_terminal_diagnostic(result, "mcp_discovery_ready")
         except GetPassWarning:

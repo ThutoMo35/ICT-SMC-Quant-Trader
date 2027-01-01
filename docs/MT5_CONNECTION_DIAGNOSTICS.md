@@ -21,7 +21,13 @@ mode are reported. An IPC success is not authorization. A timeout (-10005)
 is distinct from auth failure (-6) or invalid version (-5). Exact server names
 are required by the pairing command; `demo` is an account mode, not a server.
 `connect --show-password` explicitly opts into local visible typing; omit it
-for hidden input. Never include a password in a shell argument or shared output.
+for hidden input. Both `connect` and `check` stop before echoed fallback if
+hidden input cannot be guaranteed, and cancel without opening the vault or
+terminal on an input/configuration failure. Invalid/empty inputs return 2,
+interrupted/unavailable prompts return 4, and unavailable or interrupted
+keychain storage returns 3 without attempting the terminal. If keychain
+storage is interrupted, its final state may need local verification.
+Never include a password in a shell argument or shared output.
 
 Observed Windows evidence (2026-12-28/29): build 6416, package 5.0.6231, both
 CPython 3.13.14 and independent 3.10 x64 environments timed out with the exact

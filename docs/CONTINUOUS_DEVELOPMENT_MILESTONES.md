@@ -2800,3 +2800,41 @@ preflight, compileall, pip check and wheel build passed. Wheel SHA256:
 No timeout budget, test coverage or workflow gate weakened. No real
 terminal, order, governor or credential operations. Actual Windows
 commissioning and profitable forward results remain distinct gates.
+
+### F81 / F36 recovery — local broker pairing prompt boundary (v0.3.88)
+
+50 of 67 new public parser/interactive command regression cases failed
+on exact v0.3.87 before changes; 17 compatibility cases already passed.
+The shared connect/check prompts did not catch EOF, cancellation or
+uncontrolled local setup exceptions, and getpass could fall back to
+echoed input. Configuration construction followed credential storage;
+keychain construction and interruption could escape the CLI boundary.
+
+Reuse the existing MCP hidden-input safeguard through a shared local
+secret reader, preserving deliberate --show-password and exact password
+whitespace. Validate the non-secret configuration before reading or
+saving the password. Invalid/empty input still returns 2; unavailable,
+cancelled or unexpected prompt/setup failures return a controlled 4
+without creating a keychain, adapter or diagnostic state folder.
+Unavailable or interrupted keychain storage returns 3 without constructing
+an adapter; it does not claim that an interrupted write was rolled back.
+Read-only pairing, binding, verification, disconnect and hypothetical
+check behavior remain unchanged.
+
+All 67 new tests passed. Cases cover each early prompt, both CLI
+commands, both password modes, hidden warning before echoed fallback,
+empty and invalid selections, local setup errors, keychain construction
+and cancellation, exact config/password forwarding and disconnect.
+246 focused tests passed. Strict full regression: 2,194 passed, five
+skipped, 18 warnings on the first run. Port preflight, compileall,
+pip check and wheel build passed. Wheel SHA256:
+`62498f727dbac2ff20b44ca67dc2cf11ad1758476e94f59f4aeea6e69f1366c7`.
+Only inert credentials, mock terminal/OS keychain and local fixtures;
+no actual broker, account, password, order authority, strategy or risk
+policy changes. Remaining discover/provider CLI branches and actual
+Windows commissioning are open.
+
+F80 exact v0.3.87 all four hosted workflows passed
+(53136800062, 53136800145, 53136800106, 53136800024); original Windows
+timing cause remains unproven, but the reproduced WAL contention defect
+is hosted verified. F81 exact hosted CI remains pending.
