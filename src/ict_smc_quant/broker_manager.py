@@ -633,16 +633,47 @@ def make_handler(state: BrokerManagerState):
             else:
                 self._json(404, {"error": "Not found"})
 
+        def _reject_post(self, message: str):
+            # Closing a socket with a small POST body still pending can cause
+            # TCP reset instead of delivering the denial (notably on Windows).
+            # Never decode, log, authenticate or dispatch a rejected body.
+            # Only discard explicitly framed bounded bytes, for a total
+            # bounded interval; malformed/oversized/ambiguous framing is closed.
+            self.close_connection = True
+            lengths = self.headers.get_all("Content-Length", [])
+            if (len(lengths) == 1 and
+                    re.fullmatch(r"[0-9]{1,5}", lengths[0]) and
+                    self.headers.get("Transfer-Encoding") is None):
+                remaining = int(lengths[0])
+                if 0 < remaining <= 16384:
+                    previous = self.connection.gettimeout()
+                    deadline = time.monotonic() + 0.25
+                    try:
+                        while remaining:
+                            budget = deadline - time.monotonic()
+                            if budget <= 0:
+                                break
+                            self.connection.settimeout(budget)
+                            chunk = self.rfile.read1(remaining)
+                            if not chunk:
+                                break
+                            remaining -= len(chunk)
+                    except OSError:
+                        pass  # best-effort transport cleanup, denial unchanged
+                    finally:
+                        self.connection.settimeout(previous)
+            return self._json(403, {"error": message})
+
         def do_POST(self):
             if not self._local_host():
-                return self._json(403, {"error": "Loopback host only"})
+                return self._reject_post("Loopback host only")
             origin = self.headers.get("Origin")
             path = urlparse(self.path).path
             # Only the paired MT4 bridge may omit Origin; it authenticates separately.
             if path != "/api/mt4/heartbeat" and origin != "http://" + self.headers.get("Host", ""):
-                return self._json(403, {"error": "Same-origin management request required"})
+                return self._reject_post("Same-origin management request required")
             if path == "/api/mt4/heartbeat" and origin is not None and origin != "http://" + self.headers.get("Host", ""):
-                return self._json(403, {"error": "Cross-origin request rejected"})
+                return self._reject_post("Cross-origin request rejected")
             acquired_mt5 = False
             try:
                 length = int(self.headers.get("Content-Length", "0"))

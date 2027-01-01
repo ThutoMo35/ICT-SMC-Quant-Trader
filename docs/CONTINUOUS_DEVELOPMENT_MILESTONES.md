@@ -3010,10 +3010,45 @@ passed. Wheel SHA256 `49b7d44b778604478f886096683a5b8e697dd1f1234dd778c7b5d6ef38
 
 F84 exact v0.3.90 hosted all four workflows passed
 (53163892772, 53163892673, 53163892713, 53163892706).
-F85 awaits exact hosted CI. No actual candle retrieval, prospective
+F85 exact hosted all four passed after one unchanged Windows retry
+(53171075159, 53171075115, 53171075053, 53171075084; retry job
+164671740066, 2,261 passed/four skipped). First media-workflow
+connection-abort failure is retained in F86a. No actual candle retrieval, prospective
 receipt, account, risk-policy, scanner, order or broker change.
 Next: integrate and test credential-free fresh public candle
 capture and an explicit read-only cycle/report entrypoint for a new
 cohort, independently verify source freshness and actual infrastructure,
 then commission only after hosted verification. Do not duplicate the
 existing paper-forward chat or the protected daily benchmark.
+
+### F86a — v0.3.92: bounded denied-request transport cleanup
+
+The v0.3.91 quarantined-media Windows workflow 53171075084, job
+164653112352, reported one failure in
+`test_account_scope_preview_route_restricts_origin_and_payload`:
+WinError 10053 while receiving the wrong-Origin denial; 2,260 passed,
+four skipped. The dependency audit reported no known vulnerabilities.
+The other three hosted workflows succeeded. An unchanged retry of
+the failed job (164671740066) passed 2,261 tests, four skipped,
+and the exact v0.3.91 head is fully green. The exact Windows
+connection-abort cause has not been established.
+
+Independent inspection and deterministic tests show that early POST
+denials could close a connection without consuming a pending small
+body. The correction preserves every Host/Origin check and response
+code; it explicitly closes the connection and discards bytes only for
+one unambiguous decimal Content-Length of at most 16,384 bytes and no
+Transfer-Encoding. The deadline is an absolute 250 ms, and rejected
+bytes are never parsed, logged, authenticated or dispatched. Malformed,
+ambiguous, oversized and interrupted bodies remain denied. No change to
+valid MT4 pairing/heartbeat, MT5 risk or order permissions.
+
+Exact-parent comparison: 16 failures and one pass; candidate: all 17
+pass, including framing, time budget, interruption, binary bytes,
+no state calls and a real incomplete-body socket. Focused broker suite:
+83 passed; strict full regression 2,277 passed, five skipped, 18
+warnings, independently repeated after the version update. Port preflight, compileall, pip check and wheel passed.
+Wheel SHA256 `6f78e53097537089e3fcf2624cdf17536577ea9fc43a2880a75641c805407163`.
+No actual prospective observation, broker operations or risk-policy
+changes. Actual provider capture and separate cohort CLI remain next
+after verification. Protected existing observation cohorts unchanged.
