@@ -564,10 +564,13 @@ def make_handler(state: BrokerManagerState):
                 if not state.provider_key_lock.acquire(blocking=False):
                     return self._json(409, {"error": "Credential operation in progress"})
                 try:
-                    return self._json(200, {"providers": state.provider_keys.key_status(),
-                                            "execution_authorized": False})
+                    response = (200, {"providers": state.provider_keys.key_status(),
+                                      "execution_authorized": False})
                 finally:
                     state.provider_key_lock.release()
+                # The credential snapshot is complete. A client can see the
+                # response as soon as writing begins, so release before writing.
+                return self._json(*response)
             elif path == "/api/timezone":
                 if urlparse(self.path).query:
                     return self._json(400, {"error":"Timezone preference accepts no query parameters"})
@@ -678,14 +681,15 @@ def make_handler(state: BrokerManagerState):
                             from .apify_calendar import read_completed_run, store_snapshot
                             receipt = read_completed_run(state.provider_keys, payload["run_id"], approved=True)
                             store_snapshot(receipt, root)
-                            return self._json(200, {"providers": state.provider_keys.key_status(),
+                            response = (200, {"providers": state.provider_keys.key_status(),
                                 "calendar_import": {"status": "supplemental_imported",
                                     "events": len(receipt["events"]), "calendar_verified": False},
                                 "execution_authorized": False})
                         except Exception:
-                            return self._json(503, {"error": "Completed Apify calendar import unavailable"})
+                            response = (503, {"error": "Completed Apify calendar import unavailable"})
                         finally:
                             state.provider_key_lock.release()
+                        return self._json(*response)
                     if action == "discover":
                         if payload["provider"] != FINANCIAL_DATASETS_PROVIDER or payload["approved"] is not True:
                             return self._json(403, {"error": "Explicit known-provider discovery approval required"})
@@ -699,13 +703,14 @@ def make_handler(state: BrokerManagerState):
                             ))
                             if result.get("execution_authorized") is not False:
                                 raise ValueError("Unexpected discovery authority")
-                            return self._json(200, {"providers": state.provider_keys.key_status(),
+                            response = (200, {"providers": state.provider_keys.key_status(),
                                 "discovery": {"status": "discovery_ready", "tools_advertised": len(result["tools"])},
                                 "execution_authorized": False})
                         except Exception:
-                            return self._json(503, {"error": "Provider discovery unavailable; check key and provider"})
+                            response = (503, {"error": "Provider discovery unavailable; check key and provider"})
                         finally:
                             state.provider_key_lock.release()
+                        return self._json(*response)
                     if not state.provider_key_lock.acquire(blocking=False):
                         return self._json(409, {"error": "Credential operation in progress"})
                     try:
@@ -713,14 +718,15 @@ def make_handler(state: BrokerManagerState):
                             state.provider_keys.save_key(payload["provider"], payload["api_key"])
                         else:
                             state.provider_keys.forget_key(payload["provider"])
-                        return self._json(200, {"providers": state.provider_keys.key_status(),
-                                                "execution_authorized": False})
+                        response = (200, {"providers": state.provider_keys.key_status(),
+                                          "execution_authorized": False})
                     except ValueError:
-                        return self._json(400, {"error": "Unknown provider or invalid API key"})
+                        response = (400, {"error": "Unknown provider or invalid API key"})
                     except Exception:
-                        return self._json(503, {"error": "Native OS keychain unavailable"})
+                        response = (503, {"error": "Native OS keychain unavailable"})
                     finally:
                         state.provider_key_lock.release()
+                    return self._json(*response)
                 if path == "/api/timezone":
                     if urlparse(self.path).query or not isinstance(payload,dict) or set(payload)!={"display_zone"}:
                         return self._json(400,{"error":"Explicit display_zone required"})

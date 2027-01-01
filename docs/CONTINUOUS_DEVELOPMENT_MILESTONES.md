@@ -2625,3 +2625,46 @@ Unmodified full strict rerun: 2,002 passed, five skipped, 18 warnings.
 Port preflight, compileall, pip check and wheel build passed. Wheel
 SHA256 `fbfac6e8acccf01cbe4834d604bdf58346cfdbd6244df4a21d2a0b8db073bf74`.
 Hosted exact-head CI pending; F76a remains the next repair priority.
+
+### F77 / F76a recovery — provider credential acknowledgement ordering (v0.3.84)
+
+The intermittent provider-key status test from F76 is now a deterministic
+loopback regression. All five completed credential operation types
+(status, save, forget, approved discovery, approved completed calendar
+import) plus seven failure variants were tested against exact v0.3.83.
+The first response is written by the real HTTP handler and held at an
+Event barrier before the handler returns. The client already receives
+the response, then issues a second GET. The parent returned 409 for all
+12 cases because the previous handler still held provider_key_lock.
+Five genuine active-operation concurrency cases passed on the parent.
+No arbitrary sleep, retries, external provider calls, real API keys or
+changes to the existing provider/approval/credential contracts.
+
+Construct each sanitized response status and payload under the existing
+nonblocking credential lock, including metadata and operation errors.
+Release the lock in finally before invoking the JSON response writer.
+The lock still covers the entire real credential operation, including
+the discovery and calendar import/store work; no early unlocking of
+those operations. Existing response payloads, codes, loopback/origin
+checks, explicit provider approvals, read-only scope, no-store and
+execution_authorized=False on successes remain unchanged.
+
+All 12 acknowledgement cases now return the expected response followed
+by HTTP 200 with correct credential status while the previous response
+handler is still paused. Five Event-gated genuine concurrent operations
+each reject all five competing provider routes (25 HTTP 409 responses)
+without invoking additional operation callbacks. All 17 targeted
+cases and 99 focused credential, calendar, broker and pairing tests
+passed. No local Windows keychain or real provider commissioning is
+claimed; F36 other command families remain open.
+
+F76 exact v0.3.83 hosted research, installer, browser and quarantined
+media audit all passed (53111477413, 53111477441, 53111477390,
+53111477387). This closes its tested pairing family, not all broker
+CLI commands or actual broker execution.
+
+Full strict regression passed on the first run: 2,019 passed, five
+skipped, 18 warnings. Port preflight, compileall, pip check and wheel
+build passed. Wheel SHA256
+`06012d3568e8f9da94b320c1d883dc9001193bf53a957a008d16fe016b7c78e6`.
+Hosted exact-head CI remains pending.
