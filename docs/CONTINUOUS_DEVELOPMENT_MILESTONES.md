@@ -2890,3 +2890,67 @@ separate immutable prospective runner with actual issuance prior to
 entry, explicit clock/data digests, deduplication/restart and four-bar
 settlement. Do not backdate or supersede the five old unverified JS
 observations or the protected daily benchmark. Hosted CI pending.
+
+### F84 / issue #28 immutable Python observation and issuance core (v0.3.90)
+
+Added a dedicated, non-authorizing local SQLite ledger for a distinct
+BTCUSDT USD-M M15 Python cohort, `issue28-python-btcusdt-m15-v1`.
+The fixture cohort and database are separate and fixture clocks cannot
+be supplied to the public real-clock issuance entrypoint. No existing
+issue comments, protected benchmark, or historical receipt state were
+opened or changed. No network fetcher, CLI scheduling, settlement or
+broker execution route has been enabled.
+
+The core expects a caller-supplied public response envelope with exact
+instrument/venue/timeframe, 100 original rows and integer receipt UTC
+milliseconds. Receipt provenance is explicitly caller-asserted,
+unattested; production obtains observation/commit clocks locally.
+The parser validates raw ordering, grid, future bars, row width,
+finite positive prices, bounded scalars, closure and the latest
+eligible bar under the original close+1001ms assumed availability.
+It rejects stale transport (15 seconds), mismatched overlapping
+closed observations, and clock regressions. All canonical closed rows,
+full raw-row and envelope hashes, exact scanner source hash, default
+config, parser/contracts and issuance source hashes, and all latest
+candidates are retained. Highest evidence selection with deterministic
+ties is a named cohort convention, not a change to the scanner or
+existing conflict-abstention/risk runtime. A source-version change
+cannot silently enter the same cohort.
+
+There is one unique receipt per completed candle. SQLite immediate
+write transactions, FULL synchronous durability, unique candle keys,
+append-only triggers and row-digest checking enforce local persistence.
+Read views are query-only deferred. The actual proposed entry is the
+first 15m open strictly after the observed clock; the plan, candidate
+and four-bar exit boundary must be durably committed before that
+entry. Only a post-commit clock sample before the boundary can produce
+a confirmed issuance receipt. Crossing the boundary or regressing the
+clock is recorded as missed; a crash before confirmation leaves the
+original receipt unconfirmed. The current core refuses additional
+candidate issuance while a confirmed/unconfirmed plan is unresolved;
+it does not silently retry, backdate or release a pending plan.
+No-signal/blocked observations remain distinct. This is local evidence,
+not externally notarized and not actual positions/fills.
+
+Parent lacks the issuance core (new tests fail to collect). All 33 new
+fixture and negative tests passed, including actual Python scanner
+selection on inert data, ineligible/stale/oversized inputs, boundary and
+clock crossing, duplicates/concurrency, source drift, restart, crash
+after prepare, append-only and digest checks, and isolation. 73 focused
+tests passed; final strict full regression 2,234 passed, five skipped,
+18 warnings. An earlier full run had 2,232 passes; final exact suite
+includes additional huge-integer rejection and source-version binding
+tests. Port preflight, compileall, pip check and wheel build passed.
+Wheel SHA256 `b6f78d909f3be508bb733a92f41cbbd77b79a762a4f20f6e283c9acef38b9ab8`.
+No prospective observation, actual provider call, account or order;
+no risk or scanner changes. F83 historical reproduction passed all
+four hosted workflows (53156603682, 53156603675, 53156603631,
+53156603636). F84 hosted pending.
+
+Next: separate append-only four-bar resolution of confirmed issuance
+with fresh public candle capture, strict maturity/continuity, preserved
+entry and cost 0/6/12 bps. Mark missed/unconfirmed without scoring or
+retroactively authorizing, then end-to-end fixture, connector and fresh
+cohort commissioning. Do not schedule any real issuance until complete
+and independently verified. Original five mirror results and existing
+separate daily prospective benchmark remain untouched.
