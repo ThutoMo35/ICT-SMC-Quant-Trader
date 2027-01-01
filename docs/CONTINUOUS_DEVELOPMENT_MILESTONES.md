@@ -2476,3 +2476,50 @@ compileall, pip check and wheel build passed. Wheel SHA256
 `af1978f769e60a37decf31f2c9b82df47481b9203c40526fd25ae81b1e000625`.
 Hosted exact-head CI pending. No broker connection, order, authority,
 deployment or protected forward-cohort change.
+
+### F74 / F35 recovery — finite margin and leverage research (v0.3.81)
+
+The fitness baseline's unexercised quant_margin_research.py was audited
+on exact v0.3.80. No runtime module import or function consumer was
+identified. Its calculations are offline common-account-currency
+linear exposure diagnostics, not an actual venue margin model or
+order authorization. Retain the independent governor and existing
+broker/account/sizing interfaces untouched.
+
+On the exact parent, finite maximum-sized inputs produced infinite
+free-margin/utilization/margin-level results; maximum numerator
+over maximum stop plus maximum costs returned false zero notional
+instead of 0.5. Equal and opposite stressed PnL terms each overflowed,
+producing NaN stressed equity, NaN surplus and false maintenance breach
+rather than the original equity. Compensating covered forward factors
+and extreme high/low ratios overflowed although the real answers were
+finite. Boolean and malformed inputs could be accepted or raise
+nonuniform errors. Seventeen of 56 targeted tests failed before changes.
+
+Extract the exact existing finite real/nonboolean input normalization
+from capital_preservation into one shared offline research number
+contract (no behavior change to F73). Use exact rational intermediates
+for margin, risk notional, linear stress, pip value, covered forward,
+EWMA variance and drawdown recovery. Convert only final results;
+reject nonfinite/unrepresentable outputs and nonzero values that would
+underflow to zero. For Parkinson variance use log1p for near-equal
+positive prices and finite log difference if the price ratio overflows,
+with normalized summation. Preserve all existing signs, domains, zero
+margin-level null, maintenance breach comparison, exposure/risk
+constraints, and execution_authorized=False where applicable. Do not
+reuse this diagnostic as a broker permission or change governor sizing.
+No added dependencies or external data.
+
+56/56 targeted checks passed; 105 across the two research modules
+and shared helper. Local coverage: quant_margin_research 72/72 statements
+and 20/20 branches, shared helper 20/20 and 6/6, capital preservation
+33/33 and 10/10 after extraction, 125/125 and 36/36 total. Coverage
+is not real broker, strategy or profitability validation. Actual
+deployment, order lifecycle and prospective evaluation remain separate.
+
+143 focused risk regressions passed, then full strict 1,925 passed,
+5 skipped, 18 warnings. Port preflight, compileall, pip check and
+wheel build passed. Wheel SHA256
+`f0fe9a2695563dab42acc2611e608f79cccd86e5fae188a9b14cad69308034de`.
+Hosted exact-head CI pending. No broker connection, order, authority,
+deployment or protected forward-cohort change.

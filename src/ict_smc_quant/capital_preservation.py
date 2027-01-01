@@ -1,19 +1,6 @@
 """Research diagnostics only; never authorize execution."""
 from fractions import Fraction
-from math import isfinite
-from numbers import Real
-
-
-def _finite_float(value):
-    if not isinstance(value, Real) or isinstance(value, bool):
-        raise ValueError("finite real risk input required")
-    try:
-        result = float(value)
-    except (OverflowError, TypeError, ValueError) as exc:
-        raise ValueError("unrepresentable risk input") from exc
-    if not isfinite(result):
-        raise ValueError("nonfinite risk inputs")
-    return result
+from .research_numbers import finite_research_float as _finite_float
 
 
 def capital_review(*, probability_lower, win_r, loss_r, risk_cap,
