@@ -1,10 +1,10 @@
-"""Separate BTCUSDT M15 observation/issuance core; never places or scores orders.
+"""Separate BTCUSDT M15 observation and hypothetical outcome ledger; never places orders.
 
 The caller supplies the public candle response and its receipt clock.
 Provider identity and that clock are local caller assertions, not an
 exchange attestation. Production issuance takes the actual local UTC clock;
-fixture mode is isolated and cannot generate prospective receipts. A later
-settlement component must validate a confirmed issuance before scoring.
+fixture mode is isolated and cannot generate prospective receipts. Settlement
+requires a confirmed issuance and exactly four completed public candles.
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from hashlib import sha256
 import inspect
 import json
-from math import isfinite
+from math import isfinite, log
 from pathlib import Path
 import re
 import sqlite3
@@ -97,7 +97,7 @@ def _candidate_summary(c):
             "evidence_score":c.evidence_score,"detected_at":c.detected_at.isoformat()}
 
 
-def _input(envelope, now):
+def _input(envelope, now, *, scan_latest=True):
     if (not isinstance(envelope,dict) or set(envelope)!={"symbol","venue","interval","received_ms","rows"}
             or envelope["symbol"]!="BTCUSDT" or envelope["venue"]!="BINANCE_FUTURES_USDM"
             or envelope["interval"]!="15m"):
@@ -137,7 +137,8 @@ def _input(envelope, now):
     if not 98<=len(batch.bars)<=100:
         raise ValueError("insufficient closed input rows")
     closed_rows=[[str(v) for v in row] for row in rows[:len(batch.bars)]]
-    c=[c for c in scanner.scan_bars(batch.bars) if c.detected_at==batch.bars[-1].timestamp]
+    c=([c for c in scanner.scan_bars(batch.bars) if c.detected_at==batch.bars[-1].timestamp]
+       if scan_latest else [])
     c.sort(key=lambda x:(-x.evidence_score,x.setup_type,x.direction,x.setup_id))
     return received,latest,closed_rows,batch.content_sha256,_digest(envelope),[_candidate_summary(x) for x in c]
 
@@ -178,6 +179,93 @@ def _validate_confirmation(row, body):
         raise ValueError("confirmation integrity mismatch") from None
 
 
+def _versions():
+    return {"parser":_source_sha256(inspect.getsourcefile(historical_data)),
+            "contracts":_source_sha256(inspect.getsourcefile(contracts)),
+            "issuance":_source_sha256(__file__)}
+
+
+def _check_overlap(rows, evidence):
+    incoming={r[0]:r for r in rows}
+    for rec in evidence:
+        for stored in (rec["observation"],rec.get("outcome")):
+            if stored is not None and any(r[0] in incoming and incoming[r[0]]!=r for r in stored["closed_rows"]):
+                raise ValueError("conflicting overlapping closed candle")
+
+
+def _score_four(body, rows):
+    entry=body["entry_open_ms"]
+    indexed={_int_field(r[0]):r for r in rows}
+    four=[indexed.get(entry+i*PERIOD) for i in range(4)]
+    if any(r is None for r in four):
+        raise ValueError("missing exact four completed entry/exit candles")
+    if any(_int_field(r[6])!=entry+(i+1)*PERIOD-1 for i,r in enumerate(four)):
+        raise ValueError("invalid settlement candle close")
+    p0,p1=float(four[0][1]),float(four[-1][4])
+    if not all(isfinite(v) and v>0 for v in (p0,p1)):
+        raise ValueError("invalid settlement prices")
+    direction=body["selected"]["direction"]
+    if direction not in ("bullish","bearish"):
+        raise ValueError("invalid settlement direction")
+    gross=(1 if direction=="bullish" else -1)*(log(p1)-log(p0))*10000
+    if not isfinite(gross):
+        raise ValueError("nonfinite settlement score")
+    return {"scored_rows":four,"entry_price":p0,"exit_price":p1,"gross_log_bps":gross,
+            "net_log_bps":{str(cost):gross-cost for cost in (0,6,12)}}
+
+
+def _no_score():
+    return {"scored_rows":[],"entry_price":None,"exit_price":None,
+            "gross_log_bps":None,"net_log_bps":None}
+
+
+def _validate_outcome(row, body, ack):
+    try:
+        out=json.loads(row["body"])
+        if (out["outcome_id"]!=_digest({k:v for k,v in out.items() if k!="outcome_id"})
+                or out["observation_id"]!=body["receipt_id"]
+                or row["observation_id"]!=body["receipt_id"]
+                or out["status"]!=row["status"] or out["protocol"]!=PROTOCOL
+                or out["cohort"]!=body["cohort"] or out["prospective"] is not body["prospective"]
+                or out["entry_open_ms"]!=body["entry_open_ms"] or out["exit_close_ms"]!=body["exit_close_ms"]
+                or out["order_authority"] is not False or type(out["actual_fills"]) is not int or out["actual_fills"]!=0
+                or out["closed_rows_sha256"]!=_digest(out["closed_rows"])
+                or out["supporting_source_sha256"]!=body["supporting_source_sha256"]
+                or body["entry_open_ms"] is None):
+            raise ValueError("outcome integrity mismatch")
+        received,reviewed,latest=out["caller_received_ms"],out["reviewed_ms"],out["latest_open_ms"]
+        _stamp(received);_check_fresh(received,reviewed,latest)
+        rows=out["closed_rows"]
+        stamps=[_int_field(r[0]) for r in rows]
+        if (not 98<=len(rows)<=100 or stamps[-1]!=latest
+                or any(b-a!=PERIOD for a,b in zip(stamps,stamps[1:]))
+                or any(_int_field(r[6])!=t+PERIOD-1 for t,r in zip(stamps,rows))
+                or reviewed<body["observed_ms"]):
+            raise ValueError("outcome integrity mismatch")
+        _check_overlap(rows,[{"observation":body}])
+        if out["status"]=="missed_unconfirmed":
+            if ack is not None or out["confirmation_id"] is not None or reviewed<body["entry_open_ms"]:
+                raise ValueError("outcome integrity mismatch")
+            expected=_no_score()
+        else:
+            if (ack is None or ack["status"]!="confirmed" or out["confirmation_id"]!=ack["confirmation_id"]
+                    or ack["commit_seen_ms"]>=body["entry_open_ms"]
+                    or received<body["exit_close_ms"]+1+AVAILABILITY_MS
+                    or latest<body["entry_open_ms"]+3*PERIOD):
+                raise ValueError("outcome integrity mismatch")
+            if out["status"]=="scored":
+                expected=_score_four(body,rows)
+            elif out["status"]=="missed_outcome_window" and stamps[0]>body["entry_open_ms"]:
+                expected=_no_score()
+            else:
+                raise ValueError("outcome integrity mismatch")
+        if any(out[k]!=v for k,v in expected.items()):
+            raise ValueError("outcome integrity mismatch")
+        return out
+    except (ValueError,KeyError,TypeError,IndexError,OverflowError):
+        raise ValueError("outcome integrity mismatch") from None
+
+
 class Issue28Ledger:
     """Dedicated append-only local SQLite ledger; no link to other cohorts."""
     def __init__(self,path,*,fixture=False):
@@ -206,6 +294,16 @@ class Issue28Ledger:
                 raise ValueError("unrecognized database; dedicated cohort only")
             if [r[0] for r in db.execute("SELECT name FROM cohort")]!=[self.cohort]:
                 raise ValueError("unrecognized database cohort")
+            schema=db.execute("PRAGMA user_version").fetchone()[0]
+            if schema==0 and "outcomes" not in objects:
+                # F84 had no scoring table; migrate once in this transaction.
+                # A missing table after this marker must never be recreated.
+                db.execute("CREATE TABLE outcomes (observation_id TEXT PRIMARY KEY REFERENCES observations(id),status TEXT NOT NULL,body TEXT NOT NULL)")
+                for operation in ("UPDATE","DELETE"):
+                    db.execute(f"CREATE TRIGGER outcomes_no_{operation.lower()} BEFORE {operation} ON outcomes BEGIN SELECT RAISE(ABORT,'immutable issue28 receipt'); END")
+                db.execute("PRAGMA user_version=1")
+            elif schema!=1 or not {"outcomes","outcomes_no_update","outcomes_no_delete"}<=objects:
+                raise ValueError("unrecognized or damaged issue28 settlement schema")
 
     @contextmanager
     def _transaction(self, *, read_only=False):
@@ -241,7 +339,12 @@ class Issue28Ledger:
             if body["entry_open_ms"] is None and ack is not None:
                 raise ValueError("confirmation integrity for noncandidate")
             status=ack["status"] if ack else ("unconfirmed" if body["entry_open_ms"] is not None else body["decision"])
-            result.append({"status":status,"observation":body,"confirmation":ack,"order_authority":False})
+            record={"status":status,"observation":body,"confirmation":ack,"order_authority":False}
+            outcome=db.execute("SELECT * FROM outcomes WHERE observation_id=?",(row["id"],)).fetchone()
+            if outcome is not None:
+                out=_validate_outcome(outcome,body,ack)
+                record.update(status=out["status"],outcome=out)
+            result.append(record)
         return result
 
     def records(self):
@@ -260,9 +363,7 @@ class Issue28Ledger:
 
     def _observe(self,envelope,clock):
         scanner_hash=_scanner_identity()
-        versions = {"parser":_source_sha256(inspect.getsourcefile(historical_data)),
-                    "contracts":_source_sha256(inspect.getsourcefile(contracts)),
-                    "issuance":_source_sha256(__file__)}
+        versions = _versions()
         config=asdict(scanner.ScannerConfig())
         started=clock()
         received,latest,rows,raw_rows_sha,envelope_sha,candidates=_input(envelope,started)
@@ -276,9 +377,9 @@ class Issue28Ledger:
                 old=prior[-1]["observation"]
                 if old["supporting_source_sha256"]!=versions or old["scanner_config"]!=config:
                     raise ValueError("issue28 cohort source version changed")
-                previous={r[0]:r for r in old["closed_rows"]}
-                if any(r[0] in previous and r!=previous[r[0]] for r in rows):
-                    raise ValueError("conflicting overlapping closed candle")
+                _check_overlap(rows,prior)
+                if any(x.get("outcome",{}).get("reviewed_ms",0)>observed for x in prior):
+                    raise ValueError("observation clock predates recorded outcome")
                 if latest<old["latest_open_ms"] or observed<old["observed_ms"]:
                     raise ValueError("out-of-order observation")
                 if latest==old["latest_open_ms"]:
@@ -317,6 +418,73 @@ class Issue28Ledger:
              "order_authority":False}
         ack["confirmation_id"]=_digest(ack)
         with self._transaction() as db:
+            already=db.execute("SELECT * FROM outcomes WHERE observation_id=?",(body["receipt_id"],)).fetchone()
+            if already is not None:
+                out=_validate_outcome(already,body,None)
+                return {"status":out["status"],"observation":body,"confirmation":None,
+                        "outcome":out,"order_authority":False}
             db.execute("INSERT INTO confirmations VALUES (?,?,?)",
                        (body["receipt_id"],status,_canonical(ack)))
         return {"status":status,"observation":body,"confirmation":ack,"order_authority":False}
+
+
+    def settle(self,envelope):
+        """Record a terminal hypothetical outcome from a fresh public response."""
+        if self.fixture:
+            raise ValueError("fixture ledger cannot use real settlement clock")
+        return self._settle(envelope,_clock_ms)
+
+    def _settle_fixture(self,envelope,clock:Callable[[],int]):
+        if not self.fixture:
+            raise ValueError("fixture clock prohibited for prospective ledger")
+        return self._settle(envelope,clock)
+
+    def _settle(self,envelope,clock):
+        _scanner_identity()
+        versions=_versions()
+        started=clock()
+        received,latest,rows,raw_rows_sha,envelope_sha,_=_input(envelope,started,scan_latest=False)
+        with self._transaction() as db:
+            reviewed=clock()
+            if reviewed<started:
+                raise ValueError("settlement clock regressed")
+            _check_fresh(received,reviewed,latest)
+            prior=self._records(db)
+            _check_overlap(rows,prior)
+            if (any(x["observation"]["observed_ms"]>reviewed for x in prior)
+                    or any(x.get("outcome",{}).get("reviewed_ms",0)>reviewed for x in prior)):
+                raise ValueError("settlement clock regressed against recorded evidence")
+            pending=[x for x in prior if x["status"] in ("confirmed","unconfirmed")]
+            if not pending:
+                return {"status":"no_pending_candidate","order_authority":False}
+            if len(pending)!=1:
+                raise ValueError("multiple unresolved candidates")
+            record=pending[0]
+            body,ack=record["observation"],record["confirmation"]
+            if body["supporting_source_sha256"]!=versions:
+                raise ValueError("issue28 cohort source version changed")
+            entry=body["entry_open_ms"]
+            if ack is None:
+                if reviewed<entry:
+                    return {"status":"not_due","order_authority":False}
+                status="missed_unconfirmed"
+                scores=_no_score()
+            elif received<body["exit_close_ms"]+1+AVAILABILITY_MS or latest<entry+3*PERIOD:
+                return {"status":"not_due","order_authority":False}
+            elif _int_field(rows[0][0])>entry:
+                status="missed_outcome_window"
+                scores=_no_score()
+            else:
+                status="scored"
+                scores=_score_four(body,rows)
+            out={"protocol":PROTOCOL,"cohort":self.cohort,"prospective":not self.fixture,
+                 "observation_id":body["receipt_id"],"confirmation_id":ack["confirmation_id"] if ack else None,
+                 "status":status,"entry_open_ms":entry,"exit_close_ms":body["exit_close_ms"],
+                 "caller_received_ms":received,"reviewed_ms":reviewed,"latest_open_ms":latest,
+                 "envelope_sha256":envelope_sha,"raw_rows_sha256":raw_rows_sha,
+                 "closed_rows":rows,"closed_rows_sha256":_digest(rows),
+                 "supporting_source_sha256":versions,"provider_receipt_attested":False,
+                 "order_authority":False,"actual_fills":0,**scores}
+            out["outcome_id"]=_digest(out)
+            db.execute("INSERT INTO outcomes VALUES (?,?,?)",(body["receipt_id"],status,_canonical(out)))
+        return {**record,"status":status,"outcome":out}

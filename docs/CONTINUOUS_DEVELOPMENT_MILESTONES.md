@@ -2954,3 +2954,66 @@ retroactively authorizing, then end-to-end fixture, connector and fresh
 cohort commissioning. Do not schedule any real issuance until complete
 and independently verified. Original five mirror results and existing
 separate daily prospective benchmark remain untouched.
+
+### F85 / immutable four-bar Python prospective settlement (v0.3.91)
+
+Connected a separate, non-authorizing outcome stage to the issue #28
+Python ledger. No new cohort has been started and no existing mirror
+or protected daily benchmark has been read or modified. Production
+requires the actual local UTC clock and a fresh caller-supplied,
+same-scope public 100-row envelope; synthetic fixtures retain their
+isolated test clock and database. Provider identity and receipt time
+remain caller assertions, not exchange attestation; there is no
+actual provider capture or scheduling in this change.
+
+A confirmed candidate can score only after its exact scheduled fourth
+bar is closed and available under the close+1001ms policy. The
+four contiguous bars use the first opening print and fourth closing
+print, signed log-return basis points at fixed 0/6/12 bps, not account
+P&L, realized fill or actual trading authorization. The outcome retains
+all closed rows and their hashes, exact four scored rows, input
+digest, observation/confirmation IDs, evidence clocks, source version
+and the original immutable candidate timing. Settlement performs no
+scanner selection on the outcome data. Stale, conflicting, invalid,
+unordered or prematurely received data cannot score; when a fresh
+contiguous window has lost the fixed entry, record an explicit
+missed_outcome_window with no score. A crash leaving the original plan
+unconfirmed can only resolve missed_unconfirmed at/after the fixed
+entry, never synthesize confirmation or score. Late original
+confirmation cannot overwrite that resolution. Existing missed
+commit-deadline/regressed-clock plans never score.
+
+The dedicated database migrates once from the initial issuance schema
+by appending an outcomes table and immutable triggers, preserving
+stored body bytes, with a durable schema marker to reject a deleted
+outcome table instead of silently re-creating it. Exact source version
+matching prevents settlement of incompatible earlier records. Unique
+observation-linked outcomes are inserted under the same immediate
+transaction as the pending-state check. Scoring is independently
+reconstructed from stored rows when reading outcomes, and a forged
+score with recomputed digest still fails semantic verification. Only
+verified terminal resolution permits a new candidate; no duplicate
+outcomes on retry, restart or parallel settlement. Overlapping closed
+rows are checked against both archived observations and outcomes.
+This is local integrity, not externally notarized evidence.
+
+All 26 new settlement tests failed on the exact F84 parent (missing
+settlement capability), then passed. The cases cover both directions,
+exact first-open/fourth-close/costs, embargo, missing windows, stale
+and revised data, post-issuance overlap, unconfirmed and delayed
+acknowledgement, missed-commit rejection, source drift, transactional
+concurrency, restart, tamper checking, migration and missing-table
+rejection. 59 issuance+settlement tests and 99 focused tests passed;
+strict full regression 2,260 passed, five skipped, 18 warnings on
+the first run. Port preflight, compileall, pip check and wheel build
+passed. Wheel SHA256 `49b7d44b778604478f886096683a5b8e697dd1f1234dd778c7b5d6ef3872274a`.
+
+F84 exact v0.3.90 hosted all four workflows passed
+(53163892772, 53163892673, 53163892713, 53163892706).
+F85 awaits exact hosted CI. No actual candle retrieval, prospective
+receipt, account, risk-policy, scanner, order or broker change.
+Next: integrate and test credential-free fresh public candle
+capture and an explicit read-only cycle/report entrypoint for a new
+cohort, independently verify source freshness and actual infrastructure,
+then commission only after hosted verification. Do not duplicate the
+existing paper-forward chat or the protected daily benchmark.
