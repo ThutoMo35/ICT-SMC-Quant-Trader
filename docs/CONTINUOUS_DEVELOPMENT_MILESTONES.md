@@ -2434,3 +2434,45 @@ pip check and wheel build passed. Wheel SHA256
 `4bce45e3236795c44fd16b3a9c1f5906c769755e6e9765ea2092ceccc0f6edfe`.
 No dependencies, lockfiles, strategy/risk/authorization, broker
 or deployment change. Hosted exact-head CI pending.
+
+### F73 / F34 recovery — finite capital-preservation diagnostics (v0.3.80)
+
+The fitness audit's previously unexercised standalone capital preservation
+module was inspected against exact v0.3.79. No runtime import or consumer
+of its two functions was found; the existing independent governor and
+canonical risk analytics remain unchanged. This is not a newly activated
+sizing path or a second authorization system.
+
+Reproduced on the parent using finite inputs: subnormal positive loss R
+yielded infinite full Kelly while reporting a positive shadow risk ceiling;
+summing two 1e308 losses yielded infinite expected shortfall; 10 observations
+at confidence 0.9 incorrectly failed the one-observation tail-mass gate.
+Malformed types caused TypeError/OverflowError or silently accepted booleans.
+Thirteen of 49 new regression checks failed on the parent.
+
+Validate finite real values (not booleans), normalize conversion failures to
+ValueError, preserve the original cap/abstention rules and use exact rational
+intermediates for the binary-payoff Kelly diagnostic in proposed-risk units.
+Reject an unrepresentable positive full Kelly rather than publish Infinity or
+NaN. Equal subnormal payoffs at p=0.5 now give zero edge, and negative edge
+still abstains. Keep the same stress budget and leverage checks, without
+altering the adaptive or hard-governor models. Tail confidence uses the decimal
+spelling of the supplied finite float; the worst empirical tail still
+requires at least one full observation, with fractional next-observation
+weighting and signed losses (gains may be negative). Exact accumulation
+avoids overflow of a representable average. No confidence threshold relaxation
+for a genuinely greater confidence value; no new dependency.
+
+49/49 targeted checks passed; branch coverage measured 44/44 statements and
+14/14 branches for this module. Cross-check in the shared domain against
+existing risk_advanced fractional_kelly (unit adjustment for loss R) and
+historical_tail_risk. All 87 focused risk tests passed; strict JSON output,
+finite extreme values, all caps, malformed inputs, negative edge, and
+signed empirical tails exercised. This is descriptive diagnostic evidence,
+not deployment, profitability or broker authorization.
+
+Full strict regression 1,869 passed, 5 skipped, 18 warnings. Port preflight,
+compileall, pip check and wheel build passed. Wheel SHA256
+`af1978f769e60a37decf31f2c9b82df47481b9203c40526fd25ae81b1e000625`.
+Hosted exact-head CI pending. No broker connection, order, authority,
+deployment or protected forward-cohort change.
