@@ -43,7 +43,13 @@ Get-NetTCPConnection -LocalPort 22346 -State Listen | ForEach-Object { Get-Proce
 & $python -m ict_smc_quant.broker_cli diagnose-mcp
 ```
 
-Enter the local MCP key at the hidden prompt. The independent probe performs
+Enter the local MCP key at the hidden prompt. If hidden input is unavailable,
+the command stops before an echoed-input fallback; use a local interactive
+terminal or deliberately select `diagnose-mcp --show-password`. Both diagnostics
+return exit 2 for invalid command-line bounds, exit 0 only for their respective
+readiness observation, and exit 4 for other outcomes, cancellation or invalid
+responses. Uncontrolled exception text is not printed; readiness does not
+authorize trading. The independent probe performs
 authenticated JSON-RPC initialize and tools/list only, restricted to the
 numeric loopback host and /mcp; no tool calls, proxies or redirects. It reports
 whether the documented native account and quote tools are advertised, but

@@ -2723,3 +2723,37 @@ the first run. Port preflight, compileall, pip check and wheel build
 passed. Wheel SHA256
 `7fbb9cf8423d8d733bbab1abe7c185a1c2bfa4228d0c624d3b8b020f38997a01`.
 Hosted exact-head CI remains pending.
+
+### F79 / F36 recovery — credential-free IPC and authenticated MCP diagnostic CLI (v0.3.86)
+
+On the exact v0.3.85 parent, 25 of 46 new public-dispatch regression
+cases failed before changes. Hidden MCP input could fall back to echoed
+stdin after a GetPassWarning. Unexpected prompt/backend exceptions
+(including cancellation) escaped or exposed arbitrary text; diagnostic
+results could emit nonfinite JSON or falsely suggest order authority.
+Timeout range enforcement depended on the IPC backend rather than the
+CLI argument boundary.
+
+The public CLI now rejects invalid timeout/port before invoking a backend
+or prompting, elevates GetPassWarning before echoed input can occur,
+preserves deliberately visible local input with --show-password, handles
+prompt/backend exceptions without exposing arbitrary text, and validates
+a non-authorizing result before emitting strict JSON. Exit code 2 remains
+reserved for invalid command-line arguments; exit 0 requires the respective
+diagnostic readiness status; other results/errors return 4. Existing
+diagnostic status and controlled guidance are preserved. No SDK, native
+MQL5, broker protocol or order authority changes.
+
+All 46 new cases passed; 173 focused CLI, MT5 diagnostic, native dispatch,
+pairing and credential tests passed. Strict full suite: 2,125 passed,
+five skipped, 18 warnings on the first run. Port preflight, compileall,
+pip check and wheel build passed. Wheel SHA256:
+`a8652e70cf0b7c250d6ca9792a709b46e4bb6afef9985b49346203fd0305e2de`.
+All new tests used inert inputs and mocked backends; no real MT5 terminal,
+API key, broker login, trading or order dispatch. Existing local HTTP
+fixture tests remain unchanged. Actual Windows commissioning, other
+discover/provider/pairing CLI prompts and profitability remain open.
+
+F78 exact v0.3.85 hosted all four workflows passed
+(53123761963, 53123761919, 53123761983, 53123761978). F79 awaits exact
+hosted CI.

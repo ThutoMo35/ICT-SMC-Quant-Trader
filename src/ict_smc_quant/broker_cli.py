@@ -232,6 +232,21 @@ def _native_cli_failure(family, exc):
     raise SystemExit(4) from None
 
 
+def _print_terminal_diagnostic(result, ready_status):
+    """Validate the non-authorizing result before emitting any JSON."""
+    if (not isinstance(result, dict) or not isinstance(result.get("status"), str)
+            or not result["status"] or result.get("order_authority") is not False):
+        raise ValueError("invalid diagnostic response")
+    print(json.dumps(result, indent=2, allow_nan=False))
+    return 0 if result["status"] == ready_status else 4
+
+
+def _terminal_diagnostic_failure(family):
+    """No arbitrary SDK, input or exception contents cross the CLI boundary."""
+    print(f"{family} diagnostic unavailable or cancelled. Check local terminal and input. No trade authority.")
+    raise SystemExit(4) from None
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="ict-smc-broker")
     parser.add_argument("command", choices=("connect","discover","check","diagnose","diagnose-mcp","provider-key-discover","native-prepare","native-verify","native-risk-prepare","native-risk-verify","native-check-prepare","native-check-verify","native-service-install","native-service-status","native-service-run","native-service-evidence","native-market-install","native-market-status","native-market-run","native-market-verify"), nargs="?", default="connect")
@@ -329,23 +344,39 @@ def main() -> None:
             _native_cli_failure("probe", exc)
         raise SystemExit(0)
     if args.command == "diagnose":
-        from .mt5_diagnostics import diagnose_ipc
+        if not 1000 <= args.timeout_ms <= 60000:
+            parser.error("timeout must be between 1000 and 60000 milliseconds")
         try:
+            from .mt5_diagnostics import diagnose_ipc
             result = diagnose_ipc(terminal_path=args.terminal_path, timeout_ms=args.timeout_ms)
-        except ValueError as exc:
-            parser.error(str(exc))
-        print(json.dumps(result.as_dict(), indent=2))
-        raise SystemExit(0 if result.status == "ipc_demo_ready" else 4)
+            return_code = _print_terminal_diagnostic(result.as_dict(), "ipc_demo_ready")
+        except (Exception, KeyboardInterrupt):
+            _terminal_diagnostic_failure("IPC")
+        raise SystemExit(return_code)
     if args.command == "diagnose-mcp":
-        from .mt5_mcp import diagnose_native_mcp
         if not 1 <= args.mcp_port <= 65535:
             parser.error("MCP port must be 1–65535")
         print("Native local MCP discovery only. No account operations or tool calls.")
-        key = (input("Terminal MCP API key (visible): ") if args.show_password else
-               getpass("Terminal MCP API key (hidden): "))
-        result = diagnose_native_mcp(port=args.mcp_port, api_key=key)
-        print(json.dumps(result, indent=2))
-        raise SystemExit(0 if result["status"] == "mcp_discovery_ready" else 4)
+        try:
+            import warnings
+            from getpass import GetPassWarning
+            from .mt5_mcp import diagnose_native_mcp
+            if args.show_password:
+                key = input("Terminal MCP API key (visible): ")
+            else:
+                # getpass can otherwise fall back to echoed stdin. Stop before
+                # that fallback, even in a redirected/non-interactive shell.
+                with warnings.catch_warnings():
+                    warnings.simplefilter("error", GetPassWarning)
+                    key = getpass("Terminal MCP API key (hidden): ")
+            result = diagnose_native_mcp(port=args.mcp_port, api_key=key)
+            return_code = _print_terminal_diagnostic(result, "mcp_discovery_ready")
+        except GetPassWarning:
+            print("MCP diagnostic: hidden input unavailable. Use an interactive terminal or explicitly opt in with --show-password. No trade authority.")
+            raise SystemExit(4) from None
+        except (Exception, KeyboardInterrupt):
+            _terminal_diagnostic_failure("MCP")
+        raise SystemExit(return_code)
     if args.command=="check" and args.state_dir is None:parser.error("check requires --state-dir")
     raise SystemExit(connect_interactive(check=args.command=="check",state_dir=args.state_dir,show_password=args.show_password))
 
