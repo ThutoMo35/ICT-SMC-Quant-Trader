@@ -1,0 +1,68 @@
+{
+  "calendar_verified": false,
+  "clock_review_sha256": "df5f9c398acf7333f3dd01d8eac5cb4b49aa5f3c625f57468a44d560025d2878",
+  "closed_intervals_inferred": false,
+  "code_sha256": "f6ceb1ad4477f69441884322e152fffbd5dce7aaecaf3b02515dee98ab3db4c9",
+  "execution_authorized": false,
+  "full_report_sha256": "3f1a7deaf75f263f2aeff4b380fc8e625f9688005c03765538fa013858cc9506",
+  "mode": "prior_viewed_archive_gap_diagnostic_only",
+  "promotion_allowed": false,
+  "reports": [
+    {
+      "bar_eligibility_changed": false,
+      "calendar_conflicts": 0,
+      "calendar_evidence": [],
+      "calendar_status": "unavailable",
+      "end_utc": "2024-02-01T05:00:00+00:00",
+      "execution_authorized": false,
+      "gap_count": 39,
+      "gap_kinds": {
+        "internal": 38,
+        "leading": 1
+      },
+      "instrument": "XAUUSD",
+      "max_absent_span_ms": 190800716,
+      "milliseconds_by_state": {
+        "unknown": 859885049
+      },
+      "month": "202401",
+      "outage_confirmed": false,
+      "promotion_allowed": false,
+      "quote_source_sha256": "5b73733b7e1fcc5f10943602d83e54396338f7e106a2f80f03605eabf37a8990",
+      "source_id": "HistData",
+      "start_utc": "2024-01-01T05:00:00+00:00",
+      "threshold_ms": 60000,
+      "tick_count": 3062220,
+      "venue": "HistData"
+    },
+    {
+      "bar_eligibility_changed": false,
+      "calendar_conflicts": 0,
+      "calendar_evidence": [],
+      "calendar_status": "unavailable",
+      "end_utc": "2024-08-01T04:00:00+00:00",
+      "execution_authorized": false,
+      "gap_count": 48,
+      "gap_kinds": {
+        "internal": 48
+      },
+      "instrument": "XAUUSD",
+      "max_absent_span_ms": 176402979,
+      "milliseconds_by_state": {
+        "unknown": 784901625
+      },
+      "month": "202407",
+      "outage_confirmed": false,
+      "promotion_allowed": false,
+      "quote_source_sha256": "cec29b35b592b3ca9810b84e0af81ea6e84af78d1d16f22e2ee2eb4bddb7c810",
+      "source_id": "HistData",
+      "start_utc": "2024-07-01T04:00:00+00:00",
+      "threshold_ms": 60000,
+      "tick_count": 5682739,
+      "venue": "HistData"
+    }
+  ],
+  "runner_sha256": "b9a1f66dcc3009cf9f10ed1a0253a1a9d70add65d0139b86deed1ff5aad62b17",
+  "source_review": "https://www.histdata.com/f-a-q/",
+  "strategy_retested": false
+}

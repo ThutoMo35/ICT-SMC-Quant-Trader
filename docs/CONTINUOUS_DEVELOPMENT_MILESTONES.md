@@ -2197,3 +2197,66 @@ Red exact parent absent driver; **11 new fixture contracts, 55 focused,
 pip check, wheel build passed; SHA256
 `d45acc0ec8dce5c55985669f82692a0b3baef07123743ca0b99801c9582c80f1`.
 No dependency/GUI or main execution changes; hosted CI pending.
+
+### F68 — dated quote-calendar gap attribution (v0.3.76; 1 January CAT)
+
+F66 and intervening F67 entry-fee fixture risk repair
+(`54784727b36913435d41a6c6d71d9487614ceaa7`) both passed all four
+exact hosted workflows; 40 engineering sprint submilestones verified
+before this change. This engineering count is not a trading-readiness score.
+
+Authoritative source review: [HistData FAQ](https://www.histdata.com/f-a-q/)
+documents fixed EST timestamps, bid/ask availability in Generic ASCII
+tick files, and warns that quote gaps may reflect normal pauses or sparse
+activity. It does not identify dated opening/closure intervals for the
+specific underlying XAUUSD quote feed. The archived file provenance
+does not establish an executable broker's calendar. MetaQuotes
+[quote sessions](https://www.mql5.com/en/docs/marketinformation/symbolinfosessionquote)
+and [trade sessions](https://www.mql5.com/en/docs/marketinformation/symbolinfosessiontrade)
+are distinct symbol-specific weekday schedules, not historical holiday
+or effective-date evidence. The [official MQL5 book](https://www.mql5.com/en/book/automation/symbols/symbols_sessions)
+describes sessions extending beyond midnight and server timezone
+dependence. Current weekly schedules cannot be projected backward to
+2024. Generic FX liquidity windows, a futures exchange's calendar,
+or observed quote silence cannot certify this feed's closures.
+
+Added a bounded advisory review over the canonical exact-hash
+`ArchiveQuotes` from F66. It partitions >60-second observed gap spans
+against caller-reviewed, dated UTC quote-calendar intervals with exact
+instrument/venue/source scope, HTTPS provenance and SHA256, and
+availability no later than the interval start. Conflicting intervals
+reject; a quote inside a supplied closed interval invalidates that
+interval's closure attribution. Explicit open intervals yield
+expected-quotes-missing, not a confirmed outage; missing evidence
+remains unknown. Leading/trailing/empty-archive coverage is distinct;
+observed millisecond endpoints excluded. No strategy eligibility
+relaxation, interpolation, risk change, forecast, trading authority or
+re-run of the frozen POI protocol. Caller provenance is not independent
+attestation.
+
+Actual gap review of the same two prior-viewed archives, **8,744,959
+quotes**, using the existing fixed-EST conversion and archive hashes:
+
+| Month | Internal gaps | Leading gaps | Unknown absent span (ms) |
+|---|---:|---:|---:|
+| 2024-01 | 38 | 1 | 859,885,049 |
+| 2024-07 | 48 | 0 | 784,901,625 |
+| Total | 86 | 1 | 1,644,786,674 |
+
+87 gaps, roughly 456.9 hours of elapsed gap spans, **all unknown**
+(calendar unavailable). Not measured downtime or missed trading time.
+No claim of verified scheduled closures, outages, complete native
+bars, or empirical edge. Full row receipt SHA256
+`3f1a7deaf75f263f2aeff4b380fc8e625f9688005c03765538fa013858cc9506`.
+Counts and partition conservation independently checked.
+Summary `docs/research/2027-01-01-quote-calendar-gap-summary.json`.
+Next obtain dated venue-specific quote calendar or independently
+sourced native XAU/NASDAQ bars and execution-quality quotes; provider
+HistData lists NASDAQ 100 as NSX/USD, not proof of actual broker parity.
+Do not rewrite F66 or infer market-open/closed from the missing data.
+
+Exact parent red (diagnostic entrypoint absent), 15 new contracts,
+40 focused tests, 1,808 strict full tests passed / 5 skipped /
+18 warnings; compileall, pip check and v0.3.76 wheel passed.
+Wheel SHA256 `fdfe5dde118a7ab6caafb3f24530302cb05ce04a64b9f920091d0196b8df112e`.
+No new dependencies. Hosted verification pending.
