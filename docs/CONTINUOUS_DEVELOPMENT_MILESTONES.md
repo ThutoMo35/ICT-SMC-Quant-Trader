@@ -2141,3 +2141,59 @@ deduplication, scenario denominator and coverage/chronology policy.
 NASDAQ executable quote archive still unverified. No protected
 prospective or holdout access, strategy promotion, orders or deployment.
 Exact hosted CI pending.
+
+### F66 — fixed Gold POI historical quote evaluation (v0.3.75; 1 January CAT)
+
+Exact v0.3.74 parent `f8947509817dd13c061815240c4acf90d6630e60`
+passed all four hosted workflows (research 53053292941, existing browser
+53053292896, optional media 53053292788, installer 53053292846).
+The frozen pre-evaluation plan
+`docs/research/2027-01-01-poi-quote-development-plan.md`
+SHA256 `ba121a614d6e5ea809db517757d1f4db48e442c4b3943c6fe96dcd0dcfe5c801`
+uses exact previously reviewed January and July 2024 HistData XAUUSD
+bid/ask archives and the existing clock normalization. All three POI
+pair mappings use a complete calendar-close grid, fixed 60s M5 bid
+coverage, no forward fill, canonical strict UTC higher aggregation,
+first unique sequence and fresh quote <=5s, common nonoverlap window.
+Base additional cost 6bps and max spread 2bps of midpoint, separate
+2x cost and spread and combined stress; no parameter selection. Results
+are prior-viewed development observations, not independent verification
+or broker-native daily candles. No real order authority.
+
+Actual quote counts: January **3,062,220**; July **5,682,739**;
+total **8,744,959**. Covered M5/M15/H1/H4/D1 bars: January
+6,032/1,991/479/107/0, July 6,273/2,069/495/114/0.
+
+| Pair | Calendar closes | Missing lower bar | Structural abstention | Qualified sequences |
+|---|---:|---:|---:|---:|
+| D1/H1 | 1,488 | 514 | 974 | 0 |
+| H4/M15 | 5,952 | 1,892 | 4,060 | 0 |
+| H1/M5 | 17,856 | 5,551 | 12,305 | 0 |
+| Total (overlapping pair grids, not independent bets) | 25,296 | 7,957 | 17,339 | 0 |
+
+D1/H1 had no complete UTC D1 bars; H4/M15 never had qualifying
+contiguous warmup (4,026 stale/discontinuous/warmup; 34 missing context).
+H1/M5 evaluated 2,942 sufficiently covered structural contexts:
+1,979 no recent active FVG; 607 no active higher POI; 356 incomplete
+causal sequence. Other H1/M5 closes lacked warmup/context.
+No sequence reached the quote-protection/replay step in actual data.
+All four scenarios have **zero hypothetical closed trades**, so
+profit factor, win rate, and mean return are undefined, not zero.
+No evidence of profit or loss; the source and continuity limitations
+must be addressed through verified instrument/venue trading calendars
+or independently obtained native bars, not simply relaxing the gates
+or tuning to this prior-viewed sample.
+
+Full row report is retained outside the public repo, SHA256
+`e9e094a6e03247f756094e70bb19a400c4d984775db80c09743522d6d3edf73e`;
+tracked summary `docs/research/2027-01-01-poi-quote-development-summary.json`
+SHA256 `7dea9975a20bd23ff275ffdae924898846d4898ce61d738eb09c1d196a59591f`.
+Counts independently recomputed from rows, source/clock/runner/detector/
+replay/protocol hashes checked; no holdout, protected receipts or new
+broker data accessed. Actual NASDAQ quote source remains unverified.
+
+Red exact parent absent driver; **11 new fixture contracts, 55 focused,
+1,784 strict full tests passed, 5 skipped, 18 warnings**. Compileall,
+pip check, wheel build passed; SHA256
+`d45acc0ec8dce5c55985669f82692a0b3baef07123743ca0b99801c9582c80f1`.
+No dependency/GUI or main execution changes; hosted CI pending.
