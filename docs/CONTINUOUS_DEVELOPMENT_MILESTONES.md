@@ -2235,7 +2235,7 @@ re-run of the frozen POI protocol. Caller provenance is not independent
 attestation.
 
 Actual gap review of the same two prior-viewed archives, **8,744,959
-quotes**, using the existing fixed-EST conversion and archive hashes:
+quotes**, using the previously cross-reviewed America/New_York conversion and archive hashes (January matches fixed EST; July differs):
 
 | Month | Internal gaps | Leading gaps | Unknown absent span (ms) |
 |---|---:|---:|---:|
@@ -2260,3 +2260,61 @@ Exact parent red (diagnostic entrypoint absent), 15 new contracts,
 18 warnings; compileall, pip check and v0.3.76 wheel passed.
 Wheel SHA256 `fdfe5dde118a7ab6caafb3f24530302cb05ce04a64b9f920091d0196b8df112e`.
 No new dependencies. Hosted verification pending.
+
+### F70 — Nasdaq historical bid/ask archive coverage (v0.3.77; 1 January CAT)
+
+F68 exact `edf1264640e438d9dd37defc63375e3c2b54d524` and intervening
+F69 `048e9b26b6d5445317dcc28e74c3c4323aace559` both passed all four
+hosted checks; 42 engineering submilestones verified before this change.
+F69 rejects entry-time stop/target crossings in hypothetical market-entry
+replay before scoring any outcome.
+
+Retrieved the official [HistData NSX/USD January 2024 Generic ASCII tick
+archive](https://www.histdata.com/download-free-forex-historical-data/?/ascii/tick-data-quotes/nsxusd/2024/1)
+and separate provider status report. Status bytes exactly match the ZIP
+member. Instrument is the provider's USD Nasdaq 100 series, not an identified
+broker's CFD or exchange futures contract. Preregistered diagnostic
+`docs/research/2027-01-01-nsx-coverage-plan.md` SHA256
+`2ae0599b0a285dc3dd434f5a690a24903b452b41a01839a504c197c9a83cc581`
+before archive parsing. Explicit fixed EST in January matches New York
+civil time then; no summer generalization. The earlier Gold July archive
+used the independently compared New York clock, not fixed EST; its F66
+and F68 results remain unchanged.
+
+Archive SHA256
+`a05577d423f8ae81d36d203fb435eac7a6997b7377d52d843722e022cd1d2ce4`;
+status SHA256
+`d96684d2643f66d31ccc500778c4924fe83886b22d86eb71bd0c7038101ce162`.
+Bounded source reader checked archive hash, member names and sizes,
+finite positive bid/ask, noncrossing, strict chronological millisecond
+sequence and explicit month. No extraction, imputation, inferred
+volume or guessed venue. Reused canonical ArchiveQuotes, strict F66
+bar eligibility and F68 gap attribution with no changes to either.
+
+**Actual 3,842,347 valid bid/ask records**. UTC first quote
+2024-01-01 23:00:00.666, last 2024-02-01 04:59:53.037.
+Strict completed bid bars M5 5,857; M15 1,937; H1 462; H4 107; D1 0.
+Quote-weighted spread median 0.914871 bps, p95 2.113193 bps,
+maximum 5.089336 bps (not execution costs).
+24 >60s gap spans (23 internal, 1 leading), 914,493,739ms entirely
+unknown: no exact dated quote calendar, not measured outage. Partition
+sums verified. Full row report SHA256
+`3a9907c9a50f5eb5f751b1b0e6b32d7157db2223fa8cdeebb075f3aeadf46b8a`;
+tracked summary
+`docs/research/2027-01-01-nsx-coverage-summary.json`.
+
+Independent checks: TickerLayer US100 one-minute requests for Jan 5 and
+Jan 5–6 returned zero bars, so the predeclared clock-alignment comparison
+is unavailable, not a failed numeric correlation. Actual independent
+Dukascopy XAUUSD and USATECHIDXUSD 2024-01-05 13:00 UTC downloads each
+returned HTTP 429; stopped, no decoding or circumventing. Their
+[official instrument documentation](https://www.dukascopy.com/swiss/english/cfd/range-of-markets)
+identifies the US 100 Tech CFD as a separate instrument. Independent
+executable bid/ask parity remains unverified. No trading tests,
+tuning, paper executions or holdout access. No profit claims.
+
+Exact parent red (scope-bound reader absent); 10 new contracts, 42
+focused tests, 1,820 strict full tests passed / 5 skipped / 18 warnings.
+Compileall, pip check and wheel build passed, SHA256
+`a7ebdb4cbe67bc3888380fb65657832eebeee305e4e08a8ebc42c90a83c44285`.
+No dependencies or execution routes changed; hosted CI pending.

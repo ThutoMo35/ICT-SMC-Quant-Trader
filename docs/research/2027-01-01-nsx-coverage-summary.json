@@ -1,0 +1,66 @@
+{
+  "broker_parity_verified": false,
+  "clock_basis": "provider_fixed_EST_in_January",
+  "code_sha256": "6325fc7f5a0aa6221b061291801de46cc0b288afb8a0484cfb7ae87567600450",
+  "completed_bid_bars": {
+    "D1": 0,
+    "H1": 462,
+    "H4": 107,
+    "M15": 1937,
+    "M5": 5857
+  },
+  "end_utc": "2024-02-01T05:00:00+00:00",
+  "execution_authorized": false,
+  "first_quote_utc": "2024-01-01T23:00:00.666000+00:00",
+  "full_report_sha256": "3a9907c9a50f5eb5f751b1b0e6b32d7157db2223fa8cdeebb075f3aeadf46b8a",
+  "gap_review": {
+    "bar_eligibility_changed": false,
+    "calendar_conflicts": 0,
+    "calendar_evidence": [],
+    "calendar_status": "unavailable",
+    "execution_authorized": false,
+    "gap_count": 24,
+    "gap_kinds": {
+      "internal": 23,
+      "leading": 1
+    },
+    "instrument": "NSXUSD",
+    "max_absent_span_ms": 182701814,
+    "milliseconds_by_state": {
+      "unknown": 914493739
+    },
+    "outage_confirmed": false,
+    "promotion_allowed": false,
+    "quote_source_sha256": "a05577d423f8ae81d36d203fb435eac7a6997b7377d52d843722e022cd1d2ce4",
+    "source_id": "HistData",
+    "threshold_ms": 60000,
+    "venue": "HistData"
+  },
+  "holdout_accessed": false,
+  "independent_bid_ask_status": "Dukascopy XAUUSD and USATECHIDXUSD HTTP 429; not decoded",
+  "instrument": "NSXUSD",
+  "last_quote_utc": "2024-02-01T04:59:53.037000+00:00",
+  "plan_sha256": "2ae0599b0a285dc3dd434f5a690a24903b452b41a01839a504c197c9a83cc581",
+  "promotion_allowed": false,
+  "quote_volume_type": "unknown",
+  "reference_aligned": false,
+  "reference_matched_minutes": 0,
+  "reference_sha256": "131f6f5d617fd88243065d352759ffb0f503421a96786805b8beaceb46ffeb79",
+  "reference_status": "TickerLayer US100 empty for both requested date ranges",
+  "runner_sha256": "182d866803b320d2db4cda259873ad9da4a2d84fb2c37aba979bd0a8869464e4",
+  "source_id": "HistData",
+  "source_sha256": "a05577d423f8ae81d36d203fb435eac7a6997b7377d52d843722e022cd1d2ce4",
+  "source_url": "https://www.histdata.com/download-free-forex-historical-data/?/ascii/tick-data-quotes/nsxusd/2024/1",
+  "spread_bps": {
+    "max": 5.089335915015158,
+    "median": 0.9148712872298348,
+    "min": 0.0005690238280740747,
+    "p95": 2.11319325952035
+  },
+  "start_utc": "2024-01-01T05:00:00+00:00",
+  "strategy_retested": false,
+  "tick_count": 3842347,
+  "vendor_status_matches_embedded": true,
+  "vendor_status_sha256": "d96684d2643f66d31ccc500778c4924fe83886b22d86eb71bd0c7038101ce162",
+  "venue": "HistData"
+}
