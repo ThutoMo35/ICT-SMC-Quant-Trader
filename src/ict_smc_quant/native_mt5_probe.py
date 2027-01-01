@@ -71,6 +71,37 @@ def _read(path):
     return raw.decode("ascii", errors="strict").splitlines(), hashlib.sha256(raw).hexdigest()
 
 
+def _prepare_check(common: Path, data_dir: Path, *, server: str, login: str,
+                   symbol: str, side: str, version: str, script: str,
+                   script_bytes, names, now=None):
+    """Shared file preparation for the two check-only protocols.
+
+    Callers retain their own version, script generator, name binding and
+    verifier. This only stages a hypothetical request, never an order.
+    """
+    _validate_scope(server, login, symbol)
+    if side not in {"buy", "sell"}:
+        raise ValueError("choose buy or sell for the hypothetical check")
+    common = _safe_path(common, directory=True)
+    directory = _safe_path(data_dir / "MQL5" / "Scripts", directory=True)
+    path = _safe_path(directory / script)
+    raw = script_bytes()
+    if path.exists():
+        if not path.is_file() or path.stat().st_size != len(raw) or path.read_bytes() != raw:
+            raise ValueError("existing different check script; refusing overwrite")
+    else:
+        with path.open("xb") as f:
+            f.write(raw)
+    nonce = secrets.token_hex(16)
+    req, _, _ = names(common, nonce)
+    with req.open("x", encoding="ascii", newline="\r\n") as f:
+        f.write("\n".join((version, nonce, server, login, symbol, side,
+                           str(int(time.time() if now is None else now)))) + "\n")
+    return {"status": "native_check_prepared", "challenge": nonce, "script_path": str(path),
+            "script_sha256": hashlib.sha256(raw).hexdigest(), "expires_in_seconds": TTL_SECONDS,
+            "order_authority": False, "order_submitted": False}
+
+
 def prepare(common: Path, data_dir: Path, *, server: str, login: str, symbol: str, now=None):
     _validate_scope(server,login,symbol)
     common = _safe_path(common, directory=True)

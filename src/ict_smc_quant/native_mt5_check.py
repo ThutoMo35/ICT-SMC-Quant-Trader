@@ -1,9 +1,9 @@
 """Generate native check-only commissioning script from canonical risk primitives."""
 from __future__ import annotations
-import hashlib,json,math,secrets,time
+import json,math,time
 from importlib.resources import files
 from pathlib import Path
-from .native_mt5_probe import NONCE,_safe_path,_validate_scope,TTL_SECONDS,MAX_RESPONSE_AGE
+from .native_mt5_probe import NONCE,_safe_path,_validate_scope,TTL_SECONDS,MAX_RESPONSE_AGE,_prepare_check
 from .native_mt5_risk import _read
 from .durable_risk import MAX_LIMITS
 
@@ -30,21 +30,8 @@ def _names(common,nonce):
     return tuple(_safe_path(common/("ICTSMC_native_check_"+nonce+x)) for x in (".req",".reply",".consumed"))
 
 def prepare(common:Path,data_dir:Path,*,server:str,login:str,symbol:str,side:str,now=None):
-    _validate_scope(server,login,symbol)
-    if side not in {"buy","sell"}:raise ValueError("choose buy or sell for the hypothetical check")
-    common=_safe_path(common,directory=True)
-    directory=_safe_path(data_dir/"MQL5"/"Scripts",directory=True)
-    path=_safe_path(directory/SCRIPT);raw=script_bytes()
-    if path.exists():
-        if not path.is_file() or path.stat().st_size!=len(raw) or path.read_bytes()!=raw:
-            raise ValueError("existing different check script; refusing overwrite")
-    else:
-        with path.open("xb") as f:f.write(raw)
-    nonce=secrets.token_hex(16);req,_,_=_names(common,nonce)
-    with req.open("x",encoding="ascii",newline="\r\n") as f:
-        f.write("\n".join((VERSION,nonce,server,login,symbol,side,str(int(time.time() if now is None else now))))+"\n")
-    return {"status":"native_check_prepared","challenge":nonce,"script_path":str(path),"script_sha256":hashlib.sha256(raw).hexdigest(),
-            "expires_in_seconds":TTL_SECONDS,"order_authority":False,"order_submitted":False}
+    return _prepare_check(common,data_dir,server=server,login=login,symbol=symbol,side=side,
+                          version=VERSION,script=SCRIPT,script_bytes=script_bytes,names=_names,now=now)
 
 def verify(common:Path,nonce:str,*,now=None):
     common=_safe_path(common,directory=True);req,reply,used=_names(common,nonce)

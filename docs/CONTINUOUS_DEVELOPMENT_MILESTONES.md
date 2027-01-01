@@ -2523,3 +2523,44 @@ wheel build passed. Wheel SHA256
 `f0fe9a2695563dab42acc2611e608f79cccd86e5fae188a9b14cad69308034de`.
 Hosted exact-head CI pending. No broker connection, order, authority,
 deployment or protected forward-cohort change.
+
+### F75 / F33 recovery — shared native check request preparation (v0.3.82)
+
+On exact v0.3.81, the ASTs of prepare() in native_mt5_check.py and
+native_adaptive_check.py were identical. The adaptive CLI, native
+service and forward evidence paths already depend on the adaptive
+protocol's distinct generator, names and receipt parser. The older
+fixed-limit protocol remains separate, not interchangeable. Extract
+only the duplicated preparation body into the existing native probe
+utility; keep explicit version, script generator, names and caller
+scope. Both variants use the existing server/login/symbol validation,
+strict buy/sell selection, redirected-path checks, exclusive creation,
+CRLF ASCII request, 128-bit challenge, expiration and existing source
+hash contract. Each protocol retains its own verification and risk
+logic; no native MQL5 source, order authorization or risk policy change.
+
+Pin the exact parent script SHA256 values:
+- legacy: `3e266e91ec7a729bb15a893cdc6bcdd7da1370047ae27a0354739b79efaf3d77`
+- adaptive: `eccd7f8683ff85a87dc912eb386e8790660b0df318ac6c851caa76d06402dedf`
+
+44 compatibility fixtures passed on the unmodified parent and after
+extraction (deliberate equivalence test, not a behavioral red/green
+fix). Both sides, explicit/default time conversion, exact request
+bytes, filenames, metadata, file collision refusal, invalid server/
+login/symbol/side, challenge names, missing directory and no overwrite
+are exercised. Receipt parser rejects wrong protocol and expiration;
+the exact consumed marker bytes and no-order flags are preserved.
+118 focused regressions including native service, forward evidence,
+snapshot, risk and adaptive sizing passed. Native MQL5 byte identity
+does not constitute a new MetaEditor compile or actual terminal test;
+those remain physical terminal commissioning gates. No broker
+connection, orders, deployment or protected prospective cohort change.
+
+Prior F74 exact v0.3.81 hosted research, installer, browser and
+quarantined media audit all passed (run IDs 53098075319, 53098075316,
+53098075280, 53098075338 respectively).
+
+Full strict suite: 1,969 passed, 5 skipped, 18 warnings. Local port
+preflight, compileall, pip check and wheel build passed. Wheel SHA256
+`66b22c11156129bf63d453525f830592c7906c39e94c1a982244e72e43ae4264`.
+Hosted exact-head CI remains pending.
