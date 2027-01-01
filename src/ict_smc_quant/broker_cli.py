@@ -206,6 +206,32 @@ def discover_provider_interactive(*, broker=None) -> int:
         return 4
 
 
+def _native_cli_failure(family, exc):
+    """Render local native failures without echoing file or OS contents."""
+    from .native_mt5_probe import NativeDiagnosticError
+    prefix = {
+        "market": "Native market snapshot unavailable",
+        "service": "Native service",
+        "probe": "Native MQL5 probe",
+    }[family]
+    if type(exc) is NativeDiagnosticError:
+        detail = str(exc)
+    elif isinstance(exc, UnicodeError):
+        detail = "invalid file encoding"
+    elif isinstance(exc, OSError):
+        detail = ("local file unavailable" if family == "service" else
+                  "required local file or directory unavailable. Check selected data folder and native script Journal")
+    elif isinstance(exc, (EOFError, KeyboardInterrupt)):
+        detail = "cancelled or required input unavailable"
+    elif isinstance(exc, (ValueError, OverflowError, TypeError, IndexError)):
+        detail = "malformed or invalid local diagnostic data. Inspect the selected native receipt and Journal"
+    else:
+        detail = "local diagnostic unavailable. Inspect the selected native service and Journal"
+    suffix = "; no trade authority." if family == "service" else ". No trade authority."
+    print(f"{prefix}: {detail}{suffix}")
+    raise SystemExit(4) from None
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="ict-smc-broker")
     parser.add_argument("command", choices=("connect","discover","check","diagnose","diagnose-mcp","provider-key-discover","native-prepare","native-verify","native-risk-prepare","native-risk-verify","native-check-prepare","native-check-verify","native-service-install","native-service-status","native-service-run","native-service-evidence","native-market-install","native-market-status","native-market-run","native-market-verify"), nargs="?", default="connect")
@@ -246,10 +272,9 @@ def main() -> None:
                     row=market.run(common,symbol=args.symbol,tf=tf,state_dir=args.state_dir);results.append(row)
                     if row["status"] in {"market_snapshot_timeout","market_service_not_ready"}:break
                 result={"snapshots":results,"order_authority":False}
-            print(json.dumps(result,indent=2))
-        except (ValueError,UnicodeError,OSError) as exc:
-            print(f"Native market snapshot unavailable: {exc}. No trade authority.")
-            raise SystemExit(4)
+            print(json.dumps(result,indent=2,allow_nan=False))
+        except (Exception, KeyboardInterrupt) as exc:
+            _native_cli_failure("market", exc)
         raise SystemExit(0)
     if args.command in {"native-service-install","native-service-status","native-service-run","native-service-evidence"}:
         from .native_mt5_probe import common_directory
@@ -267,16 +292,9 @@ def main() -> None:
                 result=review(common)
             else:
                 result=run(common,symbol=args.symbol,side=args.side)
-            print(json.dumps(result,indent=2))
-        except UnicodeError:
-            print("Native service: invalid file encoding; no trade authority.")
-            raise SystemExit(4)
-        except ValueError as exc:
-            print(f"Native service: {exc}; no trade authority.")
-            raise SystemExit(4)
-        except OSError:
-            print("Native service: local file unavailable; no trade authority.")
-            raise SystemExit(4)
+            print(json.dumps(result,indent=2,allow_nan=False))
+        except (Exception, KeyboardInterrupt) as exc:
+            _native_cli_failure("service", exc)
         raise SystemExit(0)
     if args.command in {"native-prepare","native-verify","native-risk-prepare","native-risk-verify","native-check-prepare","native-check-verify"}:
         from .native_mt5_probe import common_directory, prepare, verify
@@ -306,16 +324,9 @@ def main() -> None:
                     login=input("Demo account login: ").strip(),symbol=input("Exact chart symbol: ").strip())
             else:
                 result=verify(common,args.challenge or input("Challenge: ").strip())
-            print(json.dumps(result,indent=2))
-        except UnicodeError:
-            print("Native MQL5 probe: invalid file encoding. No trade authority.")
-            raise SystemExit(4)
-        except ValueError as exc:
-            print(f"Native MQL5 probe: {exc}. No trade authority.")
-            raise SystemExit(4)
-        except OSError:
-            print("Native MQL5 probe: required local file or directory unavailable. Check selected data folder and native script Journal. No trade authority.")
-            raise SystemExit(4)
+            print(json.dumps(result,indent=2,allow_nan=False))
+        except (Exception, KeyboardInterrupt) as exc:
+            _native_cli_failure("probe", exc)
         raise SystemExit(0)
     if args.command == "diagnose":
         from .mt5_diagnostics import diagnose_ipc

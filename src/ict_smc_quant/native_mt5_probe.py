@@ -21,6 +21,14 @@ MAX_RESPONSE_AGE = 120
 MAX_SIZE = 4096
 
 
+class NativeDiagnosticError(ValueError):
+    """Controlled native validation message, safe for the local CLI.
+
+    Raise only for our own diagnostic text (and validated challenge IDs).
+    Never wrap arbitrary file contents, paths or third-party exception text.
+    """
+
+
 def _safe_path(p: Path, *, directory=False) -> Path:
     p = p.absolute()
     for ancestor in [p, *p.parents]:
@@ -29,32 +37,32 @@ def _safe_path(p: Path, *, directory=False) -> Path:
         except FileNotFoundError:
             continue
         if ancestor.is_symlink() or getattr(info, "st_file_attributes", 0) & 0x400:
-            raise ValueError("redirected filesystem path rejected")
+            raise NativeDiagnosticError("redirected filesystem path rejected")
     if directory and not p.is_dir():
-        raise ValueError("expected existing directory")
+        raise NativeDiagnosticError("expected existing directory")
     return p
 
 
 def _validate_scope(server, login, symbol):
     if not (isinstance(server, str) and LABEL.fullmatch(server) and server.strip()==server
             and server.casefold() not in {"demo", "live", "unknown"}):
-        raise ValueError("exact broker server required")
+        raise NativeDiagnosticError("exact broker server required")
     if not isinstance(login, str) or not re.fullmatch(r"[1-9][0-9]{0,18}", login):
-        raise ValueError("positive numeric demo login required")
+        raise NativeDiagnosticError("positive numeric demo login required")
     if not isinstance(symbol, str) or not re.fullmatch(r"[A-Za-z0-9._#:+-]{1,80}", symbol):
-        raise ValueError("exact chart symbol required")
+        raise NativeDiagnosticError("exact chart symbol required")
 
 
 def common_directory() -> Path:
     appdata = os.environ.get("APPDATA")
     if not appdata:
-        raise ValueError("Select the MT5 common Files directory explicitly.")
+        raise NativeDiagnosticError("Select the MT5 common Files directory explicitly.")
     return Path(appdata) / "MetaQuotes" / "Terminal" / "Common" / "Files"
 
 
 def _names(common: Path, nonce: str):
     if not isinstance(nonce,str) or not NONCE.fullmatch(nonce):
-        raise ValueError("invalid challenge")
+        raise NativeDiagnosticError("invalid challenge")
     base = "ICTSMC_native_" + nonce
     return tuple(_safe_path(common / (base + suffix)) for suffix in (".req", ".reply", ".consumed"))
 
@@ -63,11 +71,11 @@ def _read(path):
     path = _safe_path(path)
     info = path.stat()
     if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_SIZE:
-        raise ValueError("invalid local file")
+        raise NativeDiagnosticError("invalid local file")
     with path.open("rb") as f:
         raw = f.read(MAX_SIZE+1)
     if len(raw)>MAX_SIZE:
-        raise ValueError("oversized local response")
+        raise NativeDiagnosticError("oversized local response")
     return raw.decode("ascii", errors="strict").splitlines(), hashlib.sha256(raw).hexdigest()
 
 
@@ -81,14 +89,14 @@ def _prepare_check(common: Path, data_dir: Path, *, server: str, login: str,
     """
     _validate_scope(server, login, symbol)
     if side not in {"buy", "sell"}:
-        raise ValueError("choose buy or sell for the hypothetical check")
+        raise NativeDiagnosticError("choose buy or sell for the hypothetical check")
     common = _safe_path(common, directory=True)
     directory = _safe_path(data_dir / "MQL5" / "Scripts", directory=True)
     path = _safe_path(directory / script)
     raw = script_bytes()
     if path.exists():
         if not path.is_file() or path.stat().st_size != len(raw) or path.read_bytes() != raw:
-            raise ValueError("existing different check script; refusing overwrite")
+            raise NativeDiagnosticError("existing different check script; refusing overwrite")
     else:
         with path.open("xb") as f:
             f.write(raw)
@@ -110,7 +118,7 @@ def prepare(common: Path, data_dir: Path, *, server: str, login: str, symbol: st
     src = files("ict_smc_quant").joinpath("resources",SCRIPT).read_bytes()
     if destination.exists():
         if not destination.is_file() or destination.stat().st_size != len(src) or destination.read_bytes()!=src:
-            raise ValueError("existing different native script; refusing overwrite")
+            raise NativeDiagnosticError("existing different native script; refusing overwrite")
     else:
         with destination.open("xb") as f:
             f.write(src)
@@ -129,15 +137,15 @@ def verify(common: Path, nonce: str, *, now=None):
     common = _safe_path(common,directory=True)
     req,reply,used=_names(common,nonce)
     if used.exists():
-        raise ValueError("challenge already consumed")
+        raise NativeDiagnosticError("challenge already consumed")
     request,_=_read(req)
     response,response_hash=_read(reply)
     if len(request)!=6 or len(response)!=20:
-        raise ValueError("malformed local observation")
+        raise NativeDiagnosticError("malformed local observation")
     version,rnonce,server,login,symbol,issued=request
     _validate_scope(server,login,symbol)
     if version!=VERSION or rnonce!=nonce or response[:5]!=[VERSION,nonce,server,login,symbol] or response[-1]!="END":
-        raise ValueError("scope mismatch or incomplete observation")
+        raise NativeDiagnosticError("scope mismatch or incomplete observation")
     now=int(time.time() if now is None else now)
     try:
         issue=int(issued); observed=int(response[5]); build=int(response[7])
@@ -145,19 +153,19 @@ def verify(common: Path, nonce: str, *, now=None):
         leverage,positions,orders=map(int,response[12:15])
         bid,ask=map(float,response[16:18]); tick_msc=int(response[18])
     except (ValueError,OverflowError) as exc:
-        raise ValueError("invalid numeric observation") from exc
+        raise NativeDiagnosticError("invalid numeric observation") from exc
     if not (0<=now-issue<=TTL_SECONDS and issue-5<=observed<=now+5 and now-observed<=MAX_RESPONSE_AGE):
-        raise ValueError("expired, replayed or future observation")
+        raise NativeDiagnosticError("expired, replayed or future observation")
     if response[6]!="demo" or build<=0 or not re.fullmatch(r"[A-Z0-9]{2,12}", response[8]):
-        raise ValueError("invalid demo mode or terminal metadata")
+        raise NativeDiagnosticError("invalid demo mode or terminal metadata")
     if not (all(math.isfinite(v) for v in (balance,equity,margin,bid,ask))
             and leverage>0 and positions>=0 and orders>=0 and response[15] in {"0","1"}):
-        raise ValueError("invalid account values")
+        raise NativeDiagnosticError("invalid account values")
     tick_available=response[15]=="1"
     if tick_available and not (0<bid<=ask and tick_msc>0):
-        raise ValueError("invalid quote")
+        raise NativeDiagnosticError("invalid quote")
     if not tick_available and (bid!=0 or ask!=0 or tick_msc!=0):
-        raise ValueError("inconsistent missing quote")
+        raise NativeDiagnosticError("inconsistent missing quote")
     # Native MT5 tick clock may be broker-server time; never assert UTC quote freshness.
     marker={"challenge":nonce,"response_sha256":response_hash,
             "observed_local_utc_seconds":observed,"order_authority":False}

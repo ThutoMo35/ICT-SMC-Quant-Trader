@@ -15,7 +15,7 @@ import time
 
 from .native_adaptive_check import _names, _parse_receipt
 from .native_adaptive_service import _scope, status
-from .native_mt5_probe import _safe_path, TTL_SECONDS
+from .native_mt5_probe import NativeDiagnosticError,_safe_path, TTL_SECONDS
 from .native_mt5_risk import _read
 
 MAX_ARCHIVE = 2048
@@ -32,19 +32,19 @@ def _read_archived(common, nonce, server, login, now):
     req, reply, used = _names(common, nonce)
     request, _ = _read(req)
     if len(request) != 7:
-        raise ValueError("invalid archived request")
+        raise NativeDiagnosticError("invalid archived request")
     if request[2:4] != [server, login]:
         return None
     res, digest = _read(reply)
     if len(res) != 12:
-        raise ValueError("invalid archived response")
+        raise NativeDiagnosticError("invalid archived response")
     lines, _ = _read(used)
     marker = json.loads("\n".join(lines))
     if marker != {"challenge":nonce, "receipt_sha256":digest, "order_authority":False} or marker.get("order_authority") is not False:
-        raise ValueError("consumed receipt hash or marker mismatch")
+        raise NativeDiagnosticError("consumed receipt hash or marker mismatch")
     issued, observed = int(request[-1]), int(res[6])
     if not 0 < issued <= now+5 or not issued-5 <= observed <= min(now+5,issued+TTL_SECONDS):
-        raise ValueError("invalid archived observation window")
+        raise NativeDiagnosticError("invalid archived observation window")
     # Reuse exact field and numerical validation (including scope and demo).
     # Validate relative to the file's original observation, not current time.
     # This is explicitly not a freshness test or authorization.
@@ -76,7 +76,7 @@ def review(common: Path, *, now=None):
         if match:
             paths.append(match[1])
             if len(paths)>MAX_ARCHIVE:
-                raise ValueError("archive review limit exceeded")
+                raise NativeDiagnosticError("archive review limit exceeded")
     valid=[];invalid=other=0;seen=set()
     for nonce in sorted(paths):
         try:
@@ -85,7 +85,7 @@ def review(common: Path, *, now=None):
                 other+=1
                 continue
             if row["receipt_sha256"] in seen:
-                raise ValueError("duplicate archived receipt")
+                raise NativeDiagnosticError("duplicate archived receipt")
             valid.append(row);seen.add(row["receipt_sha256"])
         except (OSError,UnicodeError,ValueError,TypeError,OverflowError,AttributeError):
             invalid+=1

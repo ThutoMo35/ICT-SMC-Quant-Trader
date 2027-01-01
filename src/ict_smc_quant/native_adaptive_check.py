@@ -3,7 +3,7 @@ from __future__ import annotations
 import json,math,time
 from importlib.resources import files
 from pathlib import Path
-from .native_mt5_probe import NONCE,_safe_path,_validate_scope,TTL_SECONDS,MAX_RESPONSE_AGE,_prepare_check
+from .native_mt5_probe import NativeDiagnosticError,NONCE,_safe_path,_validate_scope,TTL_SECONDS,MAX_RESPONSE_AGE,_prepare_check
 from .native_mt5_risk import _read
 from .durable_risk import MAX_LIMITS
 from .adaptive_exposure import POLICY
@@ -29,7 +29,7 @@ def script_bytes():
             +common+body).encode("utf-8")
 
 def _names(common,nonce):
-    if not isinstance(nonce,str) or not NONCE.fullmatch(nonce):raise ValueError("invalid challenge")
+    if not isinstance(nonce,str) or not NONCE.fullmatch(nonce):raise NativeDiagnosticError("invalid challenge")
     return tuple(_safe_path(common/("ICTSMC_native_adaptive_"+nonce+x)) for x in (".req",".reply",".consumed"))
 
 def prepare(common:Path,data_dir:Path,*,server:str,login:str,symbol:str,side:str,now=None):
@@ -37,25 +37,25 @@ def prepare(common:Path,data_dir:Path,*,server:str,login:str,symbol:str,side:str
                           version=VERSION,script=SCRIPT,script_bytes=script_bytes,names=_names,now=now)
 
 def _parse_receipt(request,res,digest,nonce,*,now):
-    if len(request)!=7 or len(res)!=12 or res[-1]!="END" or res[7]!="demo":raise ValueError("invalid check response")
+    if len(request)!=7 or len(res)!=12 or res[-1]!="END" or res[7]!="demo":raise NativeDiagnosticError("invalid check response")
     version,rnonce,server,login,symbol,side,issue=request
     _validate_scope(server,login,symbol)
-    if version!=VERSION or rnonce!=nonce or res[:6]!=request[:6] or side not in {"buy","sell"}:raise ValueError("scope mismatch")
+    if version!=VERSION or rnonce!=nonce or res[:6]!=request[:6] or side not in {"buy","sell"}:raise NativeDiagnosticError("scope mismatch")
     issue=int(issue);observed=int(res[6]);now=int(time.time() if now is None else now)
     if not (0<=now-issue<=TTL_SECONDS and issue-5<=observed<=now+5 and now-observed<=MAX_RESPONSE_AGE):
-        raise ValueError("expired or future check receipt")
+        raise NativeDiagnosticError("expired or future check receipt")
     status=res[8]; ints=list(map(int,res[9].split("|")));nums=list(map(float,res[10].split("|")))
     if len(ints)!=10 or len(nums)!=22 or not all(map(math.isfinite,nums)):
-        raise ValueError("invalid check fields")
+        raise NativeDiagnosticError("invalid check fields")
     pos,orders,called,accepted,stable,code,last_error,age,mode,filling=ints
     equity,existing,candidate,aggregate,notional,leverage,lots,bid,ask,sl,tp,margin,free,projected_equity,existing_stress,candidate_stress,rate,dynamic_cap,max_lot,used_margin,free_margin,budget=nums
     if min(pos,orders)<0 or pos+orders>200 or {called,accepted,stable}-{0,1}:
-        raise ValueError("invalid observation flags")
+        raise NativeDiagnosticError("invalid observation flags")
     if status not in BLOCKED|CHECKED or bool(called)!=(status in CHECKED) or bool(accepted)!=(status=="check_passed"):
-        raise ValueError("contradictory check status")
-    if status in BLOCKED and (stable or code!=-1 or last_error!=-1):raise ValueError("blocked check cannot report a broker response")
+        raise NativeDiagnosticError("contradictory check status")
+    if status in BLOCKED and (stable or code!=-1 or last_error!=-1):raise NativeDiagnosticError("blocked check cannot report a broker response")
     if status=="blocked_existing_stress_budget" and not (equity>0 and budget>0 and existing_stress>=budget and math.isclose(budget,equity*MAX_LIMITS.daily_loss_fraction,rel_tol=1e-8)):
-        raise ValueError("invalid existing stress block")
+        raise NativeDiagnosticError("invalid existing stress block")
     if called:
         if not (equity>0 and 0<=existing and 0<candidate and math.isclose(aggregate,existing+candidate,rel_tol=1e-8,abs_tol=1e-8)
                 and candidate/equity<=MAX_LIMITS.trade_fraction+1e-12 and aggregate/equity<MAX_LIMITS.daily_loss_fraction
@@ -69,10 +69,10 @@ def _parse_receipt(request,res,digest,nonce,*,now):
                 and 0<bid<=ask and 0<sl and 0<tp
                 and ((side=="buy" and sl<bid<=ask<tp) or (side=="sell" and tp<bid<=ask<sl))
                 and -2<=age<=5 and margin>=0 and mode in range(4) and filling in range(3) and code>=0):
-            raise ValueError("invalid called-check gross gates")
-        if status=="check_invalidated" and stable:raise ValueError("invalidated check cannot be stable")
+            raise NativeDiagnosticError("invalid called-check gross gates")
+        if status=="check_invalidated" and stable:raise NativeDiagnosticError("invalidated check cannot be stable")
         if status=="check_passed" and not (stable and code==0 and projected_equity>0 and free>=equity*POLICY.minimum_free_margin_fraction):
-            raise ValueError("invalid passing response")
+            raise NativeDiagnosticError("invalid passing response")
     result={"status":status,"demo":True,"account_match":True,"symbol":symbol,"side":side,"positions":pos,"pending_orders":orders,
             "equity":equity,"existing_gross_stop_loss":existing if existing>=0 else None,
             "existing_gross_notional":notional if notional>=0 else None,
@@ -98,7 +98,7 @@ def _parse_receipt(request,res,digest,nonce,*,now):
 
 def verify(common:Path,nonce:str,*,now=None):
     common=_safe_path(common,directory=True);req,reply,used=_names(common,nonce)
-    if used.exists():raise ValueError("challenge already consumed")
+    if used.exists():raise NativeDiagnosticError("challenge already consumed")
     request,_=_read(req);res,digest=_read(reply)
     result=_parse_receipt(request,res,digest,nonce,now=now)
     with used.open("x",encoding="ascii") as f:json.dump({"challenge":nonce,"receipt_sha256":digest,"order_authority":False},f)

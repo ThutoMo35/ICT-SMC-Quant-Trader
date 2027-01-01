@@ -2668,3 +2668,58 @@ skipped, 18 warnings. Port preflight, compileall, pip check and wheel
 build passed. Wheel SHA256
 `06012d3568e8f9da94b320c1d883dc9001193bf53a957a008d16fe016b7c78e6`.
 Hosted exact-head CI remains pending.
+
+### F78 / F36 recovery — native broker CLI diagnostic boundary (v0.3.85)
+
+The exact v0.3.84 CLI was exercised with the real argument parser,
+inert dispatch substitutes and synthetic local request/receipt files.
+Native probe, adaptive service and market commands echoed arbitrary
+ValueError messages, and market commands echoed OS paths and decoder
+details. Malformed numeric fields in actual risk, adaptive check and
+market receipt fixtures exposed their raw input in diagnostics. Unexpected
+runtime/overflow errors, EOF and cancellation escaped the CLI; a returned
+nonfinite value was emitted as non-standard JSON. 25 of 60 tests failed
+on the exact parent; 35 existing compatible cases passed.
+
+Define a shared NativeDiagnosticError (a ValueError subtype) for existing
+locally controlled validation messages only. Migrate explicit safe
+validation raises in the six directly used native modules without
+changing their predicates, scope, challenge, source, receipt or risk
+logic. The only dynamic guidance is the validated nonce for recovering a
+pending market receipt. The three CLI families use one failure renderer:
+preserve controlled messages and useful file/encoding guidance, do not
+echo arbitrary file/SDK/OS exception content, and return non-authorizing
+exit 4 for cancellation, malformed or unexpected failures. Reject
+nonfinite JSON rather than emitting NaN/Infinity. Preserve parser exit
+2 and exit 0 for completed diagnostic responses, including blocked,
+partial, not-ready and timeout statuses; these statuses are not evidence
+of actual broker readiness or trades. Update the native commissioning
+documentation accordingly. No new order authority or broker call.
+
+All 60 new tests passed after the fix, covering all 14 native command
+dispatches and exact arguments, six-timeframe sequencing/early stop,
+sanitized exceptions, actual corrupt local file rejection without
+consumption, valid unattested receipt consumption/replay rejection,
+pending challenge guidance, no-ready/no-request status, and input/folder
+requirements. No real terminal, credentials, market service or remote
+operation. The three generated native source hashes are byte-identical
+to the parent:
+- market: `ddc7fa7f65e6902afeb81ac86f65ea4ce812ea5f98e0e97827eda93aa6bb9a18`
+- adaptive service: `a039a9d8d6b5647c9e5885040233fe0ed94718febe398d353e63067b01d66e30`
+- adaptive check: `eccd7f8683ff85a87dc912eb386e8790660b0df318ac6c851caa76d06402dedf`
+
+311 focused tests passed, one platform-dependent test skipped. On the
+expanded focused set, broker_cli combined statement/branch coverage
+measured 78% (61 of 289 statements uncovered); the previous focused set
+was 42% with 157 uncovered. Remaining non-native command routing,
+prompt/error paths and real Windows commissioning are still open.
+
+F77 exact v0.3.84 hosted research, installer, browser and quarantined
+media audit all passed (53117165570, 53117165579, 53117165649,
+53117165544), closing the F76a credential acknowledgement race.
+
+Full strict regression: 2,079 passed, five skipped, 18 warnings on
+the first run. Port preflight, compileall, pip check and wheel build
+passed. Wheel SHA256
+`7fbb9cf8423d8d733bbab1abe7c185a1c2bfa4228d0c624d3b8b020f38997a01`.
+Hosted exact-head CI remains pending.

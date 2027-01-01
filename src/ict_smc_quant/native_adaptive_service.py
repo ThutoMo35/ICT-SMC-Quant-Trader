@@ -4,7 +4,7 @@ import hashlib,os,secrets,time
 from importlib.resources import files
 from pathlib import Path
 
-from .native_mt5_probe import _safe_path,_validate_scope,NONCE
+from .native_mt5_probe import NativeDiagnosticError,_safe_path,_validate_scope,NONCE
 from .native_mt5_risk import _read
 from .native_adaptive_check import script_bytes as manual_source, _names, verify, VERSION as CHECK_VERSION
 
@@ -42,7 +42,7 @@ def _scope(common):
     p=_safe_path(common/SCOPE)
     rows,_=_read(p)
     if len(rows)!=4 or rows[0]!=VERSION or not NONCE.fullmatch(rows[1]):
-        raise ValueError("invalid service scope")
+        raise NativeDiagnosticError("invalid service scope")
     _validate_scope(rows[2],rows[3],"ACCOUNT")
     return rows[1],rows[2],rows[3]
 
@@ -56,12 +56,12 @@ def install(common:Path,data_dir:Path,*,server:str,login:str):
     if config.exists():
         token,old_server,old_login=_scope(common)
         if (server,login)!=(old_server,old_login):
-            raise ValueError("existing service bound to another account; stop and remove old scope explicitly")
+            raise NativeDiagnosticError("existing service bound to another account; stop and remove old scope explicitly")
     else:
         token=secrets.token_hex(16)
     if path.exists():
         if not path.is_file() or path.stat().st_size!=len(source) or path.read_bytes()!=source:
-            raise ValueError("different service source exists; refusing overwrite")
+            raise NativeDiagnosticError("different service source exists; refusing overwrite")
     else:
         with path.open("xb") as f:f.write(source)
     if not config.exists():
@@ -105,22 +105,22 @@ def _prior_request_resolved(common,token,now):
     if not queue.exists():return
     rows,_=_read(queue)
     if len(rows)!=3 or rows[0]!=VERSION or rows[1]!=token or not NONCE.fullmatch(rows[2]):
-        raise ValueError("invalid prior service queue")
+        raise NativeDiagnosticError("invalid prior service queue")
     req,reply,used=_names(common,rows[2])
     if used.exists():return
     request,_=_read(req)
     if len(request)!=7 or request[0]!=CHECK_VERSION or request[1]!=rows[2]:
-        raise ValueError("invalid prior queued request")
+        raise NativeDiagnosticError("invalid prior queued request")
     if now-int(request[-1])>900:return
-    if reply.exists():raise ValueError("prior response unconsumed; verify its challenge before starting a new request")
-    raise ValueError("prior request pending or interrupted; inspect it before starting another request")
+    if reply.exists():raise NativeDiagnosticError("prior response unconsumed; verify its challenge before starting a new request")
+    raise NativeDiagnosticError("prior request pending or interrupted; inspect it before starting another request")
 
 def run(common:Path,*,symbol:str,side:str,wait_seconds:int=MAX_WAIT,clock=time.time,sleeper=time.sleep):
     """Publish exactly one fresh request; wait for native response; no blind retry."""
-    if type(wait_seconds) is not int or not 1<=wait_seconds<=MAX_WAIT:raise ValueError("invalid wait interval")
+    if type(wait_seconds) is not int or not 1<=wait_seconds<=MAX_WAIT:raise NativeDiagnosticError("invalid wait interval")
     common=_safe_path(common,directory=True)
     token,server,login=_scope(common);_validate_scope(server,login,symbol)
-    if side not in {"buy","sell"}:raise ValueError("invalid test side")
+    if side not in {"buy","sell"}:raise NativeDiagnosticError("invalid test side")
     if status(common,now=clock())["status"]!="service_ready":
         return {"status":"service_not_ready","order_authority":False,"order_submitted":False}
     # Single local producer lock: reject simultaneous runs, including interrupted requests.
@@ -128,7 +128,7 @@ def run(common:Path,*,symbol:str,side:str,wait_seconds:int=MAX_WAIT,clock=time.t
     nonce=secrets.token_hex(16)
     try:
         handle=lock.open("x",encoding="ascii")
-    except FileExistsError as exc:raise ValueError("another or interrupted service request; inspect existing receipt before removing lock") from exc
+    except FileExistsError as exc:raise NativeDiagnosticError("another or interrupted service request; inspect existing receipt before removing lock") from exc
     try:
         with handle as f:f.write(nonce)
         _prior_request_resolved(common,token,clock())

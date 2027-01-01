@@ -50,6 +50,9 @@ if validation fails. No additional account sign-in is needed.
 & $python -m ict_smc_quant.broker_cli native-market-run --symbol XAUUSD --timeframe all --state-dir 'D:\ICT-SMC-Demo-Test\market-snapshots'
 ```
 
+The [native CLI exit-status contract](MT5_NATIVE_ADAPTIVE_SERVICE.md#windows-workflow)
+also applies here: exit 0 means a diagnostic response, including a partial,
+not-ready or timed-out observation, not broker readiness or execution.
 Use the actual symbol spelling from the terminal. The command submits each
 timeframe in sequence; quotes are separate observations, not an atomic
 multi-timeframe snapshot. Cold history loading may time out; it never

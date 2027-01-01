@@ -47,7 +47,16 @@ its native service Journal; do not disable protections or blindly repeat a
 broker call. Stop the service from Navigator when finished. A previously
 unconsumed reply may be verified through native-check-verify; do not reuse
 an expired receipt, and do not remove the pending/attempt data simply to
-bypass a check. Native service compilation/runtime require owner Windows
+bypass a check.
+
+For the native CLI commands, process exit 0 means a diagnostic response was
+returned, not that a service is ready, a check passed or a trade occurred.
+Inspect the JSON status and authority flags; unavailable or timed-out
+observations can return exit 0. Invalid CLI arguments return 2; diagnostic
+failure or cancellation returns 4 with controlled guidance. Raw file and OS
+exception text is not echoed.
+
+Native service compilation/runtime require owner Windows
 evidence; hosted tests exercise generation, scope binding and file roundtrip.
 
 Reference: [MQL5 OnStart](https://www.mql5.com/en/docs/event_handlers/onstart)
