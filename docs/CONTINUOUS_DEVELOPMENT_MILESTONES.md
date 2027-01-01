@@ -2838,3 +2838,55 @@ F80 exact v0.3.87 all four hosted workflows passed
 (53136800062, 53136800145, 53136800106, 53136800024); original Windows
 timing cause remains unproven, but the reproduced WAL contention defect
 is hosted verified. F81 exact hosted CI remains pending.
+
+### F83 / issue #28 exact Python historical reproduction (v0.3.89)
+
+The frozen historical fixture and actual scanner blob are present on
+the current branch and unmodified. Scanner Git blob
+`a56cf247cd4d64d2868d8df69626a620ff98396c`; fixture blob
+`f6a2bb1c9396e26dd7a9caf69ed801cd4dd51875`; fixture canonical LF SHA256
+`73a676342a61bcbd831a3a7b0c6c6170cbdd99cb284a9458c6b566db9a9d506d`.
+All 500 completed BTCUSDT M15 fixture rows (20–25 December 2026)
+pass canonical row parsing, continuity and prefix invariance at **every**
+one of 500 prefixes. Actual Python scanner output: 313 candidates
+across 234 bars, 34 conflicting candidate bars. Candidate manifest SHA256
+`220efa33d507519fdd677385e6784ca837418ec5f9cda12bbbf50cd312a21a32`.
+
+Added repository diagnostic `python -m scripts.issue28_historical_reproduction`.
+It checks pinned source and fixture bytes (canonical LF), records supporting
+source and candidate hashes, and reuses the existing scanner and evaluator.
+The originally stated mirror convention selects highest evidence even
+if there is opposing evidence, with a deterministic tie-break. Its
+candidate index windows [20,296) and [300,496) allow four subsequent
+completed bars within [20,300) and [300,500). This reproduces all
+published rounded aggregates; it does not establish exact per-event JS
+mirror parity, as the original mirror source/results were not archived.
+The existing replay rule (skip opposing candidates) is unchanged.
+Controls are predeclared diagnostics, not optimization:
+
+| Convention | Development n / return | Heldout n / return |
+|---|---:|---:|
+| Historical mirror, next-open, 6 bps | 46 / +8.0501% | 30 / -2.0568% |
+| Existing conflict abstention, next-open, 6 bps | 45 / +1.5043% | 28 / -2.7862% |
+| Historical selection, second-next-open, 6 bps | 39 / -3.2126% | 28 / -0.7729% |
+
+The next-open historical entry is optimistic because the assumed
+candle availability is close + 1001 ms. The second-next-open control
+does not assume execution before that time. All three heldout controls
+are net negative, including mirror 0 bps (-0.2779%) and 12 bps
+(-3.8040%); none qualifies for promotion. Unit-notional log-return
+proxies only; no broker quotes, funding, stops, sizing or fill claims.
+
+The exact parent has no diagnostic module (new test collection failed);
+actual scanner itself was not defective or changed. Seven new tests
+passed; 50 focused; strict full 2,201 passed, five skipped, 18 warnings.
+Port preflight, compileall, pip check and wheel build passed. Wheel SHA256
+`d42cbc4596f85053d43203c45e64100fdee5f4a8312625d63ad967cc9fe1a844`.
+Diagnostic lives in the repository, not an installed execution command.
+The historical fixture and baseline scanner remain unchanged.
+No prospective inputs accessed, no issues/comments altered, no new
+observations or order authority. The next bounded milestone remains a
+separate immutable prospective runner with actual issuance prior to
+entry, explicit clock/data digests, deduplication/restart and four-bar
+settlement. Do not backdate or supersede the five old unverified JS
+observations or the protected daily benchmark. Hosted CI pending.
