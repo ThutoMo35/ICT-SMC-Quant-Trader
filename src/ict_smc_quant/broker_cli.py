@@ -184,40 +184,101 @@ def check_interactive(adapter,config,state_dir):
         else:os.environ["ICTSMC_TASK_HISTORY_DB"]=old
 
 
+def _provider_state(broker, provider):
+    """Only the exact scoped, non-authorizing credential status is usable."""
+    rows = broker.key_status()
+    if not isinstance(rows, (list, tuple)) or any(type(r) is not dict for r in rows):
+        raise ValueError("invalid provider credential status")
+    matches = [r for r in rows if r.get("provider") == provider]
+    if len(matches) != 1:
+        raise ValueError("ambiguous provider credential status")
+    row = matches[0]
+    if (row.get("state") not in ("missing", "stored", "environment", "invalid", "unavailable")
+            or row.get("scopes") != ["market_data"]
+            or row.get("authentication_verified") is not False
+            or row.get("execution_authorized") is not False):
+        raise ValueError("invalid provider credential status")
+    return row["state"]
+
+
+def _provider_tool_count(result, provider):
+    """Do not present malformed or authorizing discovery as a ready receipt."""
+    if (type(result) is not dict or set(result) != {"server", "tools", "execution_authorized"}
+            or result["server"] != provider or result["execution_authorized"] is not False
+            or type(result["tools"]) is not list):
+        raise ValueError("invalid discovery receipt")
+    names = set()
+    for tool in result["tools"]:
+        if (type(tool) is not dict or set(tool) != {"name", "input_schema"}
+                or type(tool["name"]) is not str or not tool["name"].strip()
+                or type(tool["input_schema"]) is not dict or tool["name"] in names):
+            raise ValueError("invalid discovery tool metadata")
+        names.add(tool["name"])
+    return len(names)
+
+
 def discover_provider_interactive(*, broker=None) -> int:
     """Prompt for a missing known provider key; explicit discovery only."""
     import asyncio
     import sys
-    from .secret_broker import provider_key_broker, FINANCIAL_DATASETS_PROVIDER
-    from .mcp_gateway import discover_financial_datasets
-    broker = broker if broker is not None else provider_key_broker()
-    row = next(x for x in broker.key_status() if x["provider"] == FINANCIAL_DATASETS_PROVIDER)
-    if row["state"] == "missing":
-        if not sys.stdin.isatty():
-            print("API key required. Open the local Credentials panel or use an interactive terminal.")
-            return 4
-        try:
-            import warnings
-            from getpass import GetPassWarning
-            with warnings.catch_warnings():
-                warnings.simplefilter("error", GetPassWarning)
-                broker.save_key(FINANCIAL_DATASETS_PROVIDER, getpass("Financial Datasets API key (save to native OS keychain): "))
-        except (ValueError, RuntimeError, EOFError, KeyboardInterrupt, GetPassWarning):
-            print("API key not saved; check input and native OS keychain.")
-            return 4
-    elif row["state"] not in ("stored", "environment"):
+    try:
+        from .secret_broker import provider_key_broker, FINANCIAL_DATASETS_PROVIDER
+        from .mcp_gateway import discover_financial_datasets
+        broker = broker if broker is not None else provider_key_broker()
+        state = _provider_state(broker, FINANCIAL_DATASETS_PROVIDER)
+        interactive = sys.stdin.isatty()
+    except (Exception, KeyboardInterrupt):
+        print("Provider discovery unavailable or cancelled. Check the local Credentials panel and native OS keychain.")
+        return 4
+
+    if state not in ("missing", "stored", "environment"):
         print("Credential unavailable or invalid. Check the local Credentials panel.")
         return 4
-    if not sys.stdin.isatty():
-        print("Interactive operator approval required for provider discovery.")
+    if not interactive:
+        print("Interactive operator approval required for provider discovery. Open the local Credentials panel or use an interactive terminal.")
         return 4
+    if state == "missing":
+        secret = None
+        try:
+            secret = _read_local_secret(
+                visible=False, visible_prompt="",
+                hidden_prompt="Financial Datasets API key (save to native OS keychain): ",
+            )
+            broker.save_key(FINANCIAL_DATASETS_PROVIDER, secret)
+            if _provider_state(broker, FINANCIAL_DATASETS_PROVIDER) != "stored":
+                raise ValueError("provider key storage unconfirmed")
+            state = "stored"
+        except (Exception, KeyboardInterrupt):
+            # A native keychain may have written before reporting an error.
+            # Do not promise the key was not saved; no discovery was attempted.
+            print("API key storage could not be confirmed; provider discovery cancelled. Check input and native OS keychain.")
+            return 4
+        finally:
+            secret = None
+
     try:
         approved = input("Run read-only discovery at https://mcp.financialdatasets.ai/api? [y/N] ").strip().lower() == "y"
         if not approved:
             print("Discovery cancelled; no connection made.")
             return 0
-        result = asyncio.run(asyncio.wait_for(discover_financial_datasets(broker, approved=True), timeout=15))
-        print(json.dumps({"status": "discovery_ready", "tools_advertised": len(result["tools"]),
+        if _provider_state(broker, FINANCIAL_DATASETS_PROVIDER) != state:
+            raise ValueError("provider credential state changed")
+        # Avoid starting an unawaited coroutine if invoked from an active loop.
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            pass
+        else:
+            raise RuntimeError("interactive discovery requires a synchronous caller")
+
+        async def discover():
+            return await asyncio.wait_for(
+                discover_financial_datasets(broker, approved=True), timeout=15
+            )
+
+        result = asyncio.run(discover())
+        count = _provider_tool_count(result, FINANCIAL_DATASETS_PROVIDER)
+        print(json.dumps({"status": "discovery_ready", "tools_advertised": count,
                           "execution_authorized": False}))
         return 0
     except (Exception, KeyboardInterrupt):

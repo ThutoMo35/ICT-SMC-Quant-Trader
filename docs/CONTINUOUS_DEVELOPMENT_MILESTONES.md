@@ -3115,3 +3115,37 @@ build passed. Wheel SHA256
 `a99081c4a3e3aced56279898f9442ec9a729ddab969758db6edc3cc22fe0c1a5`.
 F86 awaits exact hosted CI; only after that gate may a distinct
 fresh BTC M15 commissioning receipt be obtained and recorded.
+
+### F88 — v0.3.94: provider discovery CLI credential boundary
+
+F86 v0.3.93 exact hosted all four passed (53185806734, 53185806733,
+53185806719, 53185806713). F87 separately commissioned the immutable
+BTCUSDT M15 cohort on that exact version with an initial no-signal
+receipt on 2027-01-01 20:02:51.645 UTC. Four-week sampling is separate
+and uses 30-minute checks rather than every M15 candle. Engineering
+never reads or tunes against the frozen cohort's forward outcomes.
+
+F36's remaining provider discovery CLI had reproducible unguarded
+factory/key-status/TTY and storage exceptions. Invalid or duplicate
+provider metadata could proceed, a key save could be unconfirmed, and
+a malformed/authorizing discovery result could be reported ready.
+The new boundary checks unique provider, market-data scope and strict
+non-authorizing status; reuses hidden input (never visible fall-back),
+confirms storage and rechecks—not resolves—the credential state after
+explicit approval. The exact HTTPS destination and 15-second discovery
+timeout remain unchanged. Only the exact known server with a strict
+non-authorizing flag and valid unique tool metadata yields a count.
+Local/SDK/remote exceptions and interrupts produce sanitized messages;
+a partial native keychain write is not claimed impossible. No tool
+invocation, key submission, actual provider connection, broker order,
+risk control or protected scanner change.
+
+Exact parent: 37 failures, 19 passes; candidate: 56 passes, with
+234 focused provider, HTTP key acknowledgement, pairing and IPC/MCP
+diagnostic cases. The terminal inventory discover CLI remains a
+separate open boundary. Actual native keychain and provider handshake
+commissioning are not proven by fixtures.
+Strict full suite: 2,365 passed, five skipped, 18 warnings. Port
+preflight, compileall, pip check and wheel build passed. Wheel SHA256
+`f23fd658af8c16f40f3cfdfcf8dbece82dc055db2aa196fea58b50b138319613`.
+F88 awaits exact hosted CI on the draft.
