@@ -46,9 +46,6 @@ export default function ApexHeroOrb({ state: controlled, onStateChange, interact
         // Chromium's emulation can expose the requested narrow layout only
         // through outerWidth; ignore ordinary browser chrome differences.
         outerViewport > 0 && outerViewport < cssViewport * 0.8 ? outerViewport : undefined,
-        document.documentElement.clientWidth,
-        window.visualViewport?.width,
-        window.screen?.width,
       ]) || window.innerWidth;
       setScale(orbScale(el.clientWidth, el.clientHeight, viewportWidth));
     };
