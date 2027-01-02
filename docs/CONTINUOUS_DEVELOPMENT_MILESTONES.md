@@ -3419,3 +3419,41 @@ Compileall, dependency and port preflight and wheel build passed; wheel
 SHA256 `1a90d251f8cc6bdbc354253fa6b78e761115a08dbb52a6e919e15ed6e6af185e`.
 Exact v0.3.102 hosted CI pending. Stage 3 account/regime risk
 qualification and stage 4 actual friction evidence remain open.
+
+F96 original v0.3.102 `b54733d7829c0bf7c994811e1bff68f62983221f`
+passed three checks; browser 53251627975 / job 164909998605 again
+failed same-DPR narrow-layout allocation (840px at both viewport
+widths). One subsequent branch commit changed only the orb's
+outer-width fallback condition to a bounded <=700px. Preserve it.
+Exact repaired descendant `dd2c8b1062cc6708b154472c0ea4e18f61024b58`
+passed all four checks (53253551728, 53253551770, 53253551856,
+53253551807); browser job 164918374126 observed 840px at 1920/DPR2,
+787px at 640/DPR2, 530px on restore and constrained flock return
+2169ms. F96 Python unchanged, hosted verified on repaired descendant;
+original failure retained, physical hardware and repeatability open.
+
+F97 validates the existing full-fill simulation event history before
+publishing execution performance. Exact replay duplicates are
+idempotent, even after settlement. Conflicting events, unknown states,
+missing predecessors, invalid per-order chronology or terminal
+transitions, malformed payloads, and nonfinite derived metrics make
+the whole report unavailable (null counts/metrics, sanitized reason).
+An actually empty valid history is distinct from corrupt evidence.
+Valid profit-factor null states are explicit. Actual broker latency,
+slippage, fills and excursions remain unavailable; no risk governor,
+order lifecycle or actual broker authority changes. No partial fills
+are inferred by this full-fill diagnostic.
+
+Exact repaired parent example: replaying a winning exit inflated
+profit factor from 2 to 4 and win rate from 50% to 66.7% while closed
+position count stayed two. Orphan exits showed a closed position
+without any fill, and reversed timestamps produced negative delay.
+49 new tests failed on the parent and pass in the candidate; 165
+focused tests passed. Original fields and all ten real simulator
+fixture outcomes match exact parent output, with four new status
+fields added. Strict full regression 2,714 passed, 5 skipped,
+18 warnings (79.82s); compileall, port preflight, dependency and
+wheel build passed. Wheel SHA256
+`68cb96d056170475f1e4ed3d3b4f3c40aff450efbfda3c09556cf31d3772652d`.
+Exact v0.3.103 hosted CI pending. No market data, sealed outcomes,
+broker order or real execution evidence used.

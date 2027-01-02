@@ -5,6 +5,7 @@ whose quality depends on the supplied history and instrument contract data.
 """
 from __future__ import annotations
 from dataclasses import dataclass, fields
+from datetime import datetime
 from math import sqrt, isfinite
 from random import Random
 from statistics import mean, pstdev, median
@@ -268,38 +269,172 @@ def pretrade_validation_metrics(result, proposal, target, latest_bar, now):
     return output
 
 
+_SIMULATED_METRIC_FIELDS = (
+    "accepted_intents", "hypothetical_fills", "cancelled_or_expired",
+    "closed_positions", "unresolved_intents", "open_positions", "fill_ratio",
+    "win_rate", "profit_factor", "mean_net_pnl", "mean_realized_r",
+    "median_simulated_fill_delay_seconds", "mean_simulated_entry_deviation_bps",
+    "maximum_observed_simulated_favorable_excursion_r",
+    "maximum_observed_simulated_adverse_excursion_r",
+)
+_SIMULATED_EXIT_STATES = frozenset(("stop_exit", "target_exit", "time_exit"))
+
+
+def _simulated_unavailable(reason):
+    # No partially counted history is reported as a valid zero or result.
+    return dict.fromkeys(_SIMULATED_METRIC_FIELDS, None) | dict(
+        mode="hypothetical_quote_simulation", status="invalid_event_history",
+        reason=reason, duplicate_event_count=None, profit_factor_status="INVALID_HISTORY",
+        actual_broker_latency_ms=None, actual_broker_slippage_bps=None,
+        actual_fill_ratio=None, maximum_favorable_excursion=None,
+        maximum_adverse_excursion=None, brier_score=None,
+        expected_calibration_error=None, execution_authorized=False,
+    )
+
+
+def _event_number(value, *, positive=False, nonnegative=False):
+    if isinstance(value, bool) or not isinstance(value, Real):
+        return False
+    return (isfinite(value) and (not positive or value > 0)
+            and (not nonnegative or value >= 0))
+
+
+def _event_payload_valid(event):
+    """Full-fill simulator's state-specific payload, not broker deal history."""
+    from .execution_engine import Event
+
+    if (type(event) is not Event or not isinstance(event.order_id, str)
+            or not event.order_id.strip() or not isinstance(event.state, str)
+            or not isinstance(event.at, datetime) or event.at.utcoffset() is None
+            or type(event.reasons) is not tuple
+            or not all(isinstance(r, str) for r in event.reasons)):
+        return False
+    fields = {
+        "price": event.price, "net_pnl": event.net_pnl,
+        "requested_entry": event.requested_entry, "side": event.side,
+        "entry_risk_cash": event.entry_risk_cash,
+        "favorable_excursion_r": event.favorable_excursion_r,
+        "adverse_excursion_r": event.adverse_excursion_r,
+    }
+    state = event.state
+    if state == "pending":
+        allowed = ("requested_entry", "side")
+        valid = (_event_number(event.requested_entry, positive=True)
+                 and event.side in ("buy", "sell"))
+    elif state == "hypothetical_fill":
+        allowed = ("price", "entry_risk_cash")
+        valid = (_event_number(event.price, positive=True)
+                 and _event_number(event.entry_risk_cash, positive=True))
+    elif state in ("cancelled", "expired"):
+        allowed = ()
+        valid = True
+    elif state == "stop_updated":
+        allowed = ("price",)
+        valid = _event_number(event.price, positive=True)
+    elif state in _SIMULATED_EXIT_STATES:
+        allowed = ("price", "net_pnl", "favorable_excursion_r", "adverse_excursion_r")
+        valid = (_event_number(event.price, positive=True)
+                 and _event_number(event.net_pnl)
+                 and all(v is None or _event_number(v, nonnegative=True)
+                         for v in (event.favorable_excursion_r, event.adverse_excursion_r)))
+    else:
+        return False
+    return valid and all(value is None for name, value in fields.items()
+                         if name not in allowed)
+
+
 def simulated_trade_validation_metrics(events):
-    """Validate observed paper execution outcomes; no invented broker fill data."""
-    pending={};fills={};exits={};cancelled=set();latencies=[];deviations=[];r_values=[];pnl=[];favorable=[];adverse=[]
-    for e in events:
-        if e.state=="pending":pending[e.order_id]=e
-        elif e.state=="hypothetical_fill":
-            fills[e.order_id]=e;p=pending.get(e.order_id)
-            if p is not None:
-                latencies.append((e.at-p.at).total_seconds())
-                reference=getattr(p,"requested_entry",None);side=getattr(p,"side",None)
-                if reference and e.price and side in ("buy","sell"):
-                    deviations.append((1 if side=="buy" else -1)*(e.price-reference)/reference*10000)
-        elif e.state in ("cancelled","expired"):cancelled.add(e.order_id)
-        elif e.net_pnl is not None:
-            exits[e.order_id]=e;pnl.append(e.net_pnl)
-            risk=getattr(fills.get(e.order_id),"entry_risk_cash",None)
-            if risk and risk>0:r_values.append(e.net_pnl/risk)
-            f=getattr(e,"favorable_excursion_r",None);a=getattr(e,"adverse_excursion_r",None)
-            if f is not None and isfinite(f):favorable.append(f)
-            if a is not None and isfinite(a):adverse.append(a)
-    wins=[x for x in pnl if x>0];losses=[-x for x in pnl if x<0]
-    return dict(mode="hypothetical_quote_simulation",accepted_intents=len(pending),hypothetical_fills=len(fills),
-                cancelled_or_expired=len(cancelled),closed_positions=len(exits),
-                unresolved_intents=len(set(pending)-set(fills)-cancelled),open_positions=len(set(fills)-set(exits)),
-                fill_ratio=len(fills)/len(pending) if pending else None,
-                win_rate=len(wins)/len(pnl) if pnl else None,profit_factor=sum(wins)/sum(losses) if losses else None,
-                mean_net_pnl=mean(pnl) if pnl else None,mean_realized_r=mean(r_values) if r_values else None,
-                median_simulated_fill_delay_seconds=median(latencies) if latencies else None,
-                mean_simulated_entry_deviation_bps=mean(deviations) if deviations else None,
-                actual_broker_latency_ms=None,actual_broker_slippage_bps=None,actual_fill_ratio=None,
-                maximum_favorable_excursion=None,maximum_adverse_excursion=None,
-                maximum_observed_simulated_favorable_excursion_r=max(favorable) if favorable else None,
-                maximum_observed_simulated_adverse_excursion_r=max(adverse) if adverse else None,
-                brier_score=None,expected_calibration_error=None,
-                execution_authorized=False)
+    """Validate full-fill simulated lifecycles before publishing metrics.
+
+    Exact duplicate events are idempotent, including replay after closure.
+    Conflicts, missing predecessors, impossible chronology and invalid
+    numeric values make the diagnostic unavailable as a whole. This
+    never mutates execution state or attributes broker fills.
+    """
+    pending = {}
+    fills = {}
+    exits = {}
+    cancelled = set()
+    last = {}
+    seen = {}
+    duplicate_count = 0
+    latencies, deviations, r_values, pnl, favorable, adverse = [], [], [], [], [], []
+    try:
+        for e in events:
+            if not _event_payload_valid(e):
+                return _simulated_unavailable("invalid_event_payload")
+            oid, state = e.order_id, e.state
+            key = (oid, state, e.at)
+            if key in seen:
+                if seen[key] != e:
+                    return _simulated_unavailable("conflicting_event")
+                duplicate_count += 1
+                continue
+            prior = last.get(oid)
+            if state == "pending":
+                if prior is not None:
+                    return _simulated_unavailable("invalid_lifecycle")
+                pending[oid] = e
+            else:
+                if prior is None:
+                    return _simulated_unavailable("missing_predecessor")
+                # Explicit cancellation may legally be at submission time.
+                if e.at < prior.at or (e.at == prior.at and state != "cancelled"):
+                    return _simulated_unavailable("invalid_chronology")
+                if prior.state == "pending" and state in ("cancelled", "expired"):
+                    cancelled.add(oid)
+                elif prior.state == "pending" and state == "hypothetical_fill":
+                    fills[oid] = e
+                    p = pending[oid]
+                    latencies.append((e.at - p.at).total_seconds())
+                    reference = float(p.requested_entry)
+                    deviations.append((1 if p.side == "buy" else -1)
+                                      * (float(e.price) - reference) / reference * 10000)
+                elif prior.state in ("hypothetical_fill", "stop_updated") and state == "stop_updated":
+                    pass
+                elif prior.state in ("hypothetical_fill", "stop_updated") and state in _SIMULATED_EXIT_STATES:
+                    exits[oid] = e
+                    pnl.append(float(e.net_pnl))
+                    r_values.append(float(e.net_pnl) / float(fills[oid].entry_risk_cash))
+                    if e.favorable_excursion_r is not None:
+                        favorable.append(float(e.favorable_excursion_r))
+                    if e.adverse_excursion_r is not None:
+                        adverse.append(float(e.adverse_excursion_r))
+                else:
+                    return _simulated_unavailable("invalid_lifecycle")
+            seen[key] = e
+            last[oid] = e
+
+        if not all(isfinite(v) for sample in (latencies, deviations, r_values, pnl, favorable, adverse)
+                   for v in sample):
+            return _simulated_unavailable("nonfinite_metrics")
+        wins = [x for x in pnl if x > 0]
+        losses = [-x for x in pnl if x < 0]
+        gross_profit, gross_loss = sum(wins), sum(losses)
+        if not all(isfinite(v) for v in (gross_profit, gross_loss)):
+            return _simulated_unavailable("nonfinite_metrics")
+        metrics = dict(
+            accepted_intents=len(pending), hypothetical_fills=len(fills),
+            cancelled_or_expired=len(cancelled), closed_positions=len(exits),
+            unresolved_intents=len(set(pending) - set(fills) - cancelled),
+            open_positions=len(set(fills) - set(exits)),
+            fill_ratio=len(fills) / len(pending) if pending else None,
+            win_rate=len(wins) / len(pnl) if pnl else None,
+            profit_factor=gross_profit / gross_loss if losses else None,
+            mean_net_pnl=mean(pnl) if pnl else None,
+            mean_realized_r=mean(r_values) if r_values else None,
+            median_simulated_fill_delay_seconds=median(latencies) if latencies else None,
+            mean_simulated_entry_deviation_bps=mean(deviations) if deviations else None,
+            maximum_observed_simulated_favorable_excursion_r=max(favorable) if favorable else None,
+            maximum_observed_simulated_adverse_excursion_r=max(adverse) if adverse else None,
+        )
+        if not all(v is None or isfinite(v) for v in metrics.values()):
+            return _simulated_unavailable("nonfinite_metrics")
+    except (AttributeError, TypeError, ValueError, ArithmeticError):
+        return _simulated_unavailable("invalid_or_unrepresentable_event")
+
+    result = _simulated_unavailable(None)
+    result.update(metrics, status="validated", duplicate_event_count=duplicate_count,
+                  profit_factor_status="FINITE" if losses else ("NO_LOSSES" if wins else
+                      ("NO_WINS_OR_LOSSES" if pnl else "NO_TRADES")))
+    return result
