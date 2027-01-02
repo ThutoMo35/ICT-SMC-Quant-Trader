@@ -1,7 +1,15 @@
 # ICT-SMC Quant Trader
 
-Research-first ICT/SMC market scanning and forecasting primitives, with
-read-only MetaTrader broker handshake foundations.
+ICT-SMC Brain v3.0 is an adaptive AI-powered quantitative trading and financial
+intelligence system. Its integrated research and learning subsystem evaluates
+market evidence, learns from outcomes, and improves trading decisions under a
+protected ICT/SMC baseline and independent hard risk governor.
+
+**Target operation:** autonomous demo trading first, then separately authorized live
+operation only after independent safety and forward-validation gates are satisfied.
+**Current release:** historical and simulated decision/execution tests, plus read-only
+demo broker pairing. Actual demo order routing is not yet commissioned. This is a
+capability limitation, not the product's identity.
 
 ## Current modules
 - [Paper decision review](docs/PAPER_DECISION_REVIEW.md) covers scoped numeric forecasts,
@@ -58,7 +66,7 @@ See `docs/PRODUCTION_READINESS_ROADMAP.md` for the tracked completion checklist,
 Run python -m pip install -e ., then python -m compileall -q src tests,
 python -m pytest -q and python -m pip check.
 
-The research pipeline is advisory and research-only; it does not authorize or place orders. All scanner outputs are research candidates. Evidence scores are not calibrated
+The research subsystem is advisory; it does not authorize or place orders. Scanner outputs must pass the decision and independent hard risk gates. Evidence scores are not calibrated
 win probabilities. No demo or live trading is enabled by these modules.
 
 ## Graphical local broker manager (demo/read-only)
@@ -70,6 +78,8 @@ ict-smc-broker-manager
 ```
 
 Open `http://127.0.0.1:8765`. MT5 demo pairing and the MT4 read-only demo EA bridge are supported as an integration scaffold. The MT4 EA source is in `mt4/ICTSMC_ReadOnlyBridge.mq4`; compile it in MetaEditor, allow WebRequest to the loopback manager URL, generate a pairing token in the UI and paste it into the EA inputs. Never expose the manager port outside loopback.
+
+For credential-free MT5 IPC diagnosis and an independent, authenticated native MCP discovery probe, see [MT5 connection diagnostics](docs/MT5_CONNECTION_DIAGNOSTICS.md). Neither diagnostic grants order authority. If both transports fail, the [native MQL5 file probe](docs/MT5_NATIVE_FILE_PROBE.md) provides an independent, one-shot observation from the already connected demo terminal. After that, the [native risk probe](docs/MT5_NATIVE_RISK_PROBE.md) estimates gross existing-position and pending-order stop exposure and observes broker-server-day history without order authority. The [adaptive exposure and AutoLot probe](docs/ADAPTIVE_EXPOSURE.md) replaces the rigid 1x ceiling on the active native diagnostic route with measured stress and margin constraints, before any check-only call. No submission. [Native adaptive diagnostic service](docs/MT5_NATIVE_ADAPTIVE_SERVICE.md) removes repeated manual challenges after one explicit local start.
 
 The manager has no trade placement/modification/close endpoints. CI tests do not replace terminal-specific demo integration tests. Broker company/server detection is automatic from terminal metadata, but legal entity, regulator and current terms remain unverified until primary documents and the exact account jurisdiction are researched. See `docs/GRAPHICAL_BROKER_MANAGER_MT4_BRIDGE.md`.
 

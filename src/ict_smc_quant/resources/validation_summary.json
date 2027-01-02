@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "evidence_type": "packaged_retrospective_reference",
+  "sources": [
+    {
+      "report": "2026-12-29-locked-daily-reference.json",
+      "sha256": "651df8ec8dc2545d3572bd44a313a323c61c1f4c247aff2e251b8bb5be229201"
+    },
+    {
+      "report": "2026-12-29-trailing-plateau-reference.json",
+      "sha256": "595668b4dd00ea96d0b0284e919428ea62f50e0ab8a3c049e7e60c63bb131556"
+    },
+    {
+      "report": "2026-12-29-fx-model-tuning-reference.json",
+      "sha256": "5e94ee51d3fa8c1d6d17ae0c181cd89ff60152b2b3ff2573a1a1b86a68af7185"
+    },
+    {
+      "report": "2026-12-29-fx-entropy-reference.json",
+      "sha256": "f5ddb035e38f50ac0940c1cedd5d7e3d0b2f6cd95c25925cdbcec54931c31eab"
+    }
+  ],
+  "strategy": {
+    "assets": 11,
+    "eligible_bars": 94564,
+    "tested_combinations": 22,
+    "qualified": 0
+  },
+  "trailing": {
+    "tested_cells": 18,
+    "qualified_plateaus": 0
+  },
+  "predictive": {
+    "trials": 5,
+    "selected": [
+      "logistic",
+      0.01
+    ],
+    "retrospective_n": 20028,
+    "candidate_log_loss": 0.6937898239631238,
+    "prior_log_loss": 0.6935982526034148,
+    "momentum_log_loss": 0.693719029656168,
+    "predictive_gate_passed": false,
+    "mean_normalized_entropy": 0.9988982488699126,
+    "entropy_calibration_verified": false
+  },
+  "fresh_data_verified": false,
+  "forward_profitability_verified": false,
+  "promotion_allowed": false,
+  "execution_authorized": false
+}

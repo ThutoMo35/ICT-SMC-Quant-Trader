@@ -1,5 +1,5 @@
 """Offline challenger: causal score/volatility features, expanding fit, no execution."""
-import csv, json, math, sys
+import argparse, csv, json, math, sys
 from datetime import datetime, timezone
 from collections import defaultdict
 from ict_smc_quant.historical_data import parse_binance_usdm_klines
@@ -43,5 +43,14 @@ def run(rows):
         folds.append(dict(start=start,trained_groups=len(means),results=result))
     return dict(folds=folds,warning="Research proxy; closed-trade drawdown, no funding or risk sizing; not promotion evidence.")
 if __name__=="__main__":
-    with open(sys.argv[1],newline="") as f: rows=list(csv.reader(f))[1:]
-    print(json.dumps(run(rows),indent=2))
+    p=argparse.ArgumentParser()
+    p.add_argument("csv")
+    p.add_argument("--legacy",action="store_true",help="Historical unguarded diagnostic only")
+    a=p.parse_args()
+    with open(a.csv,newline="") as f: rows=list(csv.reader(f))[1:]
+    if a.legacy:
+        print(json.dumps(run(rows),indent=2))
+    else:
+        from ict_smc_quant.replay import guarded_expectancy_research
+        bars=parse_binance_usdm_klines(rows,symbol="BTCUSDT",interval="15m",retrieved_at=datetime(2026,12,26,tzinfo=timezone.utc),require_contiguous=True).bars
+        print(json.dumps({str(c):guarded_expectancy_research(bars,cost_bps=c) for c in (6,12)},indent=2))

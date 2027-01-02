@@ -1,5 +1,6 @@
 """Shadow-only signal diagnostics; inputs must be aligned, matured OOS observations."""
-from math import isfinite, sqrt, log, exp
+from math import isfinite, sqrt, log, exp, fsum
+from itertools import islice
 from statistics import mean, stdev
 
 def _values(xs):
@@ -76,3 +77,61 @@ def quantile_spread(signals, returns, bins=5):
     return {"means":means,"spread":means[-1]-means[0],
             "monotonic":all(a<=b for a,b in zip(means,means[1:])),
             "counts":[len(g) for g in groups],"execution_authorized":False}
+
+def forecast_error_breadth(error_rows, *, max_columns=128):
+    """Descriptive redundancy of matched, resolved forecast-error columns.
+
+    Rows must already be time/target aligned by the caller. For N measurable
+    equal-weight standardized columns use N/(1+(N-1)*mean(abs(rho_ij))).
+    Absolute Pearson correlations conservatively treat inverse duplicates as
+    redundant, not as independent bets. This is not an estimate of portfolio
+    Sharpe, genuine independent alpha, or a confidence interval. Constant
+    errors are not evidence of independence. No missing-value imputation.
+    """
+    if type(max_columns) is not int or not 1<=max_columns<=192:
+        raise ValueError("invalid offline breadth column bound")
+    rows=[]
+    try:
+        for raw in islice(error_rows,513):
+            row=tuple(islice(raw,max_columns+1))
+            if (not 1<=len(row)<=max_columns or rows and len(row)!=len(rows[0])
+                or any(type(v) not in (int,float) or abs(v)>2e6 or not isfinite(v) for v in row)):
+                raise ValueError("invalid bounded aligned error matrix")
+            rows.append(row)
+    except (TypeError,OverflowError) as exc:
+        raise ValueError("invalid aligned error matrix") from exc
+    if not rows or len(rows)>512:
+        raise ValueError("bounded aligned error observations required")
+    count=len(rows[0])
+    base=dict(method="absolute-pearson-error-breadth-v1",observations=len(rows),models=count,
+        effective_error_breadth=None,measurable_breadth=None,mean_absolute_correlation=None,
+        measurable_models=None,unmeasurable_columns=None,independence_established=False,
+        execution_authorized=False,promotion_allowed=False)
+    if len(rows)<30:
+        return dict(base,status="insufficient_aligned_samples")
+    unit=[];constant=[]
+    for i,col in enumerate(zip(*rows)):
+        # Normalizing first keeps variance calculation numerically bounded.
+        scale=max(abs(v) for v in col)
+        scaled=[v/scale for v in col] if scale else [0.]*len(col)
+        center=fsum(scaled)/len(scaled)
+        centered=[v-center for v in scaled]
+        norm=sqrt(fsum(v*v for v in centered))
+        if norm<=1e-12*sqrt(len(col)):
+            constant.append(i)
+        else:
+            unit.append([v/norm for v in centered])
+    n=len(unit)
+    if n==0:
+        mean_absolute=None;measurable=None
+    elif n==1:
+        mean_absolute=None;measurable=1.0
+    else:
+        total=fsum(min(1.,abs(fsum(x*y for x,y in zip(a,b))))
+                  for i,a in enumerate(unit) for b in unit[:i])
+        mean_absolute=total/(n*(n-1)/2)
+        measurable=n/(1+(n-1)*mean_absolute)
+    return dict(base,status="constant_error_stream" if constant else "measured_redundancy",
+        measurable_models=n,unmeasurable_columns=constant,measurable_breadth=measurable,
+        mean_absolute_correlation=mean_absolute,
+        effective_error_breadth=None if constant else measurable)

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import ApexOrb from "./ApexOrb";
+import { ORB_STAGE_PX, narrowestViewportWidth, orbRenderDpr, orbScale } from "@/lib/orb-render-budget";
 import "./apex-orb.css";
 
 // three/fiber must never SSR
@@ -12,28 +13,19 @@ const ApexCore3D = dynamic(() => import("./ApexCore3D"), { ssr: false });
 // natural 900×520 and the particle canvas gets ~900px of height, so the awake
 // ball (~166px) fills the R=155 ring exactly like in the app. The whole stage
 // scales down to fit whatever container the hero gives it.
-const STAGE_W = 900;
-const STAGE_H = 900;
+const STAGE_W = ORB_STAGE_PX;
+const STAGE_H = ORB_STAGE_PX;
 
 export type OrbState = "idle" | "thinking" | "speaking";
 
-export default function ApexHeroOrb({ state: controlled, onStateChange, interactive = true }: { state?: OrbState; onStateChange?: (s: OrbState) => void; interactive?: boolean } = {}) {
+export default function ApexHeroOrb({ state: controlled, onStateChange, interactive = true, motionEnabled = false }: { state?: OrbState; onStateChange?: (s: OrbState) => void; interactive?: boolean; motionEnabled?: boolean } = {}) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.6);
+  const [deviceDpr, setDeviceDpr] = useState(1);
   const [inner, setInner] = useState<OrbState>("idle");
   const state = controlled ?? inner;
-  const [reducedMotion, setReducedMotion] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const update = (s: OrbState) => { setInner(s); onStateChange?.(s); };
-
-  // Motion-sensitive users get the static golden ring without the particle sim.
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const apply = () => setReducedMotion(mq.matches);
-    apply();
-    mq.addEventListener("change", apply);
-    return () => mq.removeEventListener("change", apply);
-  }, []);
 
   useEffect(() => {
     const el = boxRef.current;
@@ -43,13 +35,51 @@ export default function ApexHeroOrb({ state: controlled, onStateChange, interact
       // entrance scale (getBoundingClientRect under-measured mid-animation).
       // Visible art ≈ 520px tall / 560px wide (ring + waves) - fill the column
       // aggressively, up to 1.6× the natural size on large screens.
-      setScale(Math.min(1.6, el.clientWidth / 560, el.clientHeight / 540));
+      // Browser zoom and CDP device emulation can expose different CSS widths
+      // through innerWidth, the document root, and visualViewport.  Use the
+      // narrowest observed viewport so a narrow layout cannot retain a large
+      // framebuffer allocation.
+      const cssViewport = window.innerWidth;
+      const outerViewport = window.outerWidth;
+      const viewportWidth = narrowestViewportWidth([
+        cssViewport,
+        // Chromium's emulation can expose the requested narrow layout only
+        // through outerWidth; ignore ordinary browser chrome differences.
+        outerViewport > 0 && outerViewport <= 700 ? outerViewport : undefined,
+      ]) || window.innerWidth;
+      setScale(orbScale(el.clientWidth, el.clientHeight, viewportWidth));
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
-    return () => ro.disconnect();
+    window.addEventListener("resize", measure);
+    window.visualViewport?.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("resize", measure);
+    };
   }, []);
+
+  // Device pixel density can change without a layout resize (monitor/zoom).
+  // Re-arm the resolution query to observe successive changes, no polling.
+  useEffect(() => {
+    if (!motionEnabled) return;
+    let query: MediaQueryList | undefined;
+    const updateDensity = () => {
+      query?.removeEventListener("change", updateDensity);
+      const density = window.devicePixelRatio;
+      setDeviceDpr(density);
+      query = window.matchMedia(`(resolution: ${density}dppx)`);
+      query.addEventListener("change", updateDensity);
+    };
+    updateDensity();
+    window.addEventListener("resize", updateDensity);
+    return () => {
+      window.removeEventListener("resize", updateDensity);
+      query?.removeEventListener("change", updateDensity);
+    };
+  }, [motionEnabled]);
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
@@ -73,7 +103,7 @@ export default function ApexHeroOrb({ state: controlled, onStateChange, interact
             onMouseDown: (e: React.MouseEvent) => e.preventDefault(), // clicks don't leave a focus ring; keyboard focus still shows
             role: "button",
             tabIndex: 0,
-            "aria-label": "Apex core - tap to energize",
+            "aria-label": "ICT-SMC core - tap to energize",
           }
         : { "aria-hidden": true as const })}
       style={{ position: "relative", width: "100%", height: "100%", cursor: interactive ? "pointer" : "default", pointerEvents: interactive ? "auto" : "none", borderRadius: "50%", userSelect: "none" }}
@@ -94,8 +124,8 @@ export default function ApexHeroOrb({ state: controlled, onStateChange, interact
           <ApexOrb state={state} variant="frame" onRingClick={undefined} />
         </div>
         {/* cyan particle core - contained to this stage instead of full-screen.
-            Skipped entirely under prefers-reduced-motion (static ring remains). */}
-        {!reducedMotion && <ApexCore3D state={state} variant="particles" contained onClick={undefined} />}
+            Skipped entirely when workstation motion is paused (static ring remains). */}
+        {motionEnabled && <ApexCore3D state={state} variant="particles" contained renderDpr={orbRenderDpr(scale, deviceDpr)} observedDensity={deviceDpr} onDensityChange={setDeviceDpr} onClick={undefined} />}
       </div>
     </div>
   );

@@ -3,7 +3,7 @@ from datetime import timedelta
 from math import isfinite
 from .scanner import scan_bars
 from .regime_shocks import classify
-from .structure_context import structure
+from .structure_context import structure, safe_top_down_context
 from .strategy_overlay import map_overlays
 from .entry_context import entry_context, momentum
 from .reversal_features import features
@@ -12,8 +12,10 @@ from .cup_patterns import detect_cups
 from .internal_intelligence import shadow_assessment
 from .continuous_learning import learn
 from .cross_strategy_inference import Evidence
+from .temporal import session_schedule
+from .session_matrix import channel_signals
 
-def assess(bars, *, as_of, estimates=(), observations=(), outcomes=(), cost_bps=6):
+def assess(bars, *, as_of, estimates=(), observations=(), outcomes=(), cost_bps=6, higher_timeframes=None, advisory=()):
     b=list(bars)
     step=timedelta(minutes=15)
     if not b or as_of.utcoffset() is None:
@@ -30,20 +32,23 @@ def assess(bars, *, as_of, estimates=(), observations=(), outcomes=(), cost_bps=
         raise ValueError("noncontiguous history")
     if str(key[2]).lower() not in ("15m","m15"):
         raise ValueError("15 minute series required")
-    stamp=b[-1].timestamp+step
+    stamp=max(max(x.received_at,x.timestamp+step) for x in b)
     candidates=scan_bars(b)
-    evidence=[Evidence(c.setup_id,"ict_smc",c.setup_id,key[0],key[1],1 if c.direction=='bullish' else -1,c.detected_at+step)
+    evidence=[Evidence(c.setup_id,"ict_smc",c.setup_id,key[0],key[1],1 if c.direction=='bullish' else -1,stamp)
               for c in candidates if c.detected_at==b[-1].timestamp]
     overlay=map_overlays(b)
-    zones=entry_context(b)
+    zones=entry_context(b,as_of=as_of)
     reversal=features(b)
     mom=momentum(b)
+    channel=channel_signals(b)
+    last_channel=channel[-1] if channel else None
+    if last_channel:last_channel={**last_channel,"timestamp":last_channel["timestamp"].isoformat()}
     geometry=detect(b)
     cups=detect_cups(b)
-    result=shadow_assessment(events=evidence,closes=[x.close for x in b],
+    result=shadow_assessment(events=[*evidence,*advisory],closes=[x.close for x in b],
         estimates=estimates,observations=observations,as_of=as_of,
         instrument=key[0],venue=key[1],cost_bps=cost_bps)
     return dict(available_at=stamp.isoformat(),assessment=result,
-        technical=dict(regime_shocks=classify(b,as_of=as_of),overlays=overlay,zones=zones,reversal=reversal,momentum=mom,
+        technical=dict(top_down=safe_top_down_context(b,as_of=as_of,higher_timeframes=higher_timeframes),session_context=session_schedule(as_of),regime_shocks=classify(b,as_of=as_of),overlays=overlay,zones=zones,reversal=reversal,momentum=mom,keltner_pretzel=last_channel,
                        consolidation=geometry,cups=cups,structure=structure(b,as_of=as_of)),
         learning=learn(outcomes,as_of),execution_authorized=False)

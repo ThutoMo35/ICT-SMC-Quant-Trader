@@ -1,11 +1,11 @@
 # Windows desktop release gates
 
-The imported Reznikov APEX frontend is the primary application UI. The existing loopback broker manager is a diagnostic fallback, not the product shell. Preserve upstream attribution, orb, graph and pulse effects.
+ICT-SMC Command Center is the primary application UI, adapted from the credited upstream APEX-UI project. The existing loopback broker manager is a diagnostic fallback, not the product shell. Preserve upstream attribution, orb, graph and pulse effects.
 
-## Current verified source gaps
-- release_installer.py excludes frontend from release copying and launches the broker HTML in a detached server.
-- frontend/app/page.tsx only connects status; most modules have no backend integration.
-- Detached server has no application-owned shutdown protocol or verified single-instance lifecycle.
+## Source-level launch boundary
+The installer copies and builds the Command Center, runs frontend/Python dependency audits before activation, and starts the supervised desktop host on Windows. Launch must not silently degrade to the detached broker diagnostic server if a Windows Command Center artifact is missing. The launch boundary checks the local active/validated receipt match, required dependency audit markers, copied Windows interpreter, desktop host, nonempty build ID, and installed Next launcher before persistent database initialization. Missing or redirected artifacts fail closed with repair instructions; an older release missing audit receipt markers must be revalidated by reinstalling from a trusted source. The non-Windows diagnostic fallback remains separate. These are file/layout checks and local receipts, not cryptographic release verification or a fresh dependency scan.
+
+Actual owner Windows install, upgrade, rollback, process ownership, single-instance behavior, offline startup, permissions and signed release verification remain unproven by fixture tests. A successful source test or CI run is not a release approval.
 
 ## Required implementation (not yet certified)
 Use a Windows desktop host with WebView2 (proposed), bundled reproducible frontend build, authenticated local IPC, per-user permissions, and a supervisor owning only its own children. No external browser as primary shell. Build and dependency security checks must precede activation. Preserve previous validated release and data on update failure.

@@ -12,6 +12,8 @@ from math import isfinite
 from typing import Iterable, Literal
 
 from .contracts import MarketBar, SetupCandidate
+from .exit_research import activated_trailing_stop
+from .order_simulation import Quote, spread_exceeds
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,10 +38,19 @@ class TripleBarrierConfig:
     rollover_spread_multiplier: float = 1.5
     fee_rate: float = 0.0
     trailing_distance_r: float | None = None
+    trailing_activation_r: float = 1.0
+    trailing_step_r: float | None = None
+    max_trailing_spread: float | None = None
 
     def __post_init__(self) -> None:
         if self.trailing_distance_r is not None and (not isfinite(self.trailing_distance_r) or self.trailing_distance_r <= 0):
             raise ValueError("invalid trailing distance")
+        if not isfinite(self.trailing_activation_r) or self.trailing_activation_r<0:
+            raise ValueError("invalid trailing activation")
+        if self.trailing_step_r is not None and (not isfinite(self.trailing_step_r) or self.trailing_step_r<0):
+            raise ValueError("invalid trailing step")
+        if self.max_trailing_spread is not None and (not isfinite(self.max_trailing_spread) or self.max_trailing_spread<0):
+            raise ValueError("invalid trailing spread")
         if not isfinite(self.take_profit_r) or self.take_profit_r <= 0:
             raise ValueError("take_profit_r must be positive")
         if not isfinite(self.stop_loss_r) or self.stop_loss_r <= 0:
@@ -168,10 +179,14 @@ def triple_barrier_label(
         exit_bar = bar
         exit_price = bar.close - half if direction == 1 else bar.close + half
         # Update only after the completed bar; never retroactively trigger.
-        if cfg.trailing_distance_r is not None:
-            proposed = exit_price - direction * cfg.trailing_distance_r * risk
-            if proposed > 0:
-                sl = max(sl, proposed) if direction == 1 else min(sl, proposed)
+        if cfg.trailing_distance_r is not None and (
+                cfg.max_trailing_spread is None or not spread_exceeds(
+                Quote(bar.timestamp,bar.close-half,bar.close+half), cfg.max_trailing_spread)):
+            sl = activated_trailing_stop(entry=entry, initial_stop=initial_sl,
+                    previous=sl, mark=exit_price, direction=direction,
+                    distance=cfg.trailing_distance_r*risk,
+                    activation_distance=cfg.trailing_activation_r*abs(entry-initial_sl),
+                    minimum_step=None if cfg.trailing_step_r is None else cfg.trailing_step_r*abs(entry-initial_sl))
     gross = direction * (exit_price - entry) / entry
     net = gross - 2 * cfg.fee_rate
     return TripleBarrierLabel(

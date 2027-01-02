@@ -1,0 +1,1102 @@
+{
+  "status": "research_only",
+  "version": "mlp-backprop-shadow-v1",
+  "epochs": 20,
+  "seed": 42,
+  "nonoverlapping_samples": 1489,
+  "folds": [
+    {
+      "start": "2026-10-01T00:00:00+00:00",
+      "train": 283,
+      "validation": 77,
+      "test": 183,
+      "curve": [
+        {
+          "epoch": 1,
+          "train_loss": 0.8163047997114751,
+          "validation_log_loss": 0.7706740111539921
+        },
+        {
+          "epoch": 2,
+          "train_loss": 0.8047955091877924,
+          "validation_log_loss": 0.7619058661516048
+        },
+        {
+          "epoch": 3,
+          "train_loss": 0.7942971039806116,
+          "validation_log_loss": 0.7535812030560436
+        },
+        {
+          "epoch": 4,
+          "train_loss": 0.7843034077833572,
+          "validation_log_loss": 0.7457089728364575
+        },
+        {
+          "epoch": 5,
+          "train_loss": 0.7747701655509717,
+          "validation_log_loss": 0.7382838018195701
+        },
+        {
+          "epoch": 6,
+          "train_loss": 0.7656692100312115,
+          "validation_log_loss": 0.7312558406920615
+        },
+        {
+          "epoch": 7,
+          "train_loss": 0.7570199735640974,
+          "validation_log_loss": 0.7246274505776954
+        },
+        {
+          "epoch": 8,
+          "train_loss": 0.7488007213337121,
+          "validation_log_loss": 0.718363558661715
+        },
+        {
+          "epoch": 9,
+          "train_loss": 0.7409857757228151,
+          "validation_log_loss": 0.7124643201634077
+        },
+        {
+          "epoch": 10,
+          "train_loss": 0.7335588515111078,
+          "validation_log_loss": 0.7069095767581006
+        },
+        {
+          "epoch": 11,
+          "train_loss": 0.7265153182279316,
+          "validation_log_loss": 0.7016920905904861
+        },
+        {
+          "epoch": 12,
+          "train_loss": 0.7198346509092302,
+          "validation_log_loss": 0.6968163825193584
+        },
+        {
+          "epoch": 13,
+          "train_loss": 0.7134892679096326,
+          "validation_log_loss": 0.6922689684531881
+        },
+        {
+          "epoch": 14,
+          "train_loss": 0.7074580243334299,
+          "validation_log_loss": 0.688018335808181
+        },
+        {
+          "epoch": 15,
+          "train_loss": 0.7017397733578975,
+          "validation_log_loss": 0.6839766632247778
+        },
+        {
+          "epoch": 16,
+          "train_loss": 0.6963108660765521,
+          "validation_log_loss": 0.6801722112228835
+        },
+        {
+          "epoch": 17,
+          "train_loss": 0.6911609102244864,
+          "validation_log_loss": 0.6766090073603173
+        },
+        {
+          "epoch": 18,
+          "train_loss": 0.686259936793701,
+          "validation_log_loss": 0.6732942676988681
+        },
+        {
+          "epoch": 19,
+          "train_loss": 0.6816009019523152,
+          "validation_log_loss": 0.6702101768255351
+        },
+        {
+          "epoch": 20,
+          "train_loss": 0.6771801553775668,
+          "validation_log_loss": 0.6673247841953769
+        }
+      ],
+      "validation_selected": 0,
+      "validation_net_mean_12bps": null,
+      "validation_gate": false,
+      "test_brier": 0.22274968547554436,
+      "base_rate_brier": 0.17186515247688586,
+      "test_selected": 0,
+      "metrics": {
+        "6": {
+          "calendar_days": 14,
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate": null,
+          "mean_net_trade_return": null,
+          "profit_factor": null,
+          "compounded_return": 0.0,
+          "daily_closed_mark_drawdown": 0.0,
+          "daily_drawdown_duration_days": 0,
+          "daily_ulcer_index": 0.0,
+          "max_closed_trade_drawdown": 0.0,
+          "sharpe_ratio": null,
+          "sortino_ratio": null,
+          "calmar_ratio": null,
+          "annualized_return": null,
+          "annualized_volatility": null,
+          "ratio_status": "insufficient_sample",
+          "raw_kelly_fraction": null,
+          "quarter_kelly_diagnostic": 0.0,
+          "kelly_status": "insufficient_sample_or_two_sided_outcomes",
+          "periods_per_year": 365,
+          "risk_free_per_period": 0.0,
+          "minimum_acceptable_return": 0.0,
+          "equity_basis": "closed-trade unit-notional proxy; no mark-to-market or actual account equity",
+          "execution_authorized": false
+        },
+        "12": {
+          "calendar_days": 14,
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate": null,
+          "mean_net_trade_return": null,
+          "profit_factor": null,
+          "compounded_return": 0.0,
+          "daily_closed_mark_drawdown": 0.0,
+          "daily_drawdown_duration_days": 0,
+          "daily_ulcer_index": 0.0,
+          "max_closed_trade_drawdown": 0.0,
+          "sharpe_ratio": null,
+          "sortino_ratio": null,
+          "calmar_ratio": null,
+          "annualized_return": null,
+          "annualized_volatility": null,
+          "ratio_status": "insufficient_sample",
+          "raw_kelly_fraction": null,
+          "quarter_kelly_diagnostic": 0.0,
+          "kelly_status": "insufficient_sample_or_two_sided_outcomes",
+          "periods_per_year": 365,
+          "risk_free_per_period": 0.0,
+          "minimum_acceptable_return": 0.0,
+          "equity_basis": "closed-trade unit-notional proxy; no mark-to-market or actual account equity",
+          "execution_authorized": false
+        }
+      }
+    },
+    {
+      "start": "2026-10-15T00:00:00+00:00",
+      "train": 465,
+      "validation": 78,
+      "test": 179,
+      "curve": [
+        {
+          "epoch": 1,
+          "train_loss": 0.7992611051579934,
+          "validation_log_loss": 0.8655941851320608
+        },
+        {
+          "epoch": 2,
+          "train_loss": 0.7839022453051187,
+          "validation_log_loss": 0.8403058230657229
+        },
+        {
+          "epoch": 3,
+          "train_loss": 0.7694861039053309,
+          "validation_log_loss": 0.815970347751431
+        },
+        {
+          "epoch": 4,
+          "train_loss": 0.7558950398171096,
+          "validation_log_loss": 0.7927262163384079
+        },
+        {
+          "epoch": 5,
+          "train_loss": 0.7431722508103261,
+          "validation_log_loss": 0.7705970377208611
+        },
+        {
+          "epoch": 6,
+          "train_loss": 0.7313083575351712,
+          "validation_log_loss": 0.7495226558307941
+        },
+        {
+          "epoch": 7,
+          "train_loss": 0.7202550906926608,
+          "validation_log_loss": 0.7295300242222545
+        },
+        {
+          "epoch": 8,
+          "train_loss": 0.709980937585889,
+          "validation_log_loss": 0.7106413996812513
+        },
+        {
+          "epoch": 9,
+          "train_loss": 0.700440183667062,
+          "validation_log_loss": 0.6927850376110772
+        },
+        {
+          "epoch": 10,
+          "train_loss": 0.6916078360940765,
+          "validation_log_loss": 0.6759292842152965
+        },
+        {
+          "epoch": 11,
+          "train_loss": 0.6834218465431399,
+          "validation_log_loss": 0.6600109335949844
+        },
+        {
+          "epoch": 12,
+          "train_loss": 0.6758359661790997,
+          "validation_log_loss": 0.6449793438572505
+        },
+        {
+          "epoch": 13,
+          "train_loss": 0.6688309925390158,
+          "validation_log_loss": 0.6308304223324547
+        },
+        {
+          "epoch": 14,
+          "train_loss": 0.6623569459566818,
+          "validation_log_loss": 0.6175570144139655
+        },
+        {
+          "epoch": 15,
+          "train_loss": 0.6563803058606337,
+          "validation_log_loss": 0.6051323611002785
+        },
+        {
+          "epoch": 16,
+          "train_loss": 0.6508562331845531,
+          "validation_log_loss": 0.5935031522040808
+        },
+        {
+          "epoch": 17,
+          "train_loss": 0.6457752197699863,
+          "validation_log_loss": 0.5826422901323262
+        },
+        {
+          "epoch": 18,
+          "train_loss": 0.6411092903298287,
+          "validation_log_loss": 0.5724402021597746
+        },
+        {
+          "epoch": 19,
+          "train_loss": 0.6368258241113888,
+          "validation_log_loss": 0.562870338472802
+        },
+        {
+          "epoch": 20,
+          "train_loss": 0.632885960541573,
+          "validation_log_loss": 0.5539418067742985
+        }
+      ],
+      "validation_selected": 0,
+      "validation_net_mean_12bps": null,
+      "validation_gate": false,
+      "test_brier": 0.21232540869765973,
+      "base_rate_brier": 0.20842093024607747,
+      "test_selected": 0,
+      "metrics": {
+        "6": {
+          "calendar_days": 14,
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate": null,
+          "mean_net_trade_return": null,
+          "profit_factor": null,
+          "compounded_return": 0.0,
+          "daily_closed_mark_drawdown": 0.0,
+          "daily_drawdown_duration_days": 0,
+          "daily_ulcer_index": 0.0,
+          "max_closed_trade_drawdown": 0.0,
+          "sharpe_ratio": null,
+          "sortino_ratio": null,
+          "calmar_ratio": null,
+          "annualized_return": null,
+          "annualized_volatility": null,
+          "ratio_status": "insufficient_sample",
+          "raw_kelly_fraction": null,
+          "quarter_kelly_diagnostic": 0.0,
+          "kelly_status": "insufficient_sample_or_two_sided_outcomes",
+          "periods_per_year": 365,
+          "risk_free_per_period": 0.0,
+          "minimum_acceptable_return": 0.0,
+          "equity_basis": "closed-trade unit-notional proxy; no mark-to-market or actual account equity",
+          "execution_authorized": false
+        },
+        "12": {
+          "calendar_days": 14,
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate": null,
+          "mean_net_trade_return": null,
+          "profit_factor": null,
+          "compounded_return": 0.0,
+          "daily_closed_mark_drawdown": 0.0,
+          "daily_drawdown_duration_days": 0,
+          "daily_ulcer_index": 0.0,
+          "max_closed_trade_drawdown": 0.0,
+          "sharpe_ratio": null,
+          "sortino_ratio": null,
+          "calmar_ratio": null,
+          "annualized_return": null,
+          "annualized_volatility": null,
+          "ratio_status": "insufficient_sample",
+          "raw_kelly_fraction": null,
+          "quarter_kelly_diagnostic": 0.0,
+          "kelly_status": "insufficient_sample_or_two_sided_outcomes",
+          "periods_per_year": 365,
+          "risk_free_per_period": 0.0,
+          "minimum_acceptable_return": 0.0,
+          "equity_basis": "closed-trade unit-notional proxy; no mark-to-market or actual account equity",
+          "execution_authorized": false
+        }
+      }
+    },
+    {
+      "start": "2026-10-29T00:00:00+00:00",
+      "train": 644,
+      "validation": 78,
+      "test": 185,
+      "curve": [
+        {
+          "epoch": 1,
+          "train_loss": 0.8022870332742771,
+          "validation_log_loss": 0.7664922579050899
+        },
+        {
+          "epoch": 2,
+          "train_loss": 0.7793010142630621,
+          "validation_log_loss": 0.7468889043822696
+        },
+        {
+          "epoch": 3,
+          "train_loss": 0.7588788702508664,
+          "validation_log_loss": 0.7289272238613166
+        },
+        {
+          "epoch": 4,
+          "train_loss": 0.7400555193867318,
+          "validation_log_loss": 0.7125996888711811
+        },
+        {
+          "epoch": 5,
+          "train_loss": 0.7227473259772074,
+          "validation_log_loss": 0.6976937087432369
+        },
+        {
+          "epoch": 6,
+          "train_loss": 0.7068973717622018,
+          "validation_log_loss": 0.6841400837445448
+        },
+        {
+          "epoch": 7,
+          "train_loss": 0.6923990458228314,
+          "validation_log_loss": 0.6719361162418672
+        },
+        {
+          "epoch": 8,
+          "train_loss": 0.6791813525941631,
+          "validation_log_loss": 0.6609226588868911
+        },
+        {
+          "epoch": 9,
+          "train_loss": 0.6671174803559999,
+          "validation_log_loss": 0.6509293919474002
+        },
+        {
+          "epoch": 10,
+          "train_loss": 0.6561544879002833,
+          "validation_log_loss": 0.6419832252938317
+        },
+        {
+          "epoch": 11,
+          "train_loss": 0.6462040603420505,
+          "validation_log_loss": 0.6340667744894637
+        },
+        {
+          "epoch": 12,
+          "train_loss": 0.6371577329446723,
+          "validation_log_loss": 0.6270123136210627
+        },
+        {
+          "epoch": 13,
+          "train_loss": 0.6289592633182505,
+          "validation_log_loss": 0.6207667449376235
+        },
+        {
+          "epoch": 14,
+          "train_loss": 0.6215797422299122,
+          "validation_log_loss": 0.6152971992450001
+        },
+        {
+          "epoch": 15,
+          "train_loss": 0.6149885852961071,
+          "validation_log_loss": 0.610485684948064
+        },
+        {
+          "epoch": 16,
+          "train_loss": 0.6091015984234711,
+          "validation_log_loss": 0.606351266080946
+        },
+        {
+          "epoch": 17,
+          "train_loss": 0.6038585012523022,
+          "validation_log_loss": 0.6028565648063894
+        },
+        {
+          "epoch": 18,
+          "train_loss": 0.5992171651268335,
+          "validation_log_loss": 0.5999259859379522
+        },
+        {
+          "epoch": 19,
+          "train_loss": 0.5951212424536964,
+          "validation_log_loss": 0.5974987941073816
+        },
+        {
+          "epoch": 20,
+          "train_loss": 0.5915126992955451,
+          "validation_log_loss": 0.5955040065127161
+        }
+      ],
+      "validation_selected": 0,
+      "validation_net_mean_12bps": null,
+      "validation_gate": false,
+      "test_brier": 0.21802264491276738,
+      "base_rate_brier": 0.22402039930057752,
+      "test_selected": 0,
+      "metrics": {
+        "6": {
+          "calendar_days": 14,
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate": null,
+          "mean_net_trade_return": null,
+          "profit_factor": null,
+          "compounded_return": 0.0,
+          "daily_closed_mark_drawdown": 0.0,
+          "daily_drawdown_duration_days": 0,
+          "daily_ulcer_index": 0.0,
+          "max_closed_trade_drawdown": 0.0,
+          "sharpe_ratio": null,
+          "sortino_ratio": null,
+          "calmar_ratio": null,
+          "annualized_return": null,
+          "annualized_volatility": null,
+          "ratio_status": "insufficient_sample",
+          "raw_kelly_fraction": null,
+          "quarter_kelly_diagnostic": 0.0,
+          "kelly_status": "insufficient_sample_or_two_sided_outcomes",
+          "periods_per_year": 365,
+          "risk_free_per_period": 0.0,
+          "minimum_acceptable_return": 0.0,
+          "equity_basis": "closed-trade unit-notional proxy; no mark-to-market or actual account equity",
+          "execution_authorized": false
+        },
+        "12": {
+          "calendar_days": 14,
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate": null,
+          "mean_net_trade_return": null,
+          "profit_factor": null,
+          "compounded_return": 0.0,
+          "daily_closed_mark_drawdown": 0.0,
+          "daily_drawdown_duration_days": 0,
+          "daily_ulcer_index": 0.0,
+          "max_closed_trade_drawdown": 0.0,
+          "sharpe_ratio": null,
+          "sortino_ratio": null,
+          "calmar_ratio": null,
+          "annualized_return": null,
+          "annualized_volatility": null,
+          "ratio_status": "insufficient_sample",
+          "raw_kelly_fraction": null,
+          "quarter_kelly_diagnostic": 0.0,
+          "kelly_status": "insufficient_sample_or_two_sided_outcomes",
+          "periods_per_year": 365,
+          "risk_free_per_period": 0.0,
+          "minimum_acceptable_return": 0.0,
+          "equity_basis": "closed-trade unit-notional proxy; no mark-to-market or actual account equity",
+          "execution_authorized": false
+        }
+      }
+    },
+    {
+      "start": "2026-11-12T00:00:00+00:00",
+      "train": 828,
+      "validation": 79,
+      "test": 178,
+      "curve": [
+        {
+          "epoch": 1,
+          "train_loss": 0.7925683124624057,
+          "validation_log_loss": 0.7816001356860223
+        },
+        {
+          "epoch": 2,
+          "train_loss": 0.7664328154706915,
+          "validation_log_loss": 0.7540735225632411
+        },
+        {
+          "epoch": 3,
+          "train_loss": 0.7430588944656061,
+          "validation_log_loss": 0.7297110677355716
+        },
+        {
+          "epoch": 4,
+          "train_loss": 0.7221800857240497,
+          "validation_log_loss": 0.7081521511953265
+        },
+        {
+          "epoch": 5,
+          "train_loss": 0.7037056159131317,
+          "validation_log_loss": 0.6890373643823172
+        },
+        {
+          "epoch": 6,
+          "train_loss": 0.6874421191677733,
+          "validation_log_loss": 0.6722699873109762
+        },
+        {
+          "epoch": 7,
+          "train_loss": 0.6731801035417263,
+          "validation_log_loss": 0.6574482872840295
+        },
+        {
+          "epoch": 8,
+          "train_loss": 0.6606875610594126,
+          "validation_log_loss": 0.6444174579015356
+        },
+        {
+          "epoch": 9,
+          "train_loss": 0.6497528817481997,
+          "validation_log_loss": 0.6328338716935098
+        },
+        {
+          "epoch": 10,
+          "train_loss": 0.6401931429074965,
+          "validation_log_loss": 0.6223744622433135
+        },
+        {
+          "epoch": 11,
+          "train_loss": 0.6318485567637225,
+          "validation_log_loss": 0.6130531406562784
+        },
+        {
+          "epoch": 12,
+          "train_loss": 0.6246064676882565,
+          "validation_log_loss": 0.6048403769154004
+        },
+        {
+          "epoch": 13,
+          "train_loss": 0.618348820774902,
+          "validation_log_loss": 0.5975623242253858
+        },
+        {
+          "epoch": 14,
+          "train_loss": 0.6129368118810737,
+          "validation_log_loss": 0.5910723976827226
+        },
+        {
+          "epoch": 15,
+          "train_loss": 0.6083097558047976,
+          "validation_log_loss": 0.5853220866850238
+        },
+        {
+          "epoch": 16,
+          "train_loss": 0.6043360674934491,
+          "validation_log_loss": 0.5802821596005392
+        },
+        {
+          "epoch": 17,
+          "train_loss": 0.6009187263764081,
+          "validation_log_loss": 0.5758949355166325
+        },
+        {
+          "epoch": 18,
+          "train_loss": 0.5979974166600683,
+          "validation_log_loss": 0.5720568181277771
+        },
+        {
+          "epoch": 19,
+          "train_loss": 0.595505781366818,
+          "validation_log_loss": 0.5687121852960996
+        },
+        {
+          "epoch": 20,
+          "train_loss": 0.593405954149873,
+          "validation_log_loss": 0.5658488281336266
+        }
+      ],
+      "validation_selected": 0,
+      "validation_net_mean_12bps": null,
+      "validation_gate": false,
+      "test_brier": 0.2445888087371968,
+      "base_rate_brier": 0.24980385786408038,
+      "test_selected": 0,
+      "metrics": {
+        "6": {
+          "calendar_days": 14,
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate": null,
+          "mean_net_trade_return": null,
+          "profit_factor": null,
+          "compounded_return": 0.0,
+          "daily_closed_mark_drawdown": 0.0,
+          "daily_drawdown_duration_days": 0,
+          "daily_ulcer_index": 0.0,
+          "max_closed_trade_drawdown": 0.0,
+          "sharpe_ratio": null,
+          "sortino_ratio": null,
+          "calmar_ratio": null,
+          "annualized_return": null,
+          "annualized_volatility": null,
+          "ratio_status": "insufficient_sample",
+          "raw_kelly_fraction": null,
+          "quarter_kelly_diagnostic": 0.0,
+          "kelly_status": "insufficient_sample_or_two_sided_outcomes",
+          "periods_per_year": 365,
+          "risk_free_per_period": 0.0,
+          "minimum_acceptable_return": 0.0,
+          "equity_basis": "closed-trade unit-notional proxy; no mark-to-market or actual account equity",
+          "execution_authorized": false
+        },
+        "12": {
+          "calendar_days": 14,
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate": null,
+          "mean_net_trade_return": null,
+          "profit_factor": null,
+          "compounded_return": 0.0,
+          "daily_closed_mark_drawdown": 0.0,
+          "daily_drawdown_duration_days": 0,
+          "daily_ulcer_index": 0.0,
+          "max_closed_trade_drawdown": 0.0,
+          "sharpe_ratio": null,
+          "sortino_ratio": null,
+          "calmar_ratio": null,
+          "annualized_return": null,
+          "annualized_volatility": null,
+          "ratio_status": "insufficient_sample",
+          "raw_kelly_fraction": null,
+          "quarter_kelly_diagnostic": 0.0,
+          "kelly_status": "insufficient_sample_or_two_sided_outcomes",
+          "periods_per_year": 365,
+          "risk_free_per_period": 0.0,
+          "minimum_acceptable_return": 0.0,
+          "equity_basis": "closed-trade unit-notional proxy; no mark-to-market or actual account equity",
+          "execution_authorized": false
+        }
+      }
+    },
+    {
+      "start": "2026-11-26T00:00:00+00:00",
+      "train": 1011,
+      "validation": 75,
+      "test": 174,
+      "curve": [
+        {
+          "epoch": 1,
+          "train_loss": 0.7872125830894764,
+          "validation_log_loss": 0.6973059850693406
+        },
+        {
+          "epoch": 2,
+          "train_loss": 0.7591204941103671,
+          "validation_log_loss": 0.6850879544555992
+        },
+        {
+          "epoch": 3,
+          "train_loss": 0.7347027351747105,
+          "validation_log_loss": 0.6767740917145202
+        },
+        {
+          "epoch": 4,
+          "train_loss": 0.713391308567611,
+          "validation_log_loss": 0.6717536139241685
+        },
+        {
+          "epoch": 5,
+          "train_loss": 0.6949470318491267,
+          "validation_log_loss": 0.6693512712576551
+        },
+        {
+          "epoch": 6,
+          "train_loss": 0.679061399695962,
+          "validation_log_loss": 0.6686548438929824
+        },
+        {
+          "epoch": 7,
+          "train_loss": 0.6654217084294691,
+          "validation_log_loss": 0.6689411088227261
+        },
+        {
+          "epoch": 8,
+          "train_loss": 0.6536714996978428,
+          "validation_log_loss": 0.669806125192816
+        },
+        {
+          "epoch": 9,
+          "train_loss": 0.6435790921840294,
+          "validation_log_loss": 0.6709240080257965
+        },
+        {
+          "epoch": 10,
+          "train_loss": 0.634954222119465,
+          "validation_log_loss": 0.6721179825014993
+        },
+        {
+          "epoch": 11,
+          "train_loss": 0.6276441530230101,
+          "validation_log_loss": 0.673330436646378
+        },
+        {
+          "epoch": 12,
+          "train_loss": 0.6214669788741917,
+          "validation_log_loss": 0.6744404006944232
+        },
+        {
+          "epoch": 13,
+          "train_loss": 0.6162462623263542,
+          "validation_log_loss": 0.6754943849016427
+        },
+        {
+          "epoch": 14,
+          "train_loss": 0.611847235599044,
+          "validation_log_loss": 0.6765467495313203
+        },
+        {
+          "epoch": 15,
+          "train_loss": 0.608163146197545,
+          "validation_log_loss": 0.6776061335091019
+        },
+        {
+          "epoch": 16,
+          "train_loss": 0.6050845116921937,
+          "validation_log_loss": 0.6786756692896845
+        },
+        {
+          "epoch": 17,
+          "train_loss": 0.602509650283525,
+          "validation_log_loss": 0.679744087633674
+        },
+        {
+          "epoch": 18,
+          "train_loss": 0.6003598407084714,
+          "validation_log_loss": 0.6808949049612814
+        },
+        {
+          "epoch": 19,
+          "train_loss": 0.5985655831843644,
+          "validation_log_loss": 0.6821028690872245
+        },
+        {
+          "epoch": 20,
+          "train_loss": 0.5970696585144893,
+          "validation_log_loss": 0.6833675393885736
+        }
+      ],
+      "validation_selected": 0,
+      "validation_net_mean_12bps": null,
+      "validation_gate": false,
+      "test_brier": 0.25407822477451597,
+      "base_rate_brier": 0.24946008990298024,
+      "test_selected": 0,
+      "metrics": {
+        "6": {
+          "calendar_days": 14,
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate": null,
+          "mean_net_trade_return": null,
+          "profit_factor": null,
+          "compounded_return": 0.0,
+          "daily_closed_mark_drawdown": 0.0,
+          "daily_drawdown_duration_days": 0,
+          "daily_ulcer_index": 0.0,
+          "max_closed_trade_drawdown": 0.0,
+          "sharpe_ratio": null,
+          "sortino_ratio": null,
+          "calmar_ratio": null,
+          "annualized_return": null,
+          "annualized_volatility": null,
+          "ratio_status": "insufficient_sample",
+          "raw_kelly_fraction": null,
+          "quarter_kelly_diagnostic": 0.0,
+          "kelly_status": "insufficient_sample_or_two_sided_outcomes",
+          "periods_per_year": 365,
+          "risk_free_per_period": 0.0,
+          "minimum_acceptable_return": 0.0,
+          "equity_basis": "closed-trade unit-notional proxy; no mark-to-market or actual account equity",
+          "execution_authorized": false
+        },
+        "12": {
+          "calendar_days": 14,
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate": null,
+          "mean_net_trade_return": null,
+          "profit_factor": null,
+          "compounded_return": 0.0,
+          "daily_closed_mark_drawdown": 0.0,
+          "daily_drawdown_duration_days": 0,
+          "daily_ulcer_index": 0.0,
+          "max_closed_trade_drawdown": 0.0,
+          "sharpe_ratio": null,
+          "sortino_ratio": null,
+          "calmar_ratio": null,
+          "annualized_return": null,
+          "annualized_volatility": null,
+          "ratio_status": "insufficient_sample",
+          "raw_kelly_fraction": null,
+          "quarter_kelly_diagnostic": 0.0,
+          "kelly_status": "insufficient_sample_or_two_sided_outcomes",
+          "periods_per_year": 365,
+          "risk_free_per_period": 0.0,
+          "minimum_acceptable_return": 0.0,
+          "equity_basis": "closed-trade unit-notional proxy; no mark-to-market or actual account equity",
+          "execution_authorized": false
+        }
+      }
+    },
+    {
+      "start": "2026-12-10T00:00:00+00:00",
+      "train": 1189,
+      "validation": 74,
+      "test": 176,
+      "curve": [
+        {
+          "epoch": 1,
+          "train_loss": 0.7773719113879918,
+          "validation_log_loss": 0.7909815490032366
+        },
+        {
+          "epoch": 2,
+          "train_loss": 0.7459510685051152,
+          "validation_log_loss": 0.8165062444882389
+        },
+        {
+          "epoch": 3,
+          "train_loss": 0.7203016865679329,
+          "validation_log_loss": 0.8478717932701513
+        },
+        {
+          "epoch": 4,
+          "train_loss": 0.699111755460858,
+          "validation_log_loss": 0.8786005939247599
+        },
+        {
+          "epoch": 5,
+          "train_loss": 0.6817247247094989,
+          "validation_log_loss": 0.9037194428875163
+        },
+        {
+          "epoch": 6,
+          "train_loss": 0.6675085407905395,
+          "validation_log_loss": 0.9204685893742602
+        },
+        {
+          "epoch": 7,
+          "train_loss": 0.6559057555301534,
+          "validation_log_loss": 0.9284942024167464
+        },
+        {
+          "epoch": 8,
+          "train_loss": 0.6464036130535095,
+          "validation_log_loss": 0.9286056583487778
+        },
+        {
+          "epoch": 9,
+          "train_loss": 0.6386284465533003,
+          "validation_log_loss": 0.9223531233879512
+        },
+        {
+          "epoch": 10,
+          "train_loss": 0.6322911863589589,
+          "validation_log_loss": 0.912090825176339
+        },
+        {
+          "epoch": 11,
+          "train_loss": 0.6271383928380987,
+          "validation_log_loss": 0.8990744107359472
+        },
+        {
+          "epoch": 12,
+          "train_loss": 0.6229258785401142,
+          "validation_log_loss": 0.8847751333360602
+        },
+        {
+          "epoch": 13,
+          "train_loss": 0.6194608678498733,
+          "validation_log_loss": 0.8705985435194123
+        },
+        {
+          "epoch": 14,
+          "train_loss": 0.6165893639481707,
+          "validation_log_loss": 0.8576849870628563
+        },
+        {
+          "epoch": 15,
+          "train_loss": 0.6142138321672704,
+          "validation_log_loss": 0.8460300102929463
+        },
+        {
+          "epoch": 16,
+          "train_loss": 0.6122417127990171,
+          "validation_log_loss": 0.8362297927716885
+        },
+        {
+          "epoch": 17,
+          "train_loss": 0.6106188572874086,
+          "validation_log_loss": 0.8280754339531244
+        },
+        {
+          "epoch": 18,
+          "train_loss": 0.6092574697672204,
+          "validation_log_loss": 0.8214220080282125
+        },
+        {
+          "epoch": 19,
+          "train_loss": 0.6080955062137299,
+          "validation_log_loss": 0.8161701903331021
+        },
+        {
+          "epoch": 20,
+          "train_loss": 0.6071135644968504,
+          "validation_log_loss": 0.8122232904303983
+        }
+      ],
+      "validation_selected": 0,
+      "validation_net_mean_12bps": null,
+      "validation_gate": false,
+      "test_brier": 0.23983197278673812,
+      "base_rate_brier": 0.24082948393893586,
+      "test_selected": 0,
+      "metrics": {
+        "6": {
+          "calendar_days": 14,
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate": null,
+          "mean_net_trade_return": null,
+          "profit_factor": null,
+          "compounded_return": 0.0,
+          "daily_closed_mark_drawdown": 0.0,
+          "daily_drawdown_duration_days": 0,
+          "daily_ulcer_index": 0.0,
+          "max_closed_trade_drawdown": 0.0,
+          "sharpe_ratio": null,
+          "sortino_ratio": null,
+          "calmar_ratio": null,
+          "annualized_return": null,
+          "annualized_volatility": null,
+          "ratio_status": "insufficient_sample",
+          "raw_kelly_fraction": null,
+          "quarter_kelly_diagnostic": 0.0,
+          "kelly_status": "insufficient_sample_or_two_sided_outcomes",
+          "periods_per_year": 365,
+          "risk_free_per_period": 0.0,
+          "minimum_acceptable_return": 0.0,
+          "equity_basis": "closed-trade unit-notional proxy; no mark-to-market or actual account equity",
+          "execution_authorized": false
+        },
+        "12": {
+          "calendar_days": 14,
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate": null,
+          "mean_net_trade_return": null,
+          "profit_factor": null,
+          "compounded_return": 0.0,
+          "daily_closed_mark_drawdown": 0.0,
+          "daily_drawdown_duration_days": 0,
+          "daily_ulcer_index": 0.0,
+          "max_closed_trade_drawdown": 0.0,
+          "sharpe_ratio": null,
+          "sortino_ratio": null,
+          "calmar_ratio": null,
+          "annualized_return": null,
+          "annualized_volatility": null,
+          "ratio_status": "insufficient_sample",
+          "raw_kelly_fraction": null,
+          "quarter_kelly_diagnostic": 0.0,
+          "kelly_status": "insufficient_sample_or_two_sided_outcomes",
+          "periods_per_year": 365,
+          "risk_free_per_period": 0.0,
+          "minimum_acceptable_return": 0.0,
+          "equity_basis": "closed-trade unit-notional proxy; no mark-to-market or actual account equity",
+          "execution_authorized": false
+        }
+      }
+    }
+  ],
+  "aggregate": {
+    "6": {
+      "calendar_days": 84,
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "win_rate": null,
+      "mean_net_trade_return": null,
+      "profit_factor": null,
+      "compounded_return": 0.0,
+      "daily_closed_mark_drawdown": 0.0,
+      "daily_drawdown_duration_days": 0,
+      "daily_ulcer_index": 0.0,
+      "max_closed_trade_drawdown": 0.0,
+      "sharpe_ratio": null,
+      "sortino_ratio": null,
+      "calmar_ratio": null,
+      "annualized_return": null,
+      "annualized_volatility": null,
+      "ratio_status": "insufficient_sample",
+      "raw_kelly_fraction": null,
+      "quarter_kelly_diagnostic": 0.0,
+      "kelly_status": "insufficient_sample_or_two_sided_outcomes",
+      "periods_per_year": 365,
+      "risk_free_per_period": 0.0,
+      "minimum_acceptable_return": 0.0,
+      "equity_basis": "closed-trade unit-notional proxy; no mark-to-market or actual account equity",
+      "execution_authorized": false
+    },
+    "12": {
+      "calendar_days": 84,
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "win_rate": null,
+      "mean_net_trade_return": null,
+      "profit_factor": null,
+      "compounded_return": 0.0,
+      "daily_closed_mark_drawdown": 0.0,
+      "daily_drawdown_duration_days": 0,
+      "daily_ulcer_index": 0.0,
+      "max_closed_trade_drawdown": 0.0,
+      "sharpe_ratio": null,
+      "sortino_ratio": null,
+      "calmar_ratio": null,
+      "annualized_return": null,
+      "annualized_volatility": null,
+      "ratio_status": "insufficient_sample",
+      "raw_kelly_fraction": null,
+      "quarter_kelly_diagnostic": 0.0,
+      "kelly_status": "insufficient_sample_or_two_sided_outcomes",
+      "periods_per_year": 365,
+      "risk_free_per_period": 0.0,
+      "minimum_acceptable_return": 0.0,
+      "equity_basis": "closed-trade unit-notional proxy; no mark-to-market or actual account equity",
+      "execution_authorized": false
+    }
+  },
+  "promotion_allowed": false,
+  "execution_authorized": false,
+  "limitations": "Previously inspected historical bars; fixed second-next-open proxy; no broker fills or funding; validation screening not proof of positive edge."
+}

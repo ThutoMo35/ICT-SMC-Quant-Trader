@@ -211,6 +211,10 @@ _ARCHITECTURES = _ARCHITECTURES + _EXPANDED_ARCHITECTURES
 # These are unique canonical entries; existing TCN/WaveNet/TFT/GAT/GCN/LSTM/GRU,
 # Perceiver, VAE/DAE, GAN/diffusion, BNN, PPO/SAC and DQN entries are reused.
 _QUANT_SPECIALISTS = (
+    ArchitectureSpec("logistic_regression", "Logistic Regression", "classical_ml", ModelRole.CLASSIFICATION, ("tabular_features",), ("binary_net_outcome_prediction",)),
+    ArchitectureSpec("random_forest_classifier", "Random Forest Classifier", "classical_ml", ModelRole.CLASSIFICATION, ("tabular_features",), ("binary_net_outcome_prediction",)),
+    ArchitectureSpec("extra_trees_classifier", "Extremely Randomized Trees Classifier", "classical_ml", ModelRole.CLASSIFICATION, ("tabular_features",), ("diversified_tree_challenger",)),
+    ArchitectureSpec("gradient_boosting_classifier", "Gradient Boosting Classifier", "classical_ml", ModelRole.CLASSIFICATION, ("tabular_features",), ("sequential_residual_challenger",)),
     ArchitectureSpec("nbeats", "N-BEATS", "forecast_decomposition", ModelRole.FORECAST, ("time_series",), ("interpretable_trend_and_seasonality_forecasting",), ("point-in-time windows and scale-aware walk-forward evaluation",), 1),
     ArchitectureSpec("nhits", "N-HiTS", "forecast_decomposition", ModelRole.FORECAST, ("time_series",), ("multi_scale_hierarchical_forecasting",), ("point-in-time windows and scale-aware walk-forward evaluation",), 1),
     ArchitectureSpec("deeplob", "DeepLOB (CNN-LSTM)", "lob_microstructure", ModelRole.CLASSIFICATION, ("level2_order_book", "order_flow_sequence"), ("order_book_imbalance_and_short_horizon_midprice_classification",), ("requires timestamped L2/L3 snapshots, event sequencing, queue-aware costs and venue-specific data",), 2),
@@ -224,6 +228,7 @@ _ARCHITECTURES = _ARCHITECTURES + _QUANT_SPECIALISTS
 ARCHITECTURE_ALIASES: Mapping[str, str] = MappingProxyType({
     "feedforward_neural_network": "mlp", "convolutional_neural_network": "cnn",
     "long_short_term_memory": "lstm", "gated_recurrent_unit": "gru",
+    "long_gru": "gru", "qnn": "quantum_hybrid", "quantum_neural_network": "quantum_hybrid",
     "bidirectional_gru": "bidirectional_gru", "wave_net": "wavenet",
     "bert_family": "bert", "text_to_text_transformer": "t5",
     "self_organizing_map": "som", "graph_attention_network": "gat",
@@ -272,6 +277,10 @@ class NeuralModelRegistry:
         "challenger_of", "shares_encoder_with", "feeds_features_to",
     })
 
+    # These edges represent a deliberate computation/training dependency.
+    # Comparisons and challenger relations are informational, not schedules.
+    DEPENDENCY_RELATIONS = frozenset({"ensemble_member","feeds_features_to","teacher_for","distills_to"})
+
     def __init__(self) -> None:
         self._models: dict[str, ModelCard] = {}
         self._links: set[ModelLink] = set()
@@ -296,8 +305,43 @@ class NeuralModelRegistry:
         if relation not in self.ALLOWED_RELATIONS:
             raise ValueError("unsupported model relationship")
         link = ModelLink(source_model_id, target_model_id, relation)
+        if relation in self.DEPENDENCY_RELATIONS:
+            # Validate before mutation, including mixed dependency edge kinds.
+            self._dependency_order(self._links | {link})
         self._links.add(link)
         return link
+
+    def _dependency_order(self, links, targets=None):
+        nodes=set(self._models)
+        incoming={n:set() for n in nodes}
+        for link in links:
+            if link.relation in self.DEPENDENCY_RELATIONS:
+                incoming[link.target_model_id].add(link.source_model_id)
+        if targets is not None:
+            keep=set(targets)
+            if not keep<=nodes:raise ValueError("unknown dependency target")
+            pending=list(keep)
+            while pending:
+                for parent in incoming[pending.pop()]-keep:
+                    keep.add(parent);pending.append(parent)
+            nodes=keep
+        indegree={n:incoming[n]&nodes for n in nodes}
+        order=[]
+        while indegree:
+            ready=sorted(n for n,deps in indegree.items() if not deps)
+            if not ready:raise ValueError("model dependency cycle")
+            order.append(tuple(ready))
+            for n in ready:del indegree[n]
+            for deps in indegree.values():deps.difference_update(ready)
+        return tuple(order)
+
+    def dependency_plan(self, targets=None):
+        """Topological parallelizable layers. No scheduling or execution authority.
+
+        Shared inputs can still make independent nodes statistically correlated.
+        """
+        if isinstance(targets,str):targets=(targets,)
+        return self._dependency_order(self._links,targets)
 
     def links(self, model_id: str | None = None) -> tuple[ModelLink, ...]:
         values = self._links

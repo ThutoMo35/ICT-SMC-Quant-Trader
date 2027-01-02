@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from 'react'
+import { traceEventKey, traceIdsForRoster } from '../lib/trace-event.mjs'
+import { BRAIN_NAME, NETWORK_NAME } from '../lib/branding'
+import { createAnchoredFlock, advanceAnchoredFlock } from '../lib/anchored-flock.mjs'
 
 // Apex's reasoning web — the lean-orchestrator brain. Two modes:
 //   mode="full"  → the whole circuit-brain constellation (front / overview). Orbit rings + PCB
@@ -50,12 +53,7 @@ const META = {}; ROSTER.forEach((r) => { META[r[0]] = { label: r[1], col: COL[r[
 
 const LEVEL = { standby: 0.32, listening: 0.6, processing: 0.85, reasoning: 0.95, speaking: 0.78 }
 
-function nodeIdFromHelper(h) {
-  const s = String(h || '').replace(/^(ask_|call_|run_|fetch_|get_|delegate_to_|delegate_)/, '')
-  return ({ create_visual: 'design', render_visual: 'design', visual: 'design' })[s] || s   // a visual lights Design
-}
-
-export default function ReasoningWeb({ state = 'standby', trace = null, mode = 'full', coreless = false, onSelect = null, light = false, roster = null, anchor = null, viewBox = null, traces = true }) {
+export default function ReasoningWeb({ state = 'standby', trace = null, mode = 'full', coreless = false, motionEnabled = false, onSelect = null, light = false, roster = null, anchor = null, viewBox = null, traces = true }) {
   const svgRef = useRef(null)
   const apiRef = useRef(null)
   const stateRef = useRef(state)
@@ -68,6 +66,37 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
     const AX = anchor ? anchor[0] : AX_DEFAULT
     const AY = anchor ? anchor[1] : AY_DEFAULT
     const NODES = roster || ROSTER
+    let running = false
+    let latestIds = []
+    let pointer = null, flock = [], flockStart = [], flockElements = []
+    const pointerHost=svg.closest('.network')||svg.parentElement
+    const movePointer=e=>{
+      if(!running||mode!=='full')return
+      const matrix=svg.getScreenCTM()
+      if(!matrix)return
+      const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY
+      const q=p.matrixTransform(matrix.inverse())
+      if(Number.isFinite(q.x)&&Number.isFinite(q.y))pointer={x:q.x,y:q.y}
+    }
+    const leavePointer=()=>{pointer=null}
+    pointerHost?.addEventListener('pointermove',movePointer,{passive:true})
+    pointerHost?.addEventListener('pointerleave',leavePointer)
+    pointerHost?.addEventListener('pointercancel',leavePointer)
+    const paintFlock=(next)=>{
+      next.forEach((a,i)=>{
+        const label=`translate(${a.x.toFixed(3)} ${a.y.toFixed(3)})`
+        if(flockElements[i].getAttribute('transform')!==label)flockElements[i].setAttribute('transform',label)
+      })
+      flock=next
+    }
+    let resetTrace = () => {}
+    let markStatic = () => {}
+    const timers = new Set()
+    const schedule = (fn, delay) => {
+      const id = setTimeout(() => { timers.delete(id); fn() }, delay)
+      timers.add(id)
+      return id
+    }
     // Day-mode palette (P5) — every structural color routes through P so the web is legible on the
     // light paper bg (labels were white-on-light = invisible). Remounted via key={theme} upstream.
     const P = light ? {
@@ -84,8 +113,9 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
     const mk = (t, a = {}) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e }
     const defs = mk('defs')
     defs.innerHTML = '<filter id="rw-glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="rw-soft" x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="9"/></filter><filter id="rw-line" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
+    const flockG=mk('g',{'data-flock':'','data-flock-state':'anchored','aria-hidden':'true','pointer-events':'none'})
     const ringsG = mk('g'), pcbG = mk('g'), fillG = mk('g'), meshG = mk('g'), spokesG = mk('g'), pulsesG = mk('g'), nodesG = mk('g'), coreG = mk('g')
-    svg.append(defs, pcbG, ringsG, fillG, meshG, spokesG, pulsesG, nodesG, coreG)
+    svg.append(defs, pcbG, ringsG, fillG, meshG, spokesG, flockG, pulsesG, nodesG, coreG)
     // Soft glow on the connective tissue (lines/traces) so the whole web shimmers (ref look). Text
     // labels live in nodesG (unfiltered) so they stay crisp.
     // Dark mode: glow the connective tissue (the shimmer look). Light mode: NO blur — crisp thin
@@ -113,7 +143,7 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
       gold = mk('circle', { cx: AX, cy: AY, r: 11, fill: '#ffcf6b', filter: 'url(#rw-glow)' })
       hot = mk('circle', { cx: AX, cy: AY, r: 4, fill: '#ffffff', filter: 'url(#rw-glow)' })
       const lab = mk('text', { x: AX, y: AY + 34, 'text-anchor': 'middle', 'font-size': 12, 'font-family': 'inherit', fill: '#ffcf6b' })
-      lab.textContent = 'Apex'
+      lab.textContent = BRAIN_NAME
       coreG.append(halo, ring, gold, hot, lab)
     }
 
@@ -198,17 +228,28 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
         t.addEventListener('click', select)
         nodesG.append(hit)
       })
+      resetTrace = () => pts.forEach(n => {
+        n.spoke.setAttribute('stroke', P.spoke); n.spoke.setAttribute('stroke-width', 1)
+        n.spoke.setAttribute('opacity', n.live ? 0.78 : 0.4)
+        n.circ.removeAttribute('filter'); n.circ.setAttribute('r', n.live ? n.r : 5.5)
+        n.circ.setAttribute('stroke-width', n.live ? 2 : 1.3); n.circ.setAttribute('opacity', n.live ? 1 : 0.6)
+        n.halo.setAttribute('r', n.haloR); n.halo.setAttribute('opacity', n.live ? 0.34 : 0.2)
+      })
+      markStatic = (ids) => {
+        resetTrace()
+        ids.forEach(id => { const n = map[id]; if (n) { n.spoke.setAttribute('stroke', P.spokeHot); n.spoke.setAttribute('stroke-width', 1.6) } })
+      }
       fire = (ids) => {
         ids.forEach((id, k) => {
           const n = map[id]; if (!n) return
-          setTimeout(() => {
+          schedule(() => {
             n.spoke.setAttribute('stroke', P.spokeHot); n.spoke.setAttribute('stroke-width', 1.6)
             n.spoke.setAttribute('opacity', 0.7)
             n._until = performance.now() + 1150
-            const stream = () => { if (performance.now() < n._until) { spawn(n.spoke, false); setTimeout(stream, 105) } }
+            const stream = () => { if (running && performance.now() < n._until) { spawn(n.spoke, false); schedule(stream, 105) } }
             stream()
-            setTimeout(() => { n.circ.setAttribute('filter', 'url(#rw-glow)'); n.circ.setAttribute('r', (n.live ? n.r : 5.5) + 3); n.circ.setAttribute('stroke-width', n.live ? 3 : 2); n.circ.setAttribute('opacity', 1) }, 560)
-            setTimeout(() => {
+            schedule(() => { n.circ.setAttribute('filter', 'url(#rw-glow)'); n.circ.setAttribute('r', (n.live ? n.r : 5.5) + 3); n.circ.setAttribute('stroke-width', n.live ? 3 : 2); n.circ.setAttribute('opacity', 1) }, 560)
+            schedule(() => {
               n.spoke.setAttribute('stroke', P.spoke); n.spoke.setAttribute('stroke-width', 1)
               n.spoke.setAttribute('opacity', n.live ? 0.78 : 0.4)
               n.circ.removeAttribute('filter'); n.circ.setAttribute('r', n.live ? n.r : 5.5); n.circ.setAttribute('stroke-width', n.live ? 2 : 1.3); n.circ.setAttribute('opacity', n.live ? 1 : 0.6)
@@ -226,10 +267,19 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
             stroke: P.link, 'stroke-width': 1.3, opacity: 0,   // solid agent↔agent link (no dashes)
           })
           pulsesG.append(ln)
-          setTimeout(() => ln.setAttribute('opacity', 0.6), 560)
-          setTimeout(() => ln.remove(), 2400)
+          schedule(() => ln.setAttribute('opacity', 0.6), 560)
+          schedule(() => ln.remove(), 2400)
         }
       }
+      // Decorative flock groups orbit near fixed semantic anchors; their
+      // location never represents a prediction, action, or additional agent.
+      flockStart=createAnchoredFlock(pts,AX,AY)
+      flockElements=flockStart.map((_,i)=>{
+        const e=mk('g',{'data-flock-agent':String(i),'aria-hidden':'true','pointer-events':'none'})
+        e.append(mk('circle',{r:2.2,fill:P.mote,opacity:.58}),mk('circle',{r:4.2,fill:'none',stroke:P.mote,'stroke-width':.6,opacity:.23}))
+        flockG.append(e);return e
+      })
+      paintFlock(flockStart)
       allNodes = pts
       apiRef.current = { fire, liveNodes: pts.filter((p) => p.live), allSpokes: pts.map((p) => p.spoke) }
     } else {
@@ -244,9 +294,9 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
         const sp = mk('path', { d: `M${AX} ${AY} Q${cpx} ${cpy} ${nx} ${ny}`, fill: 'none', stroke: info.col, 'stroke-width': 1.6, opacity: 0 })
         spokesG.append(sp); store.push(sp); sp.style.transition = 'opacity .3s'; requestAnimationFrame(() => sp.setAttribute('opacity', 0.5))
         const until = performance.now() + 1100
-        const stream = () => { if (performance.now() < until) { spawn(sp, false); setTimeout(stream, 105) } }
+        const stream = () => { if (running && performance.now() < until) { spawn(sp, false); schedule(stream, 105) } }
         stream()
-        setTimeout(() => {
+        schedule(() => {
           const g = mk('circle', { cx: nx, cy: ny, r: 0, fill: info.col, filter: 'url(#rw-glow)' }); nodesG.append(g); store.push(g)
           g.style.transition = 'r .3s'; requestAnimationFrame(() => g.setAttribute('r', 6.5))
           const ux = (nx - AX) / R, uy = (ny - AY) / R
@@ -259,18 +309,20 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
         bloomEls.forEach((e) => e.remove()); bloomEls.length = 0
         const c = ids.length, layouts = { 1: [-48], 2: [-74, -20], 3: [-118, -62, -8] }
         const angs = layouts[c] || ids.map((_, j) => -90 + (j - (c - 1) / 2) * 46)
-        ids.forEach((id, k) => setTimeout(() => bloomOne(id, angs[k], bloomEls), k * 200))
-        fadeT = setTimeout(() => {
+        ids.forEach((id, k) => schedule(() => bloomOne(id, angs[k], bloomEls), k * 200))
+        fadeT = schedule(() => {
           bloomEls.forEach((e) => { e.style.transition = 'opacity .6s'; e.setAttribute('opacity', 0) })
-          setTimeout(() => { bloomEls.forEach((e) => e.remove()); bloomEls.length = 0 }, 650)
+          schedule(() => { bloomEls.forEach((e) => e.remove()); bloomEls.length = 0 }, 650)
         }, c * 200 + 2600)
       }
       apiRef.current = { fire, liveNodes: [] }
     }
 
-    let raf = 0, last = performance.now(), phase = 0, nextAmbient = last + 1200
+    let raf = 0, last = performance.now(), phase = 0
     const loop = (t) => {
-      const dt = Math.min(0.05, (t - last) / 1000); last = t
+      if (!running) return
+      const elapsed = Math.max(0, (t - last) / 1000); last = t
+      const dt = Math.min(0.05, elapsed)
       const lvl = LEVEL[stateRef.current] ?? 0.4
       const awake = stateRef.current !== 'standby'
       // One phase clock that runs FASTER when Apex is awake — drives all the glow/pulsing, so the
@@ -290,14 +342,18 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
         n.halo.setAttribute('opacity', (n.live ? 0.16 : 0.09) + (n.live ? 0.30 : 0.18) * kk)
         n.halo.setAttribute('r', n.haloR + 2 * kk)
       }
-      // Ambient "thinking" — a constant gentle drift of faint motes from the core out to ALL parts.
-      // Denser + faster when Apex is awake (two at a time), so the whole web feels alive.
-      if (mode === 'full' && t > nextAmbient && live.length < (awake ? 18 : 8)) {
-        const sp = apiRef.current.allSpokes
-        if (sp.length) { spawn(sp[(Math.random() * sp.length) | 0], true); if (awake && Math.random() < 0.6) spawn(sp[(Math.random() * sp.length) | 0], true) }
-        const base = 470 - 330 * lvl
-        nextAmbient = t + base * (0.5 + Math.random() * 0.7)
+      // Reuse the existing frame loop. Replace random ambient spoke
+      // particles with bounded anchored decoration. Actual receipt-driven
+      // trace particles remain separate and are never spawned by the cursor.
+      if(mode==='full'&&flock.length&&(awake||pointer||flock.some((a,i)=>a!==flockStart[i]))){
+        const next=advanceAnchoredFlock(flock,elapsed,{pointer,active:awake,phase})
+        // Use the original objects once settled, eliminating idle writes.
+        paintFlock(next.map((a,i)=>a.x===a.homeX&&a.y===a.homeY&&a.vx===0&&a.vy===0?flockStart[i]:a))
       }
+      // Local diagnostic state changes only when engagement/return changes.
+      // Never expose pointer coordinates, market values, or task contents.
+      const flockState=awake?'task_active':pointer?'pointer_active':flock.some((a,i)=>a!==flockStart[i])?'returning':'anchored'
+      if(mode==='full'&&flock.length&&flockG.getAttribute('data-flock-state')!==flockState)flockG.setAttribute('data-flock-state',flockState)
       for (let i = live.length - 1; i >= 0; i--) {
         const p = live[i], pr = (t - p.born) / 620
         if (pr >= 1) { p.el.remove(); live.splice(i, 1); continue }
@@ -307,15 +363,36 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
       }
       raf = requestAnimationFrame(loop)
     }
-    raf = requestAnimationFrame(loop)
-    return () => { cancelAnimationFrame(raf); apiRef.current = null; svg.replaceChildren() }
-  }, [mode, coreless, roster, anchor, viewBox, traces])
+    const stop = () => {
+      running = false; cancelAnimationFrame(raf); raf = 0
+      timers.forEach(clearTimeout); timers.clear(); live.length = 0; pulsesG.replaceChildren()
+      pointer=null;paintFlock(flockStart)
+      flockG.setAttribute('data-flock-state','anchored')
+    }
+    apiRef.current.fire = (ids) => {
+      latestIds = ids
+      if (running) fire(ids)
+      else markStatic(ids)
+    }
+    apiRef.current.setMotion = (enabled) => {
+      if (enabled === running) return
+      if (!enabled) { stop(); markStatic(latestIds); return }
+      resetTrace(); running = true; last = performance.now()
+      raf = requestAnimationFrame(loop)
+    }
+    return () => { stop(); pointerHost?.removeEventListener('pointermove',movePointer);pointerHost?.removeEventListener('pointerleave',leavePointer);pointerHost?.removeEventListener('pointercancel',leavePointer);apiRef.current = null; svg.replaceChildren() }
+  }, [mode, coreless, roster, anchor, viewBox, traces, light])
 
+  // The parent recreates trace objects on status polling. Use the value
+  // identity so identical observations do not re-fire the animation, while
+  // changed helper IDs or a rebuilt graph receive the current observation.
+  useEffect(() => { apiRef.current?.setMotion(motionEnabled) }, [motionEnabled, mode, coreless, roster, anchor, viewBox, traces, light])
+  const traceEvent = traceEventKey(trace)
   useEffect(() => {
-    if (!trace || !apiRef.current) return
-    const ids = (trace.trace || []).map((h) => nodeIdFromHelper(h.helper)).filter((id) => META[id])
-    if (ids.length) apiRef.current.fire(ids)
-  }, [trace?.n])
+    if (!apiRef.current) return
+    const ids = traceEvent ? traceIdsForRoster(traceEvent, roster || ROSTER) : []
+    apiRef.current.fire(ids)
+  }, [traceEvent, roster, mode, coreless, anchor, viewBox, traces, light])
 
   return (
     <>
@@ -323,7 +400,7 @@ export default function ReasoningWeb({ state = 'standby', trace = null, mode = '
       <svg ref={svgRef} width="100%" height="100%" viewBox={viewBox || "0 0 680 480"}
            preserveAspectRatio="xMidYMid meet"
            style={{ fontFamily: 'inherit', pointerEvents: 'none', overflow: 'visible' }}
-           role={onSelect ? "group" : "img"} aria-label="Apex reasoning web" />
+           data-motion-running={String(motionEnabled)} role={onSelect ? "group" : "img"} aria-label={NETWORK_NAME} />
     </>
   )
 }

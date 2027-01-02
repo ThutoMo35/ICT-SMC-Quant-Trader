@@ -34,3 +34,13 @@ def test_limit_quote_side_and_expiry():
     assert simulate_limit([Quote(t+timedelta(seconds=1),.99,1.01)],**kw)[0]=="unresolved"
     assert simulate_limit([Quote(t+timedelta(seconds=2),.99,1)],**kw)==("hypothetical_touch",1)
     assert simulate_limit([Quote(t+timedelta(seconds=3),.99,1)],**kw)[0]=="expired"
+
+
+def test_label_trailing_cannot_arm_before_initial_risk():
+    # Same first completed bar gives only a small favorable move. The
+    # second bar touches the old eager trail, not the initial stop.
+    bars=[bar(1,h=1.008,l=.999,c=1.007),bar(2,o=1.001,h=1.008,l=.997,c=1.006)]
+    result=label(bars,config=TripleBarrierConfig(take_profit_r=5,trailing_distance_r=.2))
+    assert result.outcome=="censored"
+    eager=label(bars,config=TripleBarrierConfig(take_profit_r=5,trailing_distance_r=.2,trailing_activation_r=0,trailing_step_r=0))
+    assert eager.outcome=="stop_loss"

@@ -1,0 +1,449 @@
+{
+  "actual_publication_verified": false,
+  "all_pre_receipt_views_blocked": true,
+  "execution_authorized": false,
+  "instruments": 11,
+  "mode": "observed public source, advisory only",
+  "parquet_test_rows": 53,
+  "protocol": "cftc-positioning-observed-v1",
+  "provider": "CFTC public reporting environment",
+  "read_only": true,
+  "results": [
+    {
+      "actual_publication_at": null,
+      "advisory_only": true,
+      "available_at": "2026-12-31T04:02:36.532519+00:00",
+      "calendar_clearance": false,
+      "categories": {
+        "asset_manager": {
+          "futures_long": 487188,
+          "futures_short": 248216,
+          "net_share": 0.27850558999406794,
+          "oriented_net": 238972,
+          "prior_report_count": 52,
+          "retrospective_percentile": 0.3269230769230769
+        },
+        "leveraged_money": {
+          "futures_long": 115193,
+          "futures_short": 199547,
+          "net_share": -0.09830884178213183,
+          "oriented_net": -84354,
+          "prior_report_count": 52,
+          "retrospective_percentile": 0.0
+        }
+      },
+      "contract_code": "099741",
+      "dataset": "gpe5-46if",
+      "evidence_type": "local_retrieval_unattested",
+      "execution_authorized": false,
+      "instrument": "EURUSD",
+      "listed_futures_proxy": true,
+      "open_interest": 858051,
+      "orientation": 1,
+      "provider": "cftc_futures_only",
+      "raw_sha256": "9f78d28609f9c7a7a67658c81f6a88d6329e0aa75545da19c15596973af80845",
+      "receipt_sha256": "983e4a66287383bdc2785ceaf9c0e18b5d7d0101a4925949a6948c6da6815e5c",
+      "report_date": "2026-12-28",
+      "retrospective_history_only": true,
+      "row_count": 53,
+      "scheduled_release_at": "2026-12-30T20:30:00+00:00",
+      "spot_order_flow": false,
+      "status": "advisory_positioning"
+    },
+    {
+      "actual_publication_at": null,
+      "advisory_only": true,
+      "available_at": "2026-12-31T04:02:38.548484+00:00",
+      "calendar_clearance": false,
+      "categories": {
+        "asset_manager": {
+          "futures_long": 75043,
+          "futures_short": 98560,
+          "net_share": -0.09462629514133387,
+          "oriented_net": -23517,
+          "prior_report_count": 52,
+          "retrospective_percentile": 1.0
+        },
+        "leveraged_money": {
+          "futures_long": 49896,
+          "futures_short": 54243,
+          "net_share": -0.017491198068604767,
+          "oriented_net": -4347,
+          "prior_report_count": 52,
+          "retrospective_percentile": 0.019230769230769232
+        }
+      },
+      "contract_code": "096742",
+      "dataset": "gpe5-46if",
+      "evidence_type": "local_retrieval_unattested",
+      "execution_authorized": false,
+      "instrument": "GBPUSD",
+      "listed_futures_proxy": true,
+      "open_interest": 248525,
+      "orientation": 1,
+      "provider": "cftc_futures_only",
+      "raw_sha256": "f8cb759e5085d80112fc4d10abd62d8a9e7cefe168df6a066568c6b1a0f8436f",
+      "receipt_sha256": "844051b43f56a6cf5d391bea7fdc349c850e8817a045c46ed4a5fcad03943a80",
+      "report_date": "2026-12-28",
+      "retrospective_history_only": true,
+      "row_count": 53,
+      "scheduled_release_at": "2026-12-30T20:30:00+00:00",
+      "spot_order_flow": false,
+      "status": "advisory_positioning"
+    },
+    {
+      "actual_publication_at": null,
+      "advisory_only": true,
+      "available_at": "2026-12-31T04:02:40.968602+00:00",
+      "calendar_clearance": false,
+      "categories": {
+        "asset_manager": {
+          "futures_long": 81636,
+          "futures_short": 110965,
+          "net_share": 0.07878209949500375,
+          "oriented_net": 29329,
+          "prior_report_count": 52,
+          "retrospective_percentile": 0.75
+        },
+        "leveraged_money": {
+          "futures_long": 76495,
+          "futures_short": 117094,
+          "net_share": 0.10905501235629096,
+          "oriented_net": 40599,
+          "prior_report_count": 52,
+          "retrospective_percentile": 0.38461538461538464
+        }
+      },
+      "contract_code": "097741",
+      "dataset": "gpe5-46if",
+      "evidence_type": "local_retrieval_unattested",
+      "execution_authorized": false,
+      "instrument": "USDJPY",
+      "listed_futures_proxy": true,
+      "open_interest": 372280,
+      "orientation": -1,
+      "provider": "cftc_futures_only",
+      "raw_sha256": "34355b43af3aa30dd2b864286753fae2675ed004b49a4504db32f4101120e2d1",
+      "receipt_sha256": "460769006175720dae477538dd6fcac6133f57b841b46b6f5b2d29333415c4d2",
+      "report_date": "2026-12-28",
+      "retrospective_history_only": true,
+      "row_count": 53,
+      "scheduled_release_at": "2026-12-30T20:30:00+00:00",
+      "spot_order_flow": false,
+      "status": "advisory_positioning"
+    },
+    {
+      "actual_publication_at": null,
+      "advisory_only": true,
+      "available_at": "2026-12-31T04:02:43.101222+00:00",
+      "calendar_clearance": false,
+      "categories": {
+        "asset_manager": {
+          "futures_long": 41489,
+          "futures_short": 140136,
+          "net_share": 0.30670766590389015,
+          "oriented_net": 98647,
+          "prior_report_count": 52,
+          "retrospective_percentile": 0.9807692307692307
+        },
+        "leveraged_money": {
+          "futures_long": 53299,
+          "futures_short": 111519,
+          "net_share": 0.18101432693264352,
+          "oriented_net": 58220,
+          "prior_report_count": 52,
+          "retrospective_percentile": 0.3269230769230769
+        }
+      },
+      "contract_code": "090741",
+      "dataset": "gpe5-46if",
+      "evidence_type": "local_retrieval_unattested",
+      "execution_authorized": false,
+      "instrument": "USDCAD",
+      "listed_futures_proxy": true,
+      "open_interest": 321632,
+      "orientation": -1,
+      "provider": "cftc_futures_only",
+      "raw_sha256": "c210e516591255ad7dacb76b24e72e3eeb2b38c1e909d4c83a15b775e0c1506d",
+      "receipt_sha256": "ac188553950a625e454a99fee5581f591d46637555bfae716886c503491ca712",
+      "report_date": "2026-12-28",
+      "retrospective_history_only": true,
+      "row_count": 53,
+      "scheduled_release_at": "2026-12-30T20:30:00+00:00",
+      "spot_order_flow": false,
+      "status": "advisory_positioning"
+    },
+    {
+      "actual_publication_at": null,
+      "advisory_only": true,
+      "available_at": "2026-12-31T04:02:45.244562+00:00",
+      "calendar_clearance": false,
+      "categories": {
+        "asset_manager": {
+          "futures_long": 6592,
+          "futures_short": 32723,
+          "net_share": 0.2655022810172626,
+          "oriented_net": 26131,
+          "prior_report_count": 52,
+          "retrospective_percentile": 0.28846153846153844
+        },
+        "leveraged_money": {
+          "futures_long": 6289,
+          "futures_short": 21426,
+          "net_share": 0.15379847796710053,
+          "oriented_net": 15137,
+          "prior_report_count": 52,
+          "retrospective_percentile": 0.9807692307692307
+        }
+      },
+      "contract_code": "092741",
+      "dataset": "gpe5-46if",
+      "evidence_type": "local_retrieval_unattested",
+      "execution_authorized": false,
+      "instrument": "USDCHF",
+      "listed_futures_proxy": true,
+      "open_interest": 98421,
+      "orientation": -1,
+      "provider": "cftc_futures_only",
+      "raw_sha256": "3af8e552b6f151e500e16ad04ded1b7fb6b7b0ca43dc178b266499027c7e91ce",
+      "receipt_sha256": "f50870820cf096e073f99b949b416a390f5c746951f4408f741d0d6e317465ad",
+      "report_date": "2026-12-28",
+      "retrospective_history_only": true,
+      "row_count": 53,
+      "scheduled_release_at": "2026-12-30T20:30:00+00:00",
+      "spot_order_flow": false,
+      "status": "advisory_positioning"
+    },
+    {
+      "actual_publication_at": null,
+      "advisory_only": true,
+      "available_at": "2026-12-31T04:02:47.208459+00:00",
+      "calendar_clearance": false,
+      "categories": {
+        "asset_manager": {
+          "futures_long": 57506,
+          "futures_short": 141108,
+          "net_share": -0.28243632665885143,
+          "oriented_net": -83602,
+          "prior_report_count": 52,
+          "retrospective_percentile": 0.15384615384615385
+        },
+        "leveraged_money": {
+          "futures_long": 67762,
+          "futures_short": 45148,
+          "net_share": 0.07639787434586812,
+          "oriented_net": 22614,
+          "prior_report_count": 52,
+          "retrospective_percentile": 0.11538461538461539
+        }
+      },
+      "contract_code": "232741",
+      "dataset": "gpe5-46if",
+      "evidence_type": "local_retrieval_unattested",
+      "execution_authorized": false,
+      "instrument": "AUDUSD",
+      "listed_futures_proxy": true,
+      "open_interest": 296003,
+      "orientation": 1,
+      "provider": "cftc_futures_only",
+      "raw_sha256": "bfcedcd6af5ee070df74cc7461d11aba8e0cdfb286fe86df11ec497d61fee5eb",
+      "receipt_sha256": "60174efb9c096e223e58bd10ca5580bb7a1934f9ff6a206a8773a738ec459e6c",
+      "report_date": "2026-12-28",
+      "retrospective_history_only": true,
+      "row_count": 53,
+      "scheduled_release_at": "2026-12-30T20:30:00+00:00",
+      "spot_order_flow": false,
+      "status": "advisory_positioning"
+    },
+    {
+      "actual_publication_at": null,
+      "advisory_only": true,
+      "available_at": "2026-12-31T04:02:49.476464+00:00",
+      "calendar_clearance": false,
+      "categories": {
+        "asset_manager": {
+          "futures_long": 16547,
+          "futures_short": 56557,
+          "net_share": -0.2980971255718309,
+          "oriented_net": -40010,
+          "prior_report_count": 52,
+          "retrospective_percentile": 0.7115384615384616
+        },
+        "leveraged_money": {
+          "futures_long": 16724,
+          "futures_short": 33478,
+          "net_share": -0.12482677435217333,
+          "oriented_net": -16754,
+          "prior_report_count": 52,
+          "retrospective_percentile": 0.7692307692307693
+        }
+      },
+      "contract_code": "112741",
+      "dataset": "gpe5-46if",
+      "evidence_type": "local_retrieval_unattested",
+      "execution_authorized": false,
+      "instrument": "NZDUSD",
+      "listed_futures_proxy": true,
+      "open_interest": 134218,
+      "orientation": 1,
+      "provider": "cftc_futures_only",
+      "raw_sha256": "50965c7147757af7c967afb18fef150b10d35f70938286a65d42743bd5e47411",
+      "receipt_sha256": "f6d26312cd12c723eb1403fbe8677e477c30ef343013f2ff21d524ab52c9a404",
+      "report_date": "2026-12-28",
+      "retrospective_history_only": true,
+      "row_count": 53,
+      "scheduled_release_at": "2026-12-30T20:30:00+00:00",
+      "spot_order_flow": false,
+      "status": "advisory_positioning"
+    },
+    {
+      "actual_publication_at": null,
+      "advisory_only": true,
+      "available_at": "2026-12-31T04:02:52.517062+00:00",
+      "calendar_clearance": false,
+      "categories": {
+        "managed_money": {
+          "futures_long": 127759,
+          "futures_short": 23286,
+          "net_share": 0.2822259742013912,
+          "oriented_net": 104473,
+          "prior_report_count": 52,
+          "retrospective_percentile": 0.5961538461538461
+        }
+      },
+      "contract_code": "088691",
+      "dataset": "72hh-3qpy",
+      "evidence_type": "local_retrieval_unattested",
+      "execution_authorized": false,
+      "instrument": "XAUUSD",
+      "listed_futures_proxy": true,
+      "open_interest": 370175,
+      "orientation": 1,
+      "provider": "cftc_futures_only",
+      "raw_sha256": "344955fd6bfd81462962eaefaa79f7be174b645e3e0e092276a229253a4018e6",
+      "receipt_sha256": "9f42074f227eb4201f0a9a40ec1036181fde583e22f9b2d265af4ce3f7ab09d1",
+      "report_date": "2026-12-28",
+      "retrospective_history_only": true,
+      "row_count": 53,
+      "scheduled_release_at": "2026-12-30T20:30:00+00:00",
+      "spot_order_flow": false,
+      "status": "advisory_positioning"
+    },
+    {
+      "actual_publication_at": null,
+      "advisory_only": true,
+      "available_at": "2026-12-31T04:02:54.656284+00:00",
+      "calendar_clearance": false,
+      "categories": {
+        "managed_money": {
+          "futures_long": 144387,
+          "futures_short": 145240,
+          "net_share": -0.0004635549611521379,
+          "oriented_net": -853,
+          "prior_report_count": 52,
+          "retrospective_percentile": 0.038461538461538464
+        }
+      },
+      "contract_code": "067651",
+      "dataset": "72hh-3qpy",
+      "evidence_type": "local_retrieval_unattested",
+      "execution_authorized": false,
+      "instrument": "USOIL",
+      "listed_futures_proxy": true,
+      "open_interest": 1840127,
+      "orientation": 1,
+      "provider": "cftc_futures_only",
+      "raw_sha256": "f224348e57ac766a2c400887085a52700b04c2aebb2bb7fc246d93f2015b3df7",
+      "receipt_sha256": "2f2c7e311cd44280c43bbaf4c6018386282fc3a3ae9c91a10d8be1880b392b55",
+      "report_date": "2026-12-28",
+      "retrospective_history_only": true,
+      "row_count": 53,
+      "scheduled_release_at": "2026-12-30T20:30:00+00:00",
+      "spot_order_flow": false,
+      "status": "advisory_positioning"
+    },
+    {
+      "actual_publication_at": null,
+      "advisory_only": true,
+      "available_at": "2026-12-31T04:02:57.156407+00:00",
+      "calendar_clearance": false,
+      "categories": {
+        "asset_manager": {
+          "futures_long": 106334,
+          "futures_short": 32568,
+          "net_share": 0.28358558967241915,
+          "oriented_net": 73766,
+          "prior_report_count": 52,
+          "retrospective_percentile": 0.7884615384615384
+        },
+        "leveraged_money": {
+          "futures_long": 48710,
+          "futures_short": 58201,
+          "net_share": -0.036487146267669794,
+          "oriented_net": -9491,
+          "prior_report_count": 52,
+          "retrospective_percentile": 0.7884615384615384
+        }
+      },
+      "contract_code": "209742",
+      "dataset": "gpe5-46if",
+      "evidence_type": "local_retrieval_unattested",
+      "execution_authorized": false,
+      "instrument": "NAS100",
+      "listed_futures_proxy": true,
+      "open_interest": 260119,
+      "orientation": 1,
+      "provider": "cftc_futures_only",
+      "raw_sha256": "924a5295049d1cdaaa2780b5c7fdeb1edc7ff16503097df653bffa0c15172f5f",
+      "receipt_sha256": "c0475fdf84358dc79a5c24f76183f00745aa144e8649437686baa2f15a716150",
+      "report_date": "2026-12-28",
+      "retrospective_history_only": true,
+      "row_count": 53,
+      "scheduled_release_at": "2026-12-30T20:30:00+00:00",
+      "spot_order_flow": false,
+      "status": "advisory_positioning"
+    },
+    {
+      "actual_publication_at": null,
+      "advisory_only": true,
+      "available_at": "2026-12-31T04:02:59.148144+00:00",
+      "calendar_clearance": false,
+      "categories": {
+        "asset_manager": {
+          "futures_long": 4250,
+          "futures_short": 3012,
+          "net_share": 0.07546939770787613,
+          "oriented_net": 1238,
+          "prior_report_count": 52,
+          "retrospective_percentile": 0.038461538461538464
+        },
+        "leveraged_money": {
+          "futures_long": 4358,
+          "futures_short": 9203,
+          "net_share": -0.2953547915142648,
+          "oriented_net": -4845,
+          "prior_report_count": 52,
+          "retrospective_percentile": 0.7692307692307693
+        }
+      },
+      "contract_code": "133741",
+      "dataset": "gpe5-46if",
+      "evidence_type": "local_retrieval_unattested",
+      "execution_authorized": false,
+      "instrument": "BTCUSDT",
+      "listed_futures_proxy": true,
+      "open_interest": 16404,
+      "orientation": 1,
+      "provider": "cftc_futures_only",
+      "raw_sha256": "7a5f360ecfc82925e09a7392dfb8d4d6dac8b83de16f4a4f514416036ebe95f5",
+      "receipt_sha256": "96f8619c2393cd99232d9b9bf22e84b88ba8fa1f9f913920c98d32192e2f81bc",
+      "report_date": "2026-12-28",
+      "retrospective_history_only": true,
+      "row_count": 53,
+      "scheduled_release_at": "2026-12-30T20:30:00+00:00",
+      "spot_order_flow": false,
+      "status": "advisory_positioning"
+    }
+  ],
+  "rows": 583
+}

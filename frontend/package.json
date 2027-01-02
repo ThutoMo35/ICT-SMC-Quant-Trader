@@ -1,14 +1,15 @@
 {
   "name": "ict-smc-quant-trader-ui",
   "version": "1.0.0",
-  "description": "An animated autonomous-agent orb + reasoning-graph UI. Hand-written SVG/CSS, no 3D libraries.",
+  "description": "ICT-SMC Command Center: quantitative trading intelligence, interactive SVG navigation and optional Three.js decorative motion.",
   "license": "MIT",
   "private": true,
   "scripts": {
     "dev": "next dev -H 127.0.0.1 -p 8766",
     "build": "next build",
     "start": "next start -H 127.0.0.1 -p 8766",
-    "lint": "next lint"
+    "lint": "eslint . --ext .js,.jsx,.ts,.tsx,.mjs --max-warnings 0",
+    "test:contracts": "node --experimental-strip-types --test tests/frontend-contracts-smoke.mjs"
   },
   "dependencies": {
     "@react-three/fiber": "^9.6.1",
@@ -20,6 +21,7 @@
     "three": "^0.184.0"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "3.3.6",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

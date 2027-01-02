@@ -26,17 +26,6 @@ function Waveform({ active, cx, cy, width = 220 }) {
   )
 }
 
-function OrbitDot({ cx, cy, r, angleDeg, size = 4 }) {
-  const rad = (angleDeg * Math.PI) / 180
-  const x = cx + r * Math.cos(rad)
-  const y = cy + r * Math.sin(rad)
-  return (
-    <circle cx={x} cy={y} r={size} fill={GOLD}
-      style={{ filter: `drop-shadow(0 0 ${size * 2}px ${GOLD})` }}
-    />
-  )
-}
-
 // Always-on sound wave rings â€” subtle idle, bright active
 function SoundWaves({ cx, cy, R, active }) {
   const waves = [0, 1, 2, 3]
@@ -114,7 +103,7 @@ export default function ApexOrb({ state = 'idle', onRingClick, variant }) {
         ))}
 
         {/* orbit dots removed â€” they read as stray gold dots floating around the ring in the
-            reasoning-web/command-center look. (Kept OrbitDot defined in case we reintroduce them.) */}
+            reasoning-web/command-center look. */}
 
         {/* crosshair ticks */}
         <line x1={cx} y1={cy-OUTER[4]-10} x2={cx} y2={cy-OUTER[4]+10}

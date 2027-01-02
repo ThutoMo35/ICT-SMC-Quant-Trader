@@ -1,0 +1,147 @@
+{
+  "mode": "development_reference_and_local_readiness_only",
+  "sources": [
+    {
+      "name": "ULTRON JARVIS",
+      "repository": "ThutoMo35/ultron-jarvis",
+      "readme_blob": "3b3a121bd851f6709cef1703ecb506e7f730b7d6",
+      "role": "Existing cognitive bus, coding agent and local system diagnostics",
+      "runtime": "local HTTP; default port 8000"
+    },
+    {
+      "name": "OpenJarvis",
+      "repository": "open-jarvis/OpenJarvis",
+      "readme_blob": "9fd76b85af86a949f85e3f5e29f499967fea8258",
+      "role": "Local code assistant and tool orchestration",
+      "runtime": "jarvis CLI and local model"
+    },
+    {
+      "name": "OpenUltron voice/HUD",
+      "repository": "Open-Ultron/OpenUltron",
+      "readme_blob": "f50b983de9c1bd9af800dbd7713dd78c0fd4b4e3",
+      "role": "Reference for local assistant, voice UI and model fallback",
+      "runtime": "OpenJarvis-based local HTTP; default port 8000"
+    },
+    {
+      "name": "OpenUltron execution-first",
+      "repository": "TerraRoot3/OpenUltron",
+      "readme_blob": "9f1b5ab65b2563bf6f7f7092c449962f1ca666aa",
+      "role": "Reference for scoped execution, MCP, recovery and task receipts",
+      "runtime": "Electron desktop; separately configured"
+    },
+    {
+      "name": "OpenUltron Windows/Android",
+      "repository": "codeWithNitish01/OpenUltron",
+      "readme_blob": "f5c8e40e6416881aa867c75b3d20154eaa4b1130",
+      "role": "Reference for local desktop interaction",
+      "runtime": "Desktop/Android; separately configured"
+    },
+    {
+      "name": "TradingAgents upstream",
+      "repository": "TauricResearch/TradingAgents",
+      "readme_blob": "5c70ad906d45f7ce5bbe8a2a36a5a5c2fcbc3d94",
+      "role": "Independent financial research, macro, quantitative and risk critique",
+      "runtime": "CLI; model provider and data access required"
+    },
+    {
+      "name": "TradingAgents project fork",
+      "repository": "ThutoMo35/ApexPredator",
+      "readme_blob": "def85acbef5601d1a6dbc299b4a4fe3904799d28",
+      "role": "Existing analyst/researcher graph; local Ollama option",
+      "runtime": "tradingagents CLI; separate environment"
+    },
+    {
+      "name": "Agents catalogue",
+      "repository": "wshobson/agents",
+      "readme_blob": "e3f5fd82f013d9971cacf5d43b005aabbaed9b44",
+      "role": "Coding, event sourcing, quantitative risk, testing and security profiles",
+      "runtime": "Reviewed static skills and framework-specific plugins"
+    },
+    {
+      "name": "OpenCode",
+      "repository": "anomalyco/opencode",
+      "readme_blob": "0184babab2f1daa14beeb0f15af1ca3c8534933e",
+      "role": "Read-only planning and controlled code changes",
+      "runtime": "opencode CLI plus model provider"
+    },
+    {
+      "name": "Aider",
+      "repository": "Aider-AI/aider",
+      "readme_blob": "816c876cb67021fa9f8d37267c8e57923eabdb07",
+      "role": "Repository-aware pair programming and focused edits",
+      "runtime": "aider CLI plus model provider"
+    },
+    {
+      "name": "Mini SWE Agent",
+      "repository": "SWE-agent/mini-swe-agent",
+      "readme_blob": "604a823792fd8959a605aa6085e04e16765779e5",
+      "role": "Isolated issue reproduction and patch testing",
+      "runtime": "mini-swe-agent CLI plus model provider"
+    },
+    {
+      "name": "OpenHands",
+      "repository": "OpenHands/OpenHands",
+      "readme_blob": "c07b80b342e6c4ded987658b8215054eb04a4ea7",
+      "role": "Self-hosted engineering automation and review",
+      "runtime": "Agent Canvas or supported worker; separately configured"
+    },
+    {
+      "name": "Continue",
+      "repository": "continuedev/continue",
+      "readme_blob": "66477d92b4cdb8772a74e28852cef31cd37019e4",
+      "role": "VS Code and CLI development assistance",
+      "runtime": "cn CLI or editor extension; model provider required"
+    },
+    {
+      "name": "Claude Skills (official Anthropic)",
+      "repository": "anthropics/skills",
+      "readme_blob": "4171c2c9eba15bf2bdefb496d941ba559368438b",
+      "role": "MCP integration, web testing, skill evaluation, UI design and financial reporting references",
+      "runtime": "Reviewed static Agent Skills; not an authenticated Claude session",
+      "reviewed_skills": [
+        {
+          "path": "skills/mcp-builder/SKILL.md",
+          "blob": "d61a9056202a0f8b2d064c896e62f415c45b1bf1",
+          "role": "Focused typed tools, transport and permission boundaries"
+        },
+        {
+          "path": "skills/webapp-testing/SKILL.md",
+          "blob": "4726215301db64a0cc4d41fc3219c61f37a30f4a",
+          "role": "Real browser testing, rendered-state inspection, server lifecycle"
+        },
+        {
+          "path": "skills/skill-creator/SKILL.md",
+          "blob": "65b3a402dbd09b8e83f9d637c6b553875189085c",
+          "role": "Skill evaluation, baseline comparisons and iteration"
+        },
+        {
+          "path": "skills/frontend-design/SKILL.md",
+          "blob": "a5333457c414d20d625f307df945842c0952ecc3",
+          "role": "Intentional accessible trading workstation design"
+        },
+        {
+          "path": "skills/xlsx/SKILL.md",
+          "blob": "419ecd344b776826107eef93a9727af3772cb755",
+          "role": "Financial workbooks with auditable formulas"
+        },
+        {
+          "path": "skills/pdf/SKILL.md",
+          "blob": "9f606f1cd68dcab9dabb75b548e90c1de028b8a2",
+          "role": "Parse and validate financial reports"
+        },
+        {
+          "path": "skills/docx/SKILL.md",
+          "blob": "a95379e1bb058bbca8c51edbd30de4d31ae4785b",
+          "role": "Produce verified reports"
+        },
+        {
+          "path": "skills/pptx/SKILL.md",
+          "blob": "6857031b6d9942039b9fe1871887910e8f5c5ff5",
+          "role": "Create and validate review presentations"
+        }
+      ]
+    }
+  ],
+  "broker_order_authority": false,
+  "automatic_installation": false
+}

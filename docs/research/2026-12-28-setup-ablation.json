@@ -1,0 +1,170 @@
+{
+  "families": {
+    "all": {
+      "development": {
+        "trades": 726,
+        "mean_net_trade_return": -0.0007455619788614131,
+        "profit_factor": 0.626307892764414,
+        "compounded_return": -0.4244046082670718,
+        "max_closed_trade_drawdown": 0.4374170784634164,
+        "raw_kelly_fraction": -0.21861051955021354
+      },
+      "later_evaluation": {
+        "trades": 350,
+        "mean_net_trade_return": -0.0005166111735075844,
+        "profit_factor": 0.8164669642914095,
+        "compounded_return": -0.17398076467312906,
+        "max_closed_trade_drawdown": 0.1797135324018756,
+        "raw_kelly_fraction": -0.09762278082727494
+      },
+      "fresh_two_day": {
+        "trades": 24,
+        "mean_net_trade_return": -0.0012857510059445503,
+        "profit_factor": 0.47949241187682884,
+        "compounded_return": -0.03068140363098215,
+        "max_closed_trade_drawdown": 0.041691580043239515,
+        "raw_kelly_fraction": -0.36184624631548795
+      }
+    },
+    "bos_continuation": {
+      "development": {
+        "trades": 260,
+        "mean_net_trade_return": -0.00019918189237337015,
+        "profit_factor": 0.901977994114242,
+        "compounded_return": -0.05585305740249513,
+        "max_closed_trade_drawdown": 0.12872687945001676,
+        "raw_kelly_fraction": -0.04221586275711808
+      },
+      "later_evaluation": {
+        "trades": 126,
+        "mean_net_trade_return": -0.0008654243324140511,
+        "profit_factor": 0.7645023573777223,
+        "compounded_return": -0.10818380381270909,
+        "max_closed_trade_drawdown": 0.1610988915735825,
+        "raw_kelly_fraction": -0.12223826987999559
+      },
+      "fresh_two_day": {
+        "trades": 9,
+        "mean_net_trade_return": -0.00034817533757137514,
+        "profit_factor": 0.847004131301431,
+        "compounded_return": -0.0032499395594133285,
+        "max_closed_trade_drawdown": 0.016448725748702167,
+        "raw_kelly_fraction": -0.060210595220076546
+      }
+    },
+    "cisd_displacement_proxy": {
+      "development": {
+        "trades": 462,
+        "mean_net_trade_return": -0.0006403355146445878,
+        "profit_factor": 0.6810414630720439,
+        "compounded_return": -0.2609366746891084,
+        "max_closed_trade_drawdown": 0.26754381887758266,
+        "raw_kelly_fraction": -0.1611817348564893
+      },
+      "later_evaluation": {
+        "trades": 219,
+        "mean_net_trade_return": -0.00025753367639356854,
+        "profit_factor": 0.9149129004963622,
+        "compounded_return": -0.06235543536349819,
+        "max_closed_trade_drawdown": 0.21602836146548607,
+        "raw_kelly_fraction": -0.04119187752735898
+      },
+      "fresh_two_day": {
+        "trades": 16,
+        "mean_net_trade_return": -0.0022746781788184063,
+        "profit_factor": 0.33094092871417347,
+        "compounded_return": -0.03600041961584799,
+        "max_closed_trade_drawdown": 0.04526921243614225,
+        "raw_kelly_fraction": -0.3790663679875018
+      }
+    },
+    "erl_sweep_reversal": {
+      "development": {
+        "trades": 321,
+        "mean_net_trade_return": -0.0005039885762885392,
+        "profit_factor": 0.7701534184385206,
+        "compounded_return": -0.15545343482006957,
+        "max_closed_trade_drawdown": 0.24946835043565796,
+        "raw_kelly_fraction": -0.12458351145097274
+      },
+      "later_evaluation": {
+        "trades": 169,
+        "mean_net_trade_return": -0.0011077665788396926,
+        "profit_factor": 0.6729066552220889,
+        "compounded_return": -0.17571001605831726,
+        "max_closed_trade_drawdown": 0.20878121045368686,
+        "raw_kelly_fraction": -0.2358544267780442
+      },
+      "fresh_two_day": {
+        "trades": 8,
+        "mean_net_trade_return": 0.0009548451816058473,
+        "profit_factor": 2.115202244136139,
+        "compounded_return": 0.007628106413526625,
+        "max_closed_trade_drawdown": 0.006836985036513445,
+        "raw_kelly_fraction": 0.32951998066253296
+      }
+    },
+    "fvg_continuation": {
+      "development": {
+        "trades": 564,
+        "mean_net_trade_return": -0.0006536944319606681,
+        "profit_factor": 0.6675093197769132,
+        "compounded_return": -0.3141660188546035,
+        "max_closed_trade_drawdown": 0.32295961667718387,
+        "raw_kelly_fraction": -0.1960631668714074
+      },
+      "later_evaluation": {
+        "trades": 260,
+        "mean_net_trade_return": 0.0003474467418401662,
+        "profit_factor": 1.14462120820255,
+        "compounded_return": 0.08653519172211199,
+        "max_closed_trade_drawdown": 0.09006910032203298,
+        "raw_kelly_fraction": 0.061230441943915304
+      },
+      "fresh_two_day": {
+        "trades": 18,
+        "mean_net_trade_return": 0.0002646086200308034,
+        "profit_factor": 1.2594620322139327,
+        "compounded_return": 0.004666264162798361,
+        "max_closed_trade_drawdown": 0.011019211523198515,
+        "raw_kelly_fraction": 0.09156009138206406
+      }
+    },
+    "irl_sweep_reversal": {
+      "development": {
+        "trades": 407,
+        "mean_net_trade_return": -0.0005938284694383712,
+        "profit_factor": 0.6299222296708514,
+        "compounded_return": -0.21730428561175996,
+        "max_closed_trade_drawdown": 0.23210087460296924,
+        "raw_kelly_fraction": -0.21652244074379529
+      },
+      "later_evaluation": {
+        "trades": 200,
+        "mean_net_trade_return": -0.0014245494642052372,
+        "profit_factor": 0.5877673496592949,
+        "compounded_return": -0.2530748876145905,
+        "max_closed_trade_drawdown": 0.25925079735932344,
+        "raw_kelly_fraction": -0.2700210729179988
+      },
+      "fresh_two_day": {
+        "trades": 15,
+        "mean_net_trade_return": -5.020977061607101e-05,
+        "profit_factor": 0.9668263745580667,
+        "compounded_return": -0.0008763880425560755,
+        "max_closed_trade_drawdown": 0.019293814367858198,
+        "raw_kelly_fraction": -0.02058712483330627
+      }
+    }
+  },
+  "bootstrap": {
+    "replications": 2000,
+    "block_days": 7,
+    "seed": 17,
+    "positive_fraction": 0.0,
+    "median_return": -0.5238835867633285,
+    "lower_2_5_pct": -0.6636437181334253,
+    "upper_97_5_pct": -0.33663957724058924,
+    "interpretation": "resampled closed-trade proxy, not forecast or ruin probability"
+  }
+}

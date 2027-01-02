@@ -1,0 +1,262 @@
+{
+  "schema": "spot_sandbox_reset_development_fixture_v1",
+  "evidence": "synthetic only, not actual broker data",
+  "steps": [
+    {
+      "step": "baseline",
+      "projection": {
+        "status": "fixture_baseline_observed",
+        "scope_id": "spot-sandbox-epoch:872e7c9ee653e57c75484d34d9906e56cc95e7f9966183ce58443afdf57552c4",
+        "source": "BINANCE_SPOT_TESTNET_FIXTURE",
+        "product": "spot_testnet",
+        "evidence_mode": "SYNTHETIC_FIXTURE_ONLY",
+        "currency": "USDT",
+        "epochs": [
+          {
+            "epoch_id": "0fd1fc5af494b3385ae9ec29383241aa712c531e6f2738f12b9e9f755d69d34e",
+            "opened_at_utc": "2026-12-31T14:00:00.000000+00:00",
+            "starting_balance": "1000",
+            "last_accepted_balance": "1000",
+            "closed_record_count": 0,
+            "net_pnl": "0",
+            "return_pct": null,
+            "reset_marker_id": null
+          }
+        ],
+        "known_fixture_net_pnl": "0",
+        "uninterrupted_return_pct": null,
+        "continuity_verified_within_fixture": true,
+        "current_epoch_fixture_reconciled": true,
+        "cross_epoch_continuity_verified": false,
+        "unresolved_discontinuity": null,
+        "last_receipt_id": "d8bf981189b393e7d0b41ab8eb5e71444497fb83fc9a39d935d9a72069564f42",
+        "actual_broker_fill_verified": false,
+        "actual_account_reconciled": false,
+        "risk_authorized": false,
+        "execution_authorized": false
+      }
+    },
+    {
+      "step": "closed_loss",
+      "projection": {
+        "status": "fixture_continuity_reconciled",
+        "scope_id": "spot-sandbox-epoch:872e7c9ee653e57c75484d34d9906e56cc95e7f9966183ce58443afdf57552c4",
+        "source": "BINANCE_SPOT_TESTNET_FIXTURE",
+        "product": "spot_testnet",
+        "evidence_mode": "SYNTHETIC_FIXTURE_ONLY",
+        "currency": "USDT",
+        "epochs": [
+          {
+            "epoch_id": "0fd1fc5af494b3385ae9ec29383241aa712c531e6f2738f12b9e9f755d69d34e",
+            "opened_at_utc": "2026-12-31T14:00:00.000000+00:00",
+            "starting_balance": "1000",
+            "last_accepted_balance": "900",
+            "closed_record_count": 1,
+            "net_pnl": "-100",
+            "return_pct": "-10",
+            "reset_marker_id": null
+          }
+        ],
+        "known_fixture_net_pnl": "-100",
+        "uninterrupted_return_pct": "-10",
+        "continuity_verified_within_fixture": true,
+        "current_epoch_fixture_reconciled": true,
+        "cross_epoch_continuity_verified": false,
+        "unresolved_discontinuity": null,
+        "last_receipt_id": "f772a16ca11da20e747b89d5ec1bf25f6768021797d56ecfd7bd3cc5399695c1",
+        "actual_broker_fill_verified": false,
+        "actual_account_reconciled": false,
+        "risk_authorized": false,
+        "execution_authorized": false
+      }
+    },
+    {
+      "step": "unexplained_replenishment",
+      "projection": {
+        "status": "continuity_unknown",
+        "scope_id": "spot-sandbox-epoch:872e7c9ee653e57c75484d34d9906e56cc95e7f9966183ce58443afdf57552c4",
+        "source": "BINANCE_SPOT_TESTNET_FIXTURE",
+        "product": "spot_testnet",
+        "evidence_mode": "SYNTHETIC_FIXTURE_ONLY",
+        "currency": "USDT",
+        "epochs": [
+          {
+            "epoch_id": "0fd1fc5af494b3385ae9ec29383241aa712c531e6f2738f12b9e9f755d69d34e",
+            "opened_at_utc": "2026-12-31T14:00:00.000000+00:00",
+            "starting_balance": "1000",
+            "last_accepted_balance": "900",
+            "closed_record_count": 1,
+            "net_pnl": "-100",
+            "return_pct": "-10",
+            "reset_marker_id": null
+          }
+        ],
+        "known_fixture_net_pnl": "-100",
+        "uninterrupted_return_pct": null,
+        "continuity_verified_within_fixture": false,
+        "current_epoch_fixture_reconciled": false,
+        "cross_epoch_continuity_verified": false,
+        "unresolved_discontinuity": {
+          "receipt_id": "d8c003486403e39dbece16acc6476b18e6b78c66f26fef6ca5f2f3bdc81cda6b",
+          "observed_at_utc": "2026-12-31T14:04:00.000000+00:00",
+          "observed_balance": "1000",
+          "reason": "incomplete_or_changed_history_or_unexplained_balance"
+        },
+        "last_receipt_id": "d8c003486403e39dbece16acc6476b18e6b78c66f26fef6ca5f2f3bdc81cda6b",
+        "actual_broker_fill_verified": false,
+        "actual_account_reconciled": false,
+        "risk_authorized": false,
+        "execution_authorized": false
+      }
+    },
+    {
+      "step": "corroborated_fixture_reset",
+      "projection": {
+        "status": "fixture_reset_epoch_started",
+        "scope_id": "spot-sandbox-epoch:872e7c9ee653e57c75484d34d9906e56cc95e7f9966183ce58443afdf57552c4",
+        "source": "BINANCE_SPOT_TESTNET_FIXTURE",
+        "product": "spot_testnet",
+        "evidence_mode": "SYNTHETIC_FIXTURE_ONLY",
+        "currency": "USDT",
+        "epochs": [
+          {
+            "epoch_id": "0fd1fc5af494b3385ae9ec29383241aa712c531e6f2738f12b9e9f755d69d34e",
+            "opened_at_utc": "2026-12-31T14:00:00.000000+00:00",
+            "starting_balance": "1000",
+            "last_accepted_balance": "900",
+            "closed_record_count": 1,
+            "net_pnl": "-100",
+            "return_pct": "-10",
+            "reset_marker_id": null
+          },
+          {
+            "epoch_id": "71641132ace0547e832e74815ead65967224041b0dc1fb2e792ab1531e49d50b",
+            "opened_at_utc": "2026-12-31T14:05:00.000000+00:00",
+            "starting_balance": "1000",
+            "last_accepted_balance": "1000",
+            "closed_record_count": 0,
+            "net_pnl": "0",
+            "return_pct": null,
+            "reset_marker_id": "fixture-reset-01"
+          }
+        ],
+        "known_fixture_net_pnl": "-100",
+        "uninterrupted_return_pct": null,
+        "continuity_verified_within_fixture": false,
+        "current_epoch_fixture_reconciled": true,
+        "cross_epoch_continuity_verified": false,
+        "unresolved_discontinuity": null,
+        "last_receipt_id": "c42b7681b638c20566ab8103b4e85b3b60ddc44e74aa97a073a03f46f0880427",
+        "actual_broker_fill_verified": false,
+        "actual_account_reconciled": false,
+        "risk_authorized": false,
+        "execution_authorized": false
+      }
+    },
+    {
+      "step": "old_exact_receipt_replayed_idempotently",
+      "projection": {
+        "status": "fixture_reset_epoch_started",
+        "scope_id": "spot-sandbox-epoch:872e7c9ee653e57c75484d34d9906e56cc95e7f9966183ce58443afdf57552c4",
+        "source": "BINANCE_SPOT_TESTNET_FIXTURE",
+        "product": "spot_testnet",
+        "evidence_mode": "SYNTHETIC_FIXTURE_ONLY",
+        "currency": "USDT",
+        "epochs": [
+          {
+            "epoch_id": "0fd1fc5af494b3385ae9ec29383241aa712c531e6f2738f12b9e9f755d69d34e",
+            "opened_at_utc": "2026-12-31T14:00:00.000000+00:00",
+            "starting_balance": "1000",
+            "last_accepted_balance": "900",
+            "closed_record_count": 1,
+            "net_pnl": "-100",
+            "return_pct": "-10",
+            "reset_marker_id": null
+          },
+          {
+            "epoch_id": "71641132ace0547e832e74815ead65967224041b0dc1fb2e792ab1531e49d50b",
+            "opened_at_utc": "2026-12-31T14:05:00.000000+00:00",
+            "starting_balance": "1000",
+            "last_accepted_balance": "1000",
+            "closed_record_count": 0,
+            "net_pnl": "0",
+            "return_pct": null,
+            "reset_marker_id": "fixture-reset-01"
+          }
+        ],
+        "known_fixture_net_pnl": "-100",
+        "uninterrupted_return_pct": null,
+        "continuity_verified_within_fixture": false,
+        "current_epoch_fixture_reconciled": true,
+        "cross_epoch_continuity_verified": false,
+        "unresolved_discontinuity": null,
+        "last_receipt_id": "c42b7681b638c20566ab8103b4e85b3b60ddc44e74aa97a073a03f46f0880427",
+        "actual_broker_fill_verified": false,
+        "actual_account_reconciled": false,
+        "risk_authorized": false,
+        "execution_authorized": false
+      }
+    },
+    {
+      "step": "old_ticket_reused_in_new_epoch_quarantined",
+      "projection": {
+        "status": "continuity_unknown",
+        "scope_id": "spot-sandbox-epoch:872e7c9ee653e57c75484d34d9906e56cc95e7f9966183ce58443afdf57552c4",
+        "source": "BINANCE_SPOT_TESTNET_FIXTURE",
+        "product": "spot_testnet",
+        "evidence_mode": "SYNTHETIC_FIXTURE_ONLY",
+        "currency": "USDT",
+        "epochs": [
+          {
+            "epoch_id": "0fd1fc5af494b3385ae9ec29383241aa712c531e6f2738f12b9e9f755d69d34e",
+            "opened_at_utc": "2026-12-31T14:00:00.000000+00:00",
+            "starting_balance": "1000",
+            "last_accepted_balance": "900",
+            "closed_record_count": 1,
+            "net_pnl": "-100",
+            "return_pct": "-10",
+            "reset_marker_id": null
+          },
+          {
+            "epoch_id": "71641132ace0547e832e74815ead65967224041b0dc1fb2e792ab1531e49d50b",
+            "opened_at_utc": "2026-12-31T14:05:00.000000+00:00",
+            "starting_balance": "1000",
+            "last_accepted_balance": "1000",
+            "closed_record_count": 0,
+            "net_pnl": "0",
+            "return_pct": null,
+            "reset_marker_id": "fixture-reset-01"
+          }
+        ],
+        "known_fixture_net_pnl": "-100",
+        "uninterrupted_return_pct": null,
+        "continuity_verified_within_fixture": false,
+        "current_epoch_fixture_reconciled": false,
+        "cross_epoch_continuity_verified": false,
+        "unresolved_discontinuity": {
+          "receipt_id": "97272c42b18596fc19b38c030824630ea70918232260d41ec1fec5a5c9011836",
+          "observed_at_utc": "2026-12-31T14:06:00.000000+00:00",
+          "observed_balance": "900",
+          "reason": "incomplete_or_changed_history_or_unexplained_balance"
+        },
+        "last_receipt_id": "97272c42b18596fc19b38c030824630ea70918232260d41ec1fec5a5c9011836",
+        "actual_broker_fill_verified": false,
+        "actual_account_reconciled": false,
+        "risk_authorized": false,
+        "execution_authorized": false
+      }
+    }
+  ],
+  "stored_event_count": 5,
+  "receipt_ids": [
+    "d8bf981189b393e7d0b41ab8eb5e71444497fb83fc9a39d935d9a72069564f42",
+    "f772a16ca11da20e747b89d5ec1bf25f6768021797d56ecfd7bd3cc5399695c1",
+    "d8c003486403e39dbece16acc6476b18e6b78c66f26fef6ca5f2f3bdc81cda6b",
+    "c42b7681b638c20566ab8103b4e85b3b60ddc44e74aa97a073a03f46f0880427",
+    "97272c42b18596fc19b38c030824630ea70918232260d41ec1fec5a5c9011836"
+  ],
+  "broker_closed_records": 0,
+  "actual_accounts": 0,
+  "execution_authorized": false,
+  "actual_broker_fill_verified": false
+}

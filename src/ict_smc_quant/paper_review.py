@@ -4,6 +4,26 @@ from math import isfinite
 from .llm_orchestration import Budget, Orchestrator
 
 _REASONS = {
+    "precision_entry_unqualified": "The one-minute trigger did not confirm the proposed direction and higher-timeframe setup.",
+    "macro_calendar_unqualified": "The calendar check could not clear the proposed entry.",
+    "weekday_not_validated": "The strategy lacks qualifying evidence for this instrument and weekday.",
+    "strategy_rule_unqualified": "The selected strategy rule did not confirm the entry.",
+    "pd_array_unqualified": "The entry failed the required premium, discount or retracement check.",
+    "invalid_categorical_uncertainty": "The model outputs or uncertainty limits failed validation.",
+    "entropy_evidence_missing": "At least one forecast lacks the required outcome probabilities.",
+    "high_predictive_entropy": "The combined forecast exceeded the uncertainty limit.",
+    "model_probability_disagreement": "The models disagreed beyond the configured limit.",
+    "nonpositive_outcome_direction": "The combined forecast did not favor a positive net outcome.",
+    "invalid_model_pool_evidence": "The model history or trading cost inputs failed validation.",
+    "spread_forecast_unqualified": "The spread-tail cost forecast was absent, incompatible, stale or could not clear the trading cost hurdle.",
+    "fx_model_review_unqualified": "The model comparison or FX cost review could not clear this entry.",
+    "paper_provenance_unavailable": "The simulator could not verify the evidence for this decision.",
+    "pdca_plan_mismatch": "The evaluation differed from the registered improvement plan.",
+    "footprint_unqualified":"Trade-level footprint is missing, stale, incomplete or has unknown aggressor sides.",
+    "crosscheck_unqualified":"Reference data absent, incompatible or disagreeing at the exact closed-bar timestamp.",
+    "invalid_entry_zone":"No valid directional zone and protective stop.",
+    "session_affinity_unqualified":"No historically qualified strategy/session/instrument cell; entry review blocked.",
+    "top_down_not_aligned": "Higher timeframes and the M15 trigger did not align; entry review blocked.",
     "no_setup": "No current ICT/SMC setup.",
     "direction_conflict": "The scanner did not agree on the proposed side.",
     "duplicate_setup": "This setup was already reserved.",
@@ -16,6 +36,9 @@ _REASONS = {
     "forecast_time_mismatch": "Forecast timing does not match the available bar data.",
     "insufficient_evidence": "The evidence did not clear the review threshold.",
     "reservation_rejected": "The simulation risk or order checks rejected the proposal.",
+    "paper_cycle_persistence_failed":"Decision coverage could not be saved; new simulated intent withdrawn.",
+    "paper_decision_persistence_failed":"Decision evidence could not be saved; new simulated intent withdrawn.",
+    "duplicate_paper_decision":"Previously recorded simulation decision; no new entry.",
     "reserved_in_simulation": "Paper entry reserved. A fill still requires a later quote.",
     "stale_bars": "The latest closed bar is stale.",
     "crash_proxy": "The crash threshold blocked entry.",
@@ -49,6 +72,9 @@ def explain_decision(result, *, model=None):
     if type(edge) in (int, float) and isfinite(edge):
         facts["forecast"] = f"Lowest model estimate after costs and uncertainty {edge:.2f} bps."
         refs["forecast"] = ["assessment.conservative_net_bps"]
+    if "session_affinity" in result:
+        facts["session_affinity"]="Exact session-pair qualification: "+result["session_affinity"]["status"]+"."
+        refs["session_affinity"]=["session_affinity.status","session_affinity.bucket"]
     if "case_memory" in result:
         matches = result["case_memory"]
         count = len(matches["observation_ids"])

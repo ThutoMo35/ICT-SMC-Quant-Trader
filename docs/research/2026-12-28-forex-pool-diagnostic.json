@@ -1,0 +1,62 @@
+{
+  "source": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXUSEU&cosd=1999-01-01&coed=2024-12-31",
+  "sha256": "b33169562be4ab18c9c7796b84c7c17caa3ffe0cbf29d1f528169726f3dd6b7c",
+  "observations": 6520,
+  "first_observed": "1999-01-04T00:00:00+00:00",
+  "last_observed": "2024-12-31T00:00:00+00:00",
+  "assumed_release_lag_days": 14,
+  "first_issued": "1999-02-04T00:00:00+00:00",
+  "last_resolved": "2024-12-31T00:00:00+00:00",
+  "result": {
+    "input_models": 120,
+    "resolved_rounds": 450,
+    "execution_authorized": false,
+    "promotion_allowed": false,
+    "status": "advisory_unqualified",
+    "selection_rows": 225,
+    "evaluation_rows": 225,
+    "clusters": 5,
+    "constant_streams": 0,
+    "representatives": [
+      {
+        "model_id": "lag01-sign-1-scale0.25",
+        "version": "fx-proxy-v1",
+        "train_spearman_ic": 0.035215971344289936,
+        "weight": 0.23656015412380527
+      },
+      {
+        "model_id": "lag02-sign+1-scale0.25",
+        "version": "fx-proxy-v1",
+        "train_spearman_ic": 0.014415297092288235,
+        "weight": 0.17736512632043444
+      },
+      {
+        "model_id": "lag03-sign-1-scale0.25",
+        "version": "fx-proxy-v1",
+        "train_spearman_ic": 0.07434155077960387,
+        "weight": 0.2619590790059492
+      },
+      {
+        "model_id": "lag06-sign+1-scale0.25",
+        "version": "fx-proxy-v1",
+        "train_spearman_ic": 0.05369363674673409,
+        "weight": 0.15398867408350358
+      },
+      {
+        "model_id": "lag10-sign+1-scale0.25",
+        "version": "fx-proxy-v1",
+        "train_spearman_ic": 0.06039506953223767,
+        "weight": 0.17012696646630746
+      }
+    ],
+    "prequential_mae_bps": 71.30389357389258,
+    "equal_pool_mae_bps": 68.29796747126711,
+    "weighted_gross_bps": -5.97611407497164,
+    "disagreement_bps": 20.414086876936167,
+    "outside_training_prediction_range": [],
+    "range_check_is_not_feature_drift_detection": true,
+    "independence_not_established": true
+  },
+  "interpretation": "Indicative published FX rate changes; assumed delay, not vintage-verified publication times, bid/ask, returns from executable orders, actual neural nets, or evidence of profit.",
+  "protocol_sha256": "d32a5d1f490eeb7484af605d2f25b461384977750bb6976edadbf28aece63517"
+}

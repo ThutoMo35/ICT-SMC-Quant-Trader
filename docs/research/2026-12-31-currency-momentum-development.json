@@ -1,0 +1,312 @@
+{
+  "catalog_receipt_sha256": "4bb81dd9e8f2343af6b08ba8a65ae3acf89f11fdba03993fe894d0d99212d6d8",
+  "evidence": "previously viewed development period, retrospective indicative reference only",
+  "execution_authorized": false,
+  "full_receipt_sha256": "4d563619a37a403158280867cc30a5a280a414ecb830a965e1d72dd4cf1c09e2",
+  "full_report_sha256": "01a010a95878ff7f366134c385b5fd5544fe4b36034285157a4d7bffa11cb3cf",
+  "plan_sha256": "1b8083e8c7058f2c54ede83d3f3ace13bcb1a36f91ed5fa40669bb5f9285c5ba",
+  "promotion_allowed": false,
+  "retrieved_at": "2026-12-31T09:06:09+00:00",
+  "schema": "currency-momentum-development-summary-v1",
+  "scoped_extraction": "first-column ISO date filter: 1999-01-04..2006-05-19 or 2009-02-02..2018-12-31",
+  "source": {
+    "complete_rows": 4342,
+    "first": "1999-01-04",
+    "last": "2018-12-31",
+    "missing_rows": 169,
+    "publication_vintage_verified": false,
+    "reference_only": true,
+    "scope": [
+      [
+        "1999-01-04",
+        "2006-05-19"
+      ],
+      [
+        "2009-02-02",
+        "2018-12-31"
+      ]
+    ],
+    "source_id": "FRED_H10_INDICATIVE_REFERENCE",
+    "source_sha256": "44da9e0922b8c2440cf080d08faaaefac4652f3cd23a71eaf7c59d10033cccaa",
+    "total_rows": 4511
+  },
+  "source_url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXUSEU,DEXUSUK,DEXUSAL,DEXUSNZ,DEXJPUS,DEXSZUS,DEXCAUS&cosd=1999-01-04&coed=2018-12-31",
+  "summary": {
+    "annualized_metrics": null,
+    "complete": 182,
+    "coverage": 0.994535519125683,
+    "executable_prices_verified": false,
+    "execution_authorized": false,
+    "incomplete": 1,
+    "incomplete_reasons": {
+      "cross_segment_history_excluded": 1
+    },
+    "metrics": {
+      "base": {
+        "fixed_balanced": {
+          "abstained": 0,
+          "active_episodes": 182,
+          "active_win_rate": 0.34065934065934067,
+          "annualized_metrics": null,
+          "cdar_95": 0.5082438139607187,
+          "closed_episode_max_drawdown": 0.5202442404758024,
+          "complete_episodes": 182,
+          "compounded_reference_return": -0.5202442404758024,
+          "execution_authorized": false,
+          "mean_gross_exposure": 0.9162174781857724,
+          "mean_net_bps": -39.86102486318223,
+          "profit_factor": 0.3040132518789865,
+          "profit_factor_status": "FINITE",
+          "total_reference_cost": 0.7073174056195859
+        },
+        "neutral_time_series": {
+          "abstained": 71,
+          "active_episodes": 111,
+          "active_win_rate": 0.2882882882882883,
+          "annualized_metrics": null,
+          "cdar_95": 0.32264306308923507,
+          "closed_episode_max_drawdown": 0.3257803871411879,
+          "complete_episodes": 182,
+          "compounded_reference_return": -0.30630811254755885,
+          "execution_authorized": false,
+          "mean_gross_exposure": 0.513125934407291,
+          "mean_net_bps": -19.86401180177577,
+          "profit_factor": 0.3217922035689057,
+          "profit_factor_status": "FINITE",
+          "total_reference_cost": 0.39554746623242426
+        },
+        "rank_fast": {
+          "abstained": 0,
+          "active_episodes": 182,
+          "active_win_rate": 0.3021978021978022,
+          "annualized_metrics": null,
+          "cdar_95": 0.5076146282674228,
+          "closed_episode_max_drawdown": 0.5234500444263902,
+          "complete_episodes": 182,
+          "compounded_reference_return": -0.5234206913467532,
+          "execution_authorized": false,
+          "mean_gross_exposure": 0.70979105067386,
+          "mean_net_bps": -40.33406284978204,
+          "profit_factor": 0.24400289131255506,
+          "profit_factor_status": "FINITE",
+          "total_reference_cost": 0.5482159820144422
+        },
+        "rank_hybrid": {
+          "abstained": 84,
+          "active_episodes": 98,
+          "active_win_rate": 0.35714285714285715,
+          "annualized_metrics": null,
+          "cdar_95": 0.2570157127987769,
+          "closed_episode_max_drawdown": 0.277063244671147,
+          "complete_episodes": 182,
+          "compounded_reference_return": -0.2732859008116052,
+          "execution_authorized": false,
+          "mean_gross_exposure": 0.39461229590080243,
+          "mean_net_bps": -17.325066469915086,
+          "profit_factor": 0.3588564415342717,
+          "profit_factor_status": "FINITE",
+          "total_reference_cost": 0.3039217833810742
+        },
+        "rank_slow": {
+          "abstained": 0,
+          "active_episodes": 182,
+          "active_win_rate": 0.33516483516483514,
+          "annualized_metrics": null,
+          "cdar_95": 0.41396430579810695,
+          "closed_episode_max_drawdown": 0.43478933081413523,
+          "complete_episodes": 182,
+          "compounded_reference_return": -0.42288883513354014,
+          "execution_authorized": false,
+          "mean_gross_exposure": 0.715302138088308,
+          "mean_net_bps": -29.828548684389386,
+          "profit_factor": 0.3699184599829529,
+          "profit_factor_status": "FINITE",
+          "total_reference_cost": 0.5522439635513113
+        },
+        "reverse_hybrid": {
+          "abstained": 84,
+          "active_episodes": 98,
+          "active_win_rate": 0.35714285714285715,
+          "annualized_metrics": null,
+          "cdar_95": 0.27322505639600536,
+          "closed_episode_max_drawdown": 0.27550504567883366,
+          "complete_episodes": 182,
+          "compounded_reference_return": -0.2565151871253086,
+          "execution_authorized": false,
+          "mean_gross_exposure": 0.39461229590080243,
+          "mean_net_bps": -16.07293170382933,
+          "profit_factor": 0.3983370974629314,
+          "profit_factor_status": "FINITE",
+          "total_reference_cost": 0.3039217833810742
+        }
+      },
+      "stress": {
+        "fixed_balanced": {
+          "abstained": 0,
+          "active_episodes": 182,
+          "active_win_rate": 0.17582417582417584,
+          "annualized_metrics": null,
+          "cdar_95": 0.75480640371103,
+          "closed_episode_max_drawdown": 0.7645189331949559,
+          "complete_episodes": 182,
+          "compounded_reference_return": -0.7645189331949559,
+          "execution_authorized": false,
+          "mean_gross_exposure": 0.9162174781857724,
+          "mean_net_bps": -78.72461857854408,
+          "profit_factor": 0.0928299524054066,
+          "profit_factor_status": "FINITE",
+          "total_reference_cost": 1.4146348112391718
+        },
+        "neutral_time_series": {
+          "abstained": 71,
+          "active_episodes": 111,
+          "active_win_rate": 0.14414414414414414,
+          "annualized_metrics": null,
+          "cdar_95": 0.5294837537798711,
+          "closed_episode_max_drawdown": 0.535151393807023,
+          "complete_episodes": 182,
+          "compounded_reference_return": -0.53392856192438,
+          "execution_authorized": false,
+          "mean_gross_exposure": 0.513125934407291,
+          "mean_net_bps": -41.59738906729359,
+          "profit_factor": 0.10685006988326362,
+          "profit_factor_status": "FINITE",
+          "total_reference_cost": 0.7910949324648486
+        },
+        "rank_fast": {
+          "abstained": 0,
+          "active_episodes": 182,
+          "active_win_rate": 0.17582417582417584,
+          "annualized_metrics": null,
+          "cdar_95": 0.7118025291415498,
+          "closed_episode_max_drawdown": 0.7254388660674911,
+          "complete_episodes": 182,
+          "compounded_reference_return": -0.7254388660674911,
+          "execution_authorized": false,
+          "mean_gross_exposure": 0.70979105067386,
+          "mean_net_bps": -70.45582010332282,
+          "profit_factor": 0.07635432152311031,
+          "profit_factor_status": "FINITE",
+          "total_reference_cost": 1.0964319640288844
+        },
+        "rank_hybrid": {
+          "abstained": 84,
+          "active_episodes": 98,
+          "active_win_rate": 0.20408163265306123,
+          "annualized_metrics": null,
+          "cdar_95": 0.4469730307177026,
+          "closed_episode_max_drawdown": 0.46499799985608814,
+          "complete_episodes": 182,
+          "compounded_reference_return": -0.4645564816715554,
+          "execution_authorized": false,
+          "mean_gross_exposure": 0.39461229590080243,
+          "mean_net_bps": -34.02406555678729,
+          "profit_factor": 0.13429039549340416,
+          "profit_factor_status": "FINITE",
+          "total_reference_cost": 0.6078435667621483
+        },
+        "rank_slow": {
+          "abstained": 0,
+          "active_episodes": 182,
+          "active_win_rate": 0.21978021978021978,
+          "annualized_metrics": null,
+          "cdar_95": 0.6516966968778715,
+          "closed_episode_max_drawdown": 0.6689227392463754,
+          "complete_episodes": 182,
+          "compounded_reference_return": -0.6686495129199901,
+          "execution_authorized": false,
+          "mean_gross_exposure": 0.715302138088308,
+          "mean_net_bps": -60.17162360479111,
+          "profit_factor": 0.12908060298034207,
+          "profit_factor_status": "FINITE",
+          "total_reference_cost": 1.1044879271026227
+        },
+        "reverse_hybrid": {
+          "abstained": 84,
+          "active_episodes": 98,
+          "active_win_rate": 0.22448979591836735,
+          "annualized_metrics": null,
+          "cdar_95": 0.4590567318923309,
+          "closed_episode_max_drawdown": 0.46100641053688185,
+          "complete_episodes": 182,
+          "compounded_reference_return": -0.4521899539402737,
+          "execution_authorized": false,
+          "mean_gross_exposure": 0.39461229590080243,
+          "mean_net_bps": -32.77193079070153,
+          "profit_factor": 0.15977575195678215,
+          "profit_factor_status": "FINITE",
+          "total_reference_cost": 0.6078435667621483
+        }
+      }
+    },
+    "paired": {
+      "contrasts": {
+        "base:neutral_time_series-vs-fixed_balanced": {
+          "lower_bps": 0.42714943104454406,
+          "mean_bps": 19.997013061406456
+        },
+        "base:rank_fast-vs-fixed_balanced": {
+          "lower_bps": -20.042901616961725,
+          "mean_bps": -0.473037986599812
+        },
+        "base:rank_hybrid-vs-fixed_balanced": {
+          "lower_bps": 2.9660947629052288,
+          "mean_bps": 22.53595839326714
+        },
+        "base:rank_hybrid-vs-reverse_hybrid": {
+          "lower_bps": -20.821998396447665,
+          "mean_bps": -1.2521347660857534
+        },
+        "base:rank_slow-vs-fixed_balanced": {
+          "lower_bps": -9.53738745156907,
+          "mean_bps": 10.032476178792841
+        },
+        "base:reverse_hybrid-vs-fixed_balanced": {
+          "lower_bps": 4.218229528990982,
+          "mean_bps": 23.788093159352893
+        },
+        "stress:neutral_time_series-vs-fixed_balanced": {
+          "lower_bps": 17.557365880888586,
+          "mean_bps": 37.1272295112505
+        },
+        "stress:rank_fast-vs-fixed_balanced": {
+          "lower_bps": -11.301065155140645,
+          "mean_bps": 8.268798475221267
+        },
+        "stress:rank_hybrid-vs-fixed_balanced": {
+          "lower_bps": 25.130689391394885,
+          "mean_bps": 44.7005530217568
+        },
+        "stress:rank_hybrid-vs-reverse_hybrid": {
+          "lower_bps": -20.821998396447665,
+          "mean_bps": -1.2521347660857538
+        },
+        "stress:rank_slow-vs-fixed_balanced": {
+          "lower_bps": -1.0168686566089278,
+          "mean_bps": 18.552994973752984
+        },
+        "stress:reverse_hybrid-vs-fixed_balanced": {
+          "lower_bps": 26.382824157480638,
+          "mean_bps": 45.95268778784255
+        }
+      },
+      "critical_bps": 19.569863630361912,
+      "draws": 5000,
+      "execution_authorized": false,
+      "nominal_familywise_confidence": 0.95,
+      "observations": 182,
+      "seed": 17321,
+      "statistical_qualification": false,
+      "status": "descriptive_simultaneous_year_bootstrap",
+      "year_blocks": 16
+    },
+    "planned": 183,
+    "promotion_allowed": false,
+    "publication_vintage_verified": false,
+    "reference_only": true,
+    "statistical_qualification": false,
+    "version": "usd-neutral-currency-momentum-reference-v1"
+  },
+  "upstream_response_sha256": "85da715412a2bcad1e1ebdf17194f1e99976fb3f7e5d074c7a4f86865e4d1aab",
+  "upstream_scope": "1971-01-04 to 2026-12-24; ignored range; excluded before any numerical evaluation"
+}

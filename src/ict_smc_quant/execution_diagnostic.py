@@ -6,6 +6,7 @@ from ict_smc_quant.risk_boundary import Snapshot, Proposal, Limits
 from ict_smc_quant.reservations import ReservationBook
 from ict_smc_quant.execution_engine import ExecutionEngine, Intent
 from ict_smc_quant.order_simulation import Quote
+from ict_smc_quant.risk_metrics import simulated_trade_validation_metrics
 
 def run():
     t=datetime(2026,1,1,tzinfo=timezone.utc)
@@ -35,5 +36,5 @@ def run():
     assert abs(curve[-1]-10000-sum(pnl))<1e-8
     assert book.snapshot.reserved_loss<1e-8
     assert len(pnl)==10
-    return dict(synthetic=True,trades=results,equity=curve,win_rate=sum(x>0 for x in pnl)/len(pnl),net=sum(pnl),max_drawdown=max(1-v/max(curve[:i+1]) for i,v in enumerate(curve)))
+    return dict(synthetic=True,trade_validation=simulated_trade_validation_metrics(engine.events),trades=results,equity=curve,win_rate=sum(x>0 for x in pnl)/len(pnl),net=sum(pnl),max_drawdown=max(1-v/max(curve[:i+1]) for i,v in enumerate(curve)))
 if __name__=="__main__": print(json.dumps(run(),indent=2))

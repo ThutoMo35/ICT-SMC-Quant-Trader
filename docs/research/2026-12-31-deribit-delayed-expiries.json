@@ -1,0 +1,193 @@
+{
+  "schema": "deribit_delayed_expiry_development_v1",
+  "scope": "public production read-only source and normalizer; no trading",
+  "capture_method": "standard configured cloud public HTTPS GET via curl; no auth or redirects requested; exact packaged capture CLI is fixture-tested, not commissioned on owner PC; direct/config-disabled refresh unavailable",
+  "sources": [
+    "https://docs.deribit.com/api-reference/market-data/public-ticker",
+    "https://support.deribit.com/hc/en-us/articles/31424932728093-Linear-USDC-Options",
+    "https://docs.deribit.com/articles/options-data-collection-best-practices"
+  ],
+  "reported_oi_delay_hours": 8,
+  "exact_oi_timestamp_verified": false,
+  "full_chain_coverage": false,
+  "dealer_sign_verified": false,
+  "execution_authorized": false,
+  "orders_submitted": false,
+  "reports": [
+    {
+      "scope": "BTC_USDC-4JAN27",
+      "expected_contracts": 34,
+      "public_http_200_count": 37,
+      "ticker_count": 34,
+      "capture_started_at": "2026-12-31T13:05:31.177000+00:00",
+      "capture_received_at": "2026-12-31T13:07:14.176000+00:00",
+      "manifest_sha256": "a09c8d34571d81610e5b3ec8e8d9b4a68f506f9f3fc3ba62498bbc566c4e158d",
+      "review_sha256": "5cbda7aef834010a88e45a4ba187c7eb30bb14aee9610f9ae2d79b984632ec6b",
+      "review_after_filename": "after-refresh.json",
+      "result": {
+        "status": "observed_delayed_oi_sensitivity",
+        "gross_oi_delta_notional": "0E-8",
+        "gross_oi_gamma_notional_per_1pct": "0E-15",
+        "signed_inventory_delta_notional": null,
+        "signed_inventory_gamma_notional_per_1pct": null,
+        "dealer_net_gamma": null,
+        "dealer_net_delta": null,
+        "by_strike_expiry": [
+          {
+            "expiry": "2027-01-04T08:00:00+00:00",
+            "strike": "4.5E+4",
+            "gross_oi_delta_notional": "0E-8",
+            "gross_oi_gamma_notional_per_1pct": "0E-15"
+          },
+          {
+            "expiry": "2027-01-04T08:00:00+00:00",
+            "strike": "4.6E+4",
+            "gross_oi_delta_notional": "0E-8",
+            "gross_oi_gamma_notional_per_1pct": "0E-15"
+          },
+          {
+            "expiry": "2027-01-04T08:00:00+00:00",
+            "strike": "4.7E+4",
+            "gross_oi_delta_notional": "0E-8",
+            "gross_oi_gamma_notional_per_1pct": "0E-15"
+          },
+          {
+            "expiry": "2027-01-04T08:00:00+00:00",
+            "strike": "4.8E+4",
+            "gross_oi_delta_notional": "0E-8",
+            "gross_oi_gamma_notional_per_1pct": "0E-15"
+          },
+          {
+            "expiry": "2027-01-04T08:00:00+00:00",
+            "strike": "4.9E+4",
+            "gross_oi_delta_notional": "0E-8",
+            "gross_oi_gamma_notional_per_1pct": "0E-15"
+          },
+          {
+            "expiry": "2027-01-04T08:00:00+00:00",
+            "strike": "4.95E+4",
+            "gross_oi_delta_notional": "0E-8",
+            "gross_oi_gamma_notional_per_1pct": "0E-15"
+          },
+          {
+            "expiry": "2027-01-04T08:00:00+00:00",
+            "strike": "5.0E+4",
+            "gross_oi_delta_notional": "0E-8",
+            "gross_oi_gamma_notional_per_1pct": "0E-15"
+          },
+          {
+            "expiry": "2027-01-04T08:00:00+00:00",
+            "strike": "5.05E+4",
+            "gross_oi_delta_notional": "0E-8",
+            "gross_oi_gamma_notional_per_1pct": "0E-15"
+          },
+          {
+            "expiry": "2027-01-04T08:00:00+00:00",
+            "strike": "5.1E+4",
+            "gross_oi_delta_notional": "0E-8",
+            "gross_oi_gamma_notional_per_1pct": "0E-15"
+          },
+          {
+            "expiry": "2027-01-04T08:00:00+00:00",
+            "strike": "5.15E+4",
+            "gross_oi_delta_notional": "0E-8",
+            "gross_oi_gamma_notional_per_1pct": "0E-15"
+          },
+          {
+            "expiry": "2027-01-04T08:00:00+00:00",
+            "strike": "5.2E+4",
+            "gross_oi_delta_notional": "0E-8",
+            "gross_oi_gamma_notional_per_1pct": "0E-15"
+          },
+          {
+            "expiry": "2027-01-04T08:00:00+00:00",
+            "strike": "5.25E+4",
+            "gross_oi_delta_notional": "0E-8",
+            "gross_oi_gamma_notional_per_1pct": "0E-15"
+          },
+          {
+            "expiry": "2027-01-04T08:00:00+00:00",
+            "strike": "5.3E+4",
+            "gross_oi_delta_notional": "0E-8",
+            "gross_oi_gamma_notional_per_1pct": "0E-15"
+          },
+          {
+            "expiry": "2027-01-04T08:00:00+00:00",
+            "strike": "5.4E+4",
+            "gross_oi_delta_notional": "0E-8",
+            "gross_oi_gamma_notional_per_1pct": "0E-14"
+          },
+          {
+            "expiry": "2027-01-04T08:00:00+00:00",
+            "strike": "5.5E+4",
+            "gross_oi_delta_notional": "0E-8",
+            "gross_oi_gamma_notional_per_1pct": "0E-15"
+          },
+          {
+            "expiry": "2027-01-04T08:00:00+00:00",
+            "strike": "5.6E+4",
+            "gross_oi_delta_notional": "0E-8",
+            "gross_oi_gamma_notional_per_1pct": "0E-15"
+          },
+          {
+            "expiry": "2027-01-04T08:00:00+00:00",
+            "strike": "5.7E+4",
+            "gross_oi_delta_notional": "0E-8",
+            "gross_oi_gamma_notional_per_1pct": "0E-15"
+          }
+        ],
+        "execution_authorized": false,
+        "reason": null,
+        "scope": "single_expiry",
+        "instrument": "BTC_USDC-4JAN27",
+        "venue": "DERIBIT_USDC_OPTIONS",
+        "currency": "USDC",
+        "expiry": "2027-01-04T08:00:00+00:00",
+        "observed_at": "2026-12-31T13:07:14.176000+00:00",
+        "contract_count": 34,
+        "inventory_bracket_matched": true,
+        "coverage_independently_verified": false,
+        "full_chain_coverage": false,
+        "greeks_as_of": "2026-12-31T13:05:34.443000+00:00",
+        "greeks_latest_at": "2026-12-31T13:06:23.480000+00:00",
+        "oi_as_of": null,
+        "oi_delay_hours": 8,
+        "oi_time_basis": "provider_documented_delay_not_exact_measurement_time",
+        "oi_nominal_earliest_at": "2026-12-31T05:05:34.443000+00:00",
+        "oi_nominal_latest_at": "2026-12-31T05:06:23.480000+00:00",
+        "oi_unit": "underlying_base_coin",
+        "sum_oi_base_amount": "0.0",
+        "price_basis": "per_ticker_expiry_forward",
+        "forward_price_min": "50941.44",
+        "forward_price_max": "50955.29",
+        "source_id": "deribit_public_delayed_oi",
+        "snapshot_sha256": "678f5d79e5d206ff1c514e1a18aeaf0445baebeeb64200c7b5f30b9362a66cf7",
+        "signed_inventory_complete": false,
+        "signed_inventory_attested": false,
+        "dealer_position_verified": false,
+        "gamma_measure": "delta_notional_change_at_fixed_forward_price_for_1pct_forward_move",
+        "contract_model": "linear_quote_currency",
+        "current_chain_verified": false
+      },
+      "rejected_initial_bracket": true,
+      "follow_up": "fresh public inventory matched and source event after all tickers"
+    },
+    {
+      "scope": "BTC_USDC-1JAN27",
+      "expected_contracts": 56,
+      "public_http_200_count": 58,
+      "ticker_count": 56,
+      "capture_started_at": "2026-12-31T13:08:05.172000+00:00",
+      "capture_received_at": "2026-12-31T13:09:30.856000+00:00",
+      "manifest_sha256": "b85c8a0d9ac318386291f47ce43160b0b17ee3a2d96d23ff87c111d34aae579d",
+      "review_sha256": "ec4fae56d5e10be8041957bb30b0b80074bcf918db61b37b5213a01bdf3d7bfa",
+      "review_after_filename": "after.json",
+      "result": {
+        "status": "receipt_review_unavailable",
+        "execution_authorized": false
+      },
+      "rejected_initial_bracket": true,
+      "follow_up": "three ticker provider events were after final inventory source event; later bounded refresh transport unavailable (configured curl exit 28); no aggregate published"
+    }
+  ]
+}

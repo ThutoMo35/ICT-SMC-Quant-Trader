@@ -48,3 +48,7 @@ Do not claim any tests passed until the GitHub workflow or local runner executes
 * Before a model can influence paper decisions, validate out-of-sample evidence,
   independence of votes and cost-adjusted expectancy. HCIDM and the independent
   hard risk governor remain the only authorized downstream decision interfaces.
+
+For separate, explicitly sandbox-only public diagnostics, see
+[Binance sandbox preflight](BINANCE_SANDBOX_PREFLIGHT.md). These snapshots
+are not inputs to the historical USD-M research integration.

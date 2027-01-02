@@ -126,7 +126,11 @@ def detect_media_type(filename: str, data: bytes) -> str:
         return "application/zip"
     # Explicit portable mappings before platform-dependent MIME registry lookup.
     portable = {".csv": "text/csv", ".html": "text/html", ".htm": "text/html",
-                ".xml": "application/xml", ".json": "application/json", ".svg": "image/svg+xml"}
+                ".xml": "application/xml", ".json": "application/json", ".svg": "image/svg+xml",
+                ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+                ".jpe": "image/jpeg", ".gif": "image/gif", ".bmp": "image/bmp",
+                ".tif": "image/tiff", ".tiff": "image/tiff", ".webp": "image/webp",
+                ".ico": "image/vnd.microsoft.icon"}
     suffix = Path(filename).suffix.lower()
     if suffix in portable:
         return portable[suffix]
@@ -189,22 +193,12 @@ def _decode_office(data: bytes, kind: str) -> tuple[str, dict[str, object]]:
 
 
 def _decode_image(data: bytes, media_type: str) -> tuple[str, dict[str, object], tuple[str, ...]]:
-    try:
-        from PIL import Image
-    except ImportError:
-        return "", {"media_type": media_type}, ("Image metadata decoder is unavailable; enable only a separately security-audited media dependency.",)
-    with Image.open(io.BytesIO(data)) as image:
-        metadata = {
-            "format": image.format,
-            "width": image.width,
-            "height": image.height,
-            "mode": image.mode,
-            "frames": getattr(image, "n_frames", 1),
-        }
-        exif = image.getexif()
-        if exif:
-            metadata["exif_tags"] = len(exif)
-    return "", metadata, ("Image pixels are not OCR-decoded by the core decoder.",)
+    from .image_metadata import inspect_image
+    metadata = inspect_image(data, media_type)
+    if metadata is None:
+        return "", {"media_type": media_type, "metadata_only": True, "pixel_validated": False}, (
+            "Unsupported image container; no metadata or pixels inferred.",)
+    return "", metadata, ("Bounded image headers only; pixels, EXIF values and OCR are not decoded.",)
 
 
 def _decode_av(data: bytes, media_type: str, filename: str) -> tuple[str, dict[str, object], tuple[str, ...]]:

@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import unittest
+from unittest.mock import patch
 from dataclasses import replace
 
 from ict_smc_quant.broker_connection import (
@@ -32,7 +33,8 @@ class BrokerTests(unittest.TestCase):
             BrokerConnectionConfig(TerminalKind.MT5, "Example Broker", "", "123", "vault://mt5")
 
     def test_mt4_fails_closed_until_bridge_installed(self):
-        discovery = MT4ReadOnlyBridgeAdapter().discover()
+        with patch("ict_smc_quant.terminal_inventory.discover_terminals", return_value={"status":"observed","terminals":[]}):
+            discovery = MT4ReadOnlyBridgeAdapter().discover()
         self.assertFalse(discovery.installed)
         self.assertIn("not installed", discovery.details)
 

@@ -2,6 +2,7 @@ name: APEX Windows integration
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,11 +21,27 @@ jobs:
       - run: pip install -e '.[test,broker]'
       - run: npm ci
         working-directory: frontend
+      - run: npm run lint
+        working-directory: frontend
+      - run: npm run test:contracts
+        working-directory: frontend
       - run: npm run build
         working-directory: frontend
-      - name: Loopback API smoke test
+      - name: Install browser test tooling (CI only)
+        working-directory: frontend
+        run: |
+          npm install --no-save --package-lock=false playwright@1.62.1
+          npx playwright install chromium
+      - name: Loopback API and command-center smoke test
         shell: pwsh
         run: |
+          python -m ict_smc_quant.desktop_ports
+          if ($LASTEXITCODE -ne 0) { throw 'Port preflight failed' }
+          $env:ICTSMC_DESKTOP_INSTANCE = [Guid]::NewGuid().ToString('N')
+          $env:ICT_SMC_DATA_DIR = Join-Path $env:RUNNER_TEMP ('ictsmc-macro-' + $env:ICTSMC_DESKTOP_INSTANCE)
+          python tests/fixtures/macro_vintage_fixture.py $env:ICT_SMC_DATA_DIR
+          if ($LASTEXITCODE -ne 0) { throw 'Macro vintage fixture failed' }
+          $env:EXPECT_MACRO_VINTAGE_FIXTURE = '1'
           $backend = Start-Process python -ArgumentList '-m','ict_smc_quant.broker_manager' -PassThru -RedirectStandardOutput backend.log -RedirectStandardError backend.err
           $frontend = Start-Process node -ArgumentList 'frontend/node_modules/next/dist/bin/next','start','frontend','--hostname','127.0.0.1','--port','8766' -PassThru -RedirectStandardOutput frontend.log -RedirectStandardError frontend.err
           try {
@@ -34,6 +51,8 @@ jobs:
               try { $s = Invoke-RestMethod http://127.0.0.1:8766/api/tasks -TimeoutSec 2; $ready=$true; break } catch { Start-Sleep -Seconds 1 }
             }
             if (-not $ready) { throw 'Task API not ready' }
+            $identity = Invoke-WebRequest http://127.0.0.1:8766/api/status -TimeoutSec 15
+            if ([string]$identity.Headers['X-ICTSMC-Desktop-Instance'] -ne $env:ICTSMC_DESKTOP_INSTANCE) { throw 'Frontend instance not verified' }
             $job = Invoke-RestMethod http://127.0.0.1:8766/api/tasks -Method Post -Headers @{Origin='http://127.0.0.1:8766'} -ContentType 'application/json' -Body '{"kind":"synthetic_execution"}'
             $done = $false
             for ($i=0; $i -lt 60; $i++) {
@@ -44,7 +63,76 @@ jobs:
               Start-Sleep -Seconds 1
             }
             if (-not $done) { throw 'Diagnostic timed out' }
+            node frontend/tests/command-center-smoke.mjs
+            if ($LASTEXITCODE -ne 0) { throw 'Browser command-center smoke test failed' }
+            node frontend/tests/motion-smoke.mjs
+            if ($LASTEXITCODE -ne 0) { throw 'Adaptive motion browser smoke test failed' }
+            node frontend/tests/branding-smoke.mjs
+            if ($LASTEXITCODE -ne 0) { throw 'Command Center branding smoke test failed' }
+            node frontend/tests/resolution-smoke.mjs
+            if ($LASTEXITCODE -ne 0) { throw 'Command Center viewport reflow smoke test failed' }
+            node frontend/tests/render-budget-smoke.mjs
+            if ($LASTEXITCODE -ne 0) { throw 'Command Center render budget smoke test failed' }
+            node frontend/tests/flock-smoke.mjs
+            if ($LASTEXITCODE -ne 0) { throw 'Command Center anchored flock smoke test failed' }
           } finally {
             Stop-Process -Id $frontend.Id,$backend.Id -ErrorAction SilentlyContinue
+            Remove-Item Env:ICTSMC_DESKTOP_INSTANCE -ErrorAction SilentlyContinue
+            Remove-Item Env:ICT_SMC_DATA_DIR -ErrorAction SilentlyContinue
+            Remove-Item Env:EXPECT_MACRO_VINTAGE_FIXTURE -ErrorAction SilentlyContinue
             Get-Content backend.err,frontend.err
+          }
+      - name: Demo risk preview browser fixture (no broker)
+        shell: pwsh
+        run: |
+          $backend = Start-Process python -ArgumentList 'tests/fixtures/demo_risk_browser_host.py' -PassThru -RedirectStandardOutput risk-fixture.log -RedirectStandardError risk-fixture.err
+          $frontend = Start-Process node -ArgumentList 'frontend/node_modules/next/dist/bin/next','start','frontend','--hostname','127.0.0.1','--port','8766' -PassThru -RedirectStandardOutput risk-frontend.log -RedirectStandardError risk-frontend.err
+          try {
+            $ready = $false
+            for ($i=0; $i -lt 60; $i++) {
+              if ($backend.HasExited -or $frontend.HasExited) { throw 'Fixture service exited' }
+              try { $s = Invoke-RestMethod http://127.0.0.1:8766/api/status -TimeoutSec 2; $ready=$true; break } catch { Start-Sleep -Seconds 1 }
+            }
+            if (-not $ready) { throw 'Risk fixture API not ready' }
+            node frontend/tests/broker-risk-preview-smoke.mjs
+            if ($LASTEXITCODE -ne 0) { throw 'Risk preview browser fixture failed' }
+          } finally {
+            Stop-Process -Id $frontend.Id,$backend.Id -ErrorAction SilentlyContinue
+            Get-Content risk-fixture.err,risk-frontend.err
+          }
+      - name: Native market and preflight evidence browser fixture (no broker)
+        shell: pwsh
+        run: |
+          $backend = Start-Process python -ArgumentList 'tests/fixtures/native_evidence_browser_host.py' -PassThru -RedirectStandardOutput native-fixture.log -RedirectStandardError native-fixture.err
+          $frontend = Start-Process node -ArgumentList 'frontend/node_modules/next/dist/bin/next','start','frontend','--hostname','127.0.0.1','--port','8766' -PassThru -RedirectStandardOutput native-frontend.log -RedirectStandardError native-frontend.err
+          try {
+            $ready = $false
+            for ($i=0; $i -lt 60; $i++) {
+              if ($backend.HasExited -or $frontend.HasExited) { throw 'Native evidence fixture service exited' }
+              try { $s = Invoke-RestMethod http://127.0.0.1:8766/api/native-evidence -TimeoutSec 2; $ready=$true; break } catch { Start-Sleep -Seconds 1 }
+            }
+            if (-not $ready) { throw 'Native evidence fixture API not ready' }
+            node frontend/tests/native-evidence-smoke.mjs
+            if ($LASTEXITCODE -ne 0) { throw 'Native evidence browser fixture failed' }
+          } finally {
+            Stop-Process -Id $frontend.Id,$backend.Id -ErrorAction SilentlyContinue
+            Get-Content native-fixture.err,native-frontend.err
+          }
+      - name: Provider API-key prompt and discovery fixture (no real key or network)
+        shell: pwsh
+        run: |
+          $backend = Start-Process python -ArgumentList 'tests/fixtures/provider_key_browser_host.py' -PassThru -RedirectStandardOutput key-fixture.log -RedirectStandardError key-fixture.err
+          $frontend = Start-Process node -ArgumentList 'frontend/node_modules/next/dist/bin/next','start','frontend','--hostname','127.0.0.1','--port','8766' -PassThru -RedirectStandardOutput key-frontend.log -RedirectStandardError key-frontend.err
+          try {
+            $ready = $false
+            for ($i=0; $i -lt 60; $i++) {
+              if ($backend.HasExited -or $frontend.HasExited) { throw 'Key fixture service exited' }
+              try { $s = Invoke-RestMethod http://127.0.0.1:8766/api/provider-keys -TimeoutSec 2; $ready=$true; break } catch { Start-Sleep -Seconds 1 }
+            }
+            if (-not $ready) { throw 'Key fixture API not ready' }
+            node frontend/tests/provider-keys-smoke.mjs
+            if ($LASTEXITCODE -ne 0) { throw 'Provider API-key browser fixture failed' }
+          } finally {
+            Stop-Process -Id $frontend.Id,$backend.Id -ErrorAction SilentlyContinue
+            Get-Content key-fixture.err,key-frontend.err
           }

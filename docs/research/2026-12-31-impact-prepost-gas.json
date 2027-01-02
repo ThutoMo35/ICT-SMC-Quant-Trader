@@ -1,0 +1,66 @@
+{
+  "schema": "development_macro_vintage_comparison_v1",
+  "provider": "impact_economic_calendar",
+  "scope": {
+    "start_date": "2026-12-29",
+    "end_date": "2027-01-04",
+    "countries": [
+      "US",
+      "EU",
+      "GB",
+      "JP"
+    ],
+    "instrument_review": "EURUSD"
+  },
+  "receipts": [
+    {
+      "retrieved_at": "2026-12-31T08:00:10.215Z",
+      "receipt_sha256": "1bc5ce02613697c3dfb2873b75b2585d933c389d0940509a35496900e4ddc031",
+      "raw_archive_sha256": "54bc1d6485506ec6b9f4cee1190fdd1cc5b7a9835e25598fc96ef6c1f2454980",
+      "catalog_receipt_sha256": "a882a7a7e0dd622551b49a016514d367a9a434c1b78f5a34c53ce95f7e4f185e",
+      "count": 62
+    },
+    {
+      "retrieved_at": "2026-12-31T14:06:21.021Z",
+      "receipt_sha256": "bf93c3873147bc16821694d904b207762d95a6672f64fdc94b9c8bd219f293ec",
+      "raw_archive_sha256": "f0f2e0f52cc0bc55960d862a0120f99e6abfaa4029edf5340532ba3f65219511",
+      "catalog_receipt_sha256": "f950b2423a34f05d81fa85862edc21eda26a65892a54b3733b2754916a8137b1",
+      "count": 62
+    },
+    {
+      "retrieved_at": "2026-12-31T15:58:24.001Z",
+      "receipt_sha256": "9a76179743bdc53f40ad83bb2beb25824de64f0522a36d7d482acc61865b4aac",
+      "raw_archive_sha256": "77e5dd4d9755c90014dee66a787c46edbcc1bac5357b1ceca779d1566b291dc5",
+      "catalog_receipt_sha256": "4fda8460dfac55286dd73cbe2611185e40d9c89911b7bb08a0bdc3a8e4d9e139",
+      "count": 62
+    }
+  ],
+  "target": {
+    "release_id": "rel_158469_gnpNiJIb1DPHLdeo",
+    "name": "U.S. Natural Gas Storage",
+    "time_utc": "2026-12-31T15:30:00+00:00",
+    "country": "US",
+    "impact": "unknown",
+    "actual": -79,
+    "forecast": -92,
+    "surprise": 13,
+    "reported_difference": 13,
+    "previous": -101,
+    "previous_revised_to": null,
+    "surprise_status": "observed_pre_release_forecast_comparison",
+    "first_print_verified": false,
+    "released": true,
+    "direction": "not_inferred",
+    "known_at": "2026-12-31T15:58:24.001000+00:00",
+    "pre_release_forecast": -92,
+    "pre_release_forecast_observed_at": "2026-12-31T14:06:21.021000+00:00",
+    "first_observed_actual": -79,
+    "first_actual_observed_at": "2026-12-31T15:58:24.001000+00:00",
+    "actual_changed_since_first_observation": false,
+    "surprise_known_at": "2026-12-31T15:58:24.001000+00:00"
+  },
+  "provider_first_print_independently_verified": false,
+  "official_release_time_verified": false,
+  "execution_authorized": false,
+  "limitation": "Observed comparison only; no first-print validation, direction, profitability or broker orders; independent development archive, not protected prospective cohort."
+}

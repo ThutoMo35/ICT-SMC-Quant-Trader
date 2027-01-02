@@ -35,6 +35,7 @@ def main():
     events = queue.Queue()
     active = None
     token = None
+    launch_error = None
     def worker(args):
         try:
             with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace") as p:
@@ -45,11 +46,12 @@ def main():
             events.put(("line", str(exc)))
             events.put(("done", 1))
     def start(action):
-        nonlocal active, token
+        nonlocal active, token, launch_error
         if active:
             return
         if action == "install" and not messagebox.askyesno("Confirm", "Install a validated release under " + fields["parent"].get() + "?"):
             return
+        launch_error = None
         token = Path(tempfile.mkdtemp(prefix="ict-setup-")) / "cancel"
         args = [sys.executable, "-u", str(Path(__file__).with_name("release_installer.py")), action, "--parent", fields["parent"].get(), "--data", fields["data"].get(), "--models", fields["models"].get(), "--cancel-token", str(token)]
         if action == "install" and history.get():
@@ -70,13 +72,16 @@ def main():
         if not active:
             root.destroy()
     def poll():
-        nonlocal active
+        nonlocal active, launch_error
         while not events.empty():
             kind, value = events.get()
             if kind == "done":
                 completed_action = active
                 active = None
                 status.set("Completed" if value == 0 else "Cancelled or failed; see preceding output")
+                if value != 0 and completed_action == "launch" and launch_error:
+                    status.set(launch_error)
+                    messagebox.showerror("Application launch blocked", launch_error)
                 if token:
                     token.unlink(missing_ok=True)
                     token.parent.rmdir()
@@ -87,6 +92,10 @@ def main():
                 elif value == 0 and completed_action == "launch":
                     root.destroy()
                     return
+            elif value.startswith("LAUNCH_ERROR "):
+                launch_error = value.removeprefix("LAUNCH_ERROR ")
+                status.set(launch_error)
+                print(value, flush=True)
             elif value.startswith("PROGRESS "):
                 _, pct, msg = value.split(" ", 2)
                 bar["value"] = int(pct)

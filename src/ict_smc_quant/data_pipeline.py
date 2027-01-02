@@ -137,10 +137,16 @@ def engineer_features(
 
 
 def fractional_difference(values: Iterable[float], order: float, *,
-                          threshold: float = 1e-5, max_weights: int = 1000) -> list[float]:
-    """Fixed-width fractional differencing; weights are truncated by magnitude."""
+                          threshold: float = 1e-5, max_weights: int = 1000,
+                          full_window: bool = False) -> list[float | None]:
+    """Fixed-width fractional differencing; weights truncated by magnitude.
+
+    With full_window=True, early partial-window observations are unavailable.
+    The default retains the older partial-window feature for compatibility.
+    No stationarity or predictive efficacy is implied.
+    """
     data = list(values)
-    if not 0 <= order <= 1 or not 0 < threshold < 1 or max_weights < 1:
+    if not 0 <= order <= 1 or not 0 < threshold < 1 or max_weights < 1 or not all(isfinite(v) for v in data):
         raise ValueError("invalid fractional-difference parameters")
     weights = [1.0]
     for k in range(1, max_weights):
@@ -151,7 +157,8 @@ def fractional_difference(values: Iterable[float], order: float, *,
     out = []
     for i in range(len(data)):
         n = min(i + 1, len(weights))
-        out.append(sum(weights[j] * data[i - j] for j in range(n)))
+        out.append(None if full_window and n < len(weights) else
+                   sum(weights[j] * data[i - j] for j in range(n)))
     return out
 
 
@@ -204,19 +211,68 @@ def build_activity_bars(
     return result
 
 
-def forex_session_flags(timestamp: datetime, *, rollover_hour_utc: int = 22,
+def forex_session_flags(timestamp: datetime, *, rollover_hour_utc: int | None = None,
                         rollover_minutes: int = 30) -> dict[str, bool]:
-    """UTC session flags; rollover window is configurable, not a broker quote."""
+    """Indicative DST-aware FX sessions; default rollover is 17:00 New York.
+    Explicit rollover_hour_utc overrides the local clock when broker-specific.
+    """
     if timestamp.tzinfo is None or timestamp.utcoffset() != timedelta(0):
         raise ValueError("timestamp must be UTC-aware")
-    if not 0 <= rollover_hour_utc <= 23 or rollover_minutes < 0:
+    if (rollover_hour_utc is not None and not 0 <= rollover_hour_utc <= 23) or rollover_minutes < 0:
         raise ValueError("invalid rollover window")
-    minute = timestamp.hour * 60 + timestamp.minute
-    center = rollover_hour_utc * 60
+    from .temporal import temporal_context
+    from zoneinfo import ZoneInfo
+    sessions=temporal_context(timestamp).sessions
+    clock=timestamp.astimezone(ZoneInfo("America/New_York")) if rollover_hour_utc is None else timestamp
+    minute = clock.hour * 60 + clock.minute
+    center = (17 if rollover_hour_utc is None else rollover_hour_utc) * 60
     distance = min((minute - center) % 1440, (center - minute) % 1440)
     return {
-        "london": 7 * 60 <= minute < 16 * 60,
-        "new_york": 12 * 60 <= minute < 21 * 60,
-        "london_new_york_overlap": 12 * 60 <= minute < 16 * 60,
+        "london": "london" in sessions,
+        "new_york": "new_york" in sessions,
+        "london_new_york_overlap": "london" in sessions and "new_york" in sessions,
         "rollover_block": distance <= rollover_minutes,
     }
+
+
+def aggregate_closed_utc(bars: Iterable[MarketBar], target_timeframe: str, *, as_of: datetime) -> list[MarketBar]:
+    """Strict UTC continuous-market aggregation; never manufacture missing bars.
+
+    Caller must establish that UTC buckets are the correct venue convention.
+    FX/CFD session-based daily bars should be supplied from a verified native feed.
+    """
+    from hashlib import sha256
+    if as_of.utcoffset() != timedelta(0):
+        raise ValueError("UTC decision time required")
+    data=list(bars)
+    if not data: return []
+    if any(not isinstance(b,MarketBar) for b in data):
+        raise ValueError("invalid bar")
+    if len({(b.instrument,b.venue,timeframe_seconds(b.timeframe),b.volume_type) for b in data})!=1:
+        raise ValueError("mixed series or volume convention")
+    seconds=timeframe_seconds(data[0].timeframe); target=timeframe_seconds(target_timeframe)
+    if target < seconds or target % seconds or any(a.timestamp>=b.timestamp for a,b in zip(data,data[1:])):
+        raise ValueError("invalid bucket width or chronology")
+    buckets={}
+    for b in data:
+        if b.timestamp.microsecond or int(b.timestamp.timestamp())%seconds:
+            raise ValueError("unaligned source bar")
+        if not b.is_closed or completed_at(b)>as_of or b.received_at>as_of:
+            continue
+        if b.received_at<completed_at(b):
+            raise ValueError("receipt predates source completion")
+        start=datetime.fromtimestamp((int(b.timestamp.timestamp())//target)*target,timezone.utc)
+        buckets.setdefault(start,[]).append(b)
+    out=[]
+    for start,group in sorted(buckets.items()):
+        count=target//seconds
+        if len(group)!=count or any(b.timestamp!=start+timedelta(seconds=i*seconds) for i,b in enumerate(group)):
+            continue
+        end=start+timedelta(seconds=target)
+        receipt=max(b.received_at for b in group)
+        if end>as_of or receipt>as_of:continue
+        digest=sha256('|'.join(f'{b.timestamp.isoformat()}:{b.source_id or "unknown"}' for b in group).encode()).hexdigest()
+        out.append(MarketBar(group[0].instrument,group[0].venue,target_timeframe,start,max(end,receipt),
+            group[0].open,max(b.high for b in group),min(b.low for b in group),group[-1].close,
+            sum(b.volume for b in group),group[0].volume_type,source_id='utc-aggregate:'+digest))
+    return out

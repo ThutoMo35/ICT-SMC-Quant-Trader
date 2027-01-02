@@ -172,9 +172,10 @@ class SelfReengineeringPipeline:
                       if item["account_id"] == account_id and item["strategy_id"] == (strategy_id or "all")), None)
         if prior:
             old_expectancy = prior["performance"]["expectancy"]
-            if old_expectancy > 0 and perf["expectancy"] < old_expectancy * 0.8:
+            if old_expectancy is not None and old_expectancy > 0 and perf["expectancy"] is not None and perf["expectancy"] < old_expectancy * 0.8:
                 flags.append("realized_expectancy_deterioration")
-            if perf["max_drawdown_pct"] > prior["performance"]["max_drawdown_pct"] + 0.05:
+            if (perf["max_drawdown_pct"] is not None and prior["performance"]["max_drawdown_pct"] is not None
+                    and perf["max_drawdown_pct"] > prior["performance"]["max_drawdown_pct"] + 0.05):
                 flags.append("drawdown_expansion")
         captured_at = datetime.now(timezone.utc).isoformat()
         observation_id = "obs-" + sha256(
@@ -194,6 +195,19 @@ class SelfReengineeringPipeline:
         self._audit(observation_id, ImprovementStage.OBSERVED, actor,
                     "Measured broker telemetry captured; flags: " + (", ".join(flags) or "none"))
         return observation
+
+    def observe_pdca_check(self, telemetry_store, plan_id: str, check_id: str,
+                           *, actor: str) -> dict:
+        """Close the PDCA feedback loop with a durable recovery proposal.
+
+        The store verifies the current evidence, not an arbitrary Check dict.
+        A proposal is not a strategy candidate, validation or promotion.
+        """
+        action=telemetry_store.record_pdca_action(plan_id,check_id,actor=actor)
+        if not any(event.candidate_id==action["act_id"] for event in self.audit_log):
+            self._audit(action["act_id"], ImprovementStage.OBSERVED, action["actor"],
+                        "PDCA research recovery: "+action["action"], action["act_id"])
+        return action
 
     @property
     def protected_baseline_sha256(self) -> str:

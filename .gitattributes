@@ -1,0 +1,3 @@
+# The catalogue manifest binds the exact UTF-8 resource bytes. Windows
+# checkout must not rewrite line endings in those hash-verified artifacts.
+src/ict_smc_quant/resources/strategy_catalogue_part_*.json -text

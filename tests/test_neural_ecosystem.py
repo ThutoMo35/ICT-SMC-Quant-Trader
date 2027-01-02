@@ -70,3 +70,22 @@ class NeuralEcosystemTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_user_sequence_aliases_reuse_canonical_models():
+    assert resolve_architecture_key("long_gru")=="gru"
+    assert resolve_architecture_key("qnn")=="quantum_hybrid"
+
+
+def test_dependency_layers_and_cycles_without_treating_comparison_as_dependency():
+    reg=NeuralModelRegistry()
+    for key,arch in (("a","logistic_regression"),("b","random_forest_classifier"),("c","stacked_ensemble"),("d","mlp")):
+        reg.register(ModelCard(key,arch,"1",ModelStage.CATALOGUED,"v1"))
+    reg.link("a","c","ensemble_member")
+    reg.link("b","c","feeds_features_to")
+    reg.link("c","a","compared_with")
+    assert reg.dependency_plan("c")==(("a","b"),("c",))
+    assert reg.dependency_plan()==(("a","b","d"),("c",))
+    with __import__("pytest").raises(ValueError,match="cycle"):
+        reg.link("c","a","teacher_for")
+    assert len(reg.links())==3

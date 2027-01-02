@@ -1,0 +1,18 @@
+# Work package 9 exact-head release audit
+Candidate: 7bad069a0dddfd238cb5f5167b34f1de5ea07263; local clone detached. No remote writes, merge, deployment, orders or real account access.
+Exact GitHub checks: Windows installer PR run 52396676438 SUCCESS (push run 52396669796 SUCCESS); research-engine CI 52396676597 SUCCESS; APEX Windows integration 52396676535 SUCCESS; quarantined media 52396676502 FAILURE. The Windows installer CI installs and audits declared default Python extras including MT5 and pywebview; this is hosted Windows, not owner installation. APEX CI exercises loopback and fixture broker controls, not an authenticated broker.
+Frontend lock audit command (actual current lock, including dev): npm audit --package-lock-only --audit-level=high --json. Exit 0, 0 info/low/moderate/high/critical, 388 dependencies as reported. This is a lock audit, not installed Windows audit.
+Recovery targeted test command: PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python -m pytest -p no:cacheprovider -q tests/test_release_installer.py tests/test_state_recovery.py tests/test_install_location.py. 17 passed (local isolated proposed repair); fixture-only.
+Narrow defect: release_installer.py Windows npm ci + build could reach activation after Python audit without npm advisory gate. Proposed patch requires complete npm audit high threshold before build/activation (including dev, fail closed for advisory or audit error), records frontend audit scope in activation manifest, adds a rollback test. Patch is uncommitted. No actual Windows install test. Optional-media quarantine unchanged.
+## Acceptance matrix disposition
+1. Build/install: exact hosted CI passed; actual owner Windows upgrade/rollback/offline/signed reproducible build and package identity unverified. Partial.
+2. UI/backend: exact hosted APEX passed; owner local connection state unverified. Partial.
+3. Market data: historical validation receipts exist; exact current broker quote/calendar/source route not established. Partial.
+4. Hard governor: simulator/fixture and evidence-bound gate, actual independently verified account baseline and broker reservation unavailable. Partial.
+5. Demo lifecycle: check-only local contract and read-only diagnostics exist, real account/terminal and broker results missing; no submission route authorized. Blocked.
+6. Security/recovery: hosted exact Python activation-profile audit passed; optional media failed and excluded; frontend lock audit now passed; installer patch requires runtime audit. Fixture restore passed. Real Windows ACLs, signed release trust chain, secret/endpoint/penetration review, monitoring and local offline restore still missing. Partial.
+7. Strategy efficacy: observed protected scanner 6bps PF .703, negative Kelly, independent selection failed and CDaR stress severe (historical proxy). Failed.
+8. Prospective performance: actual broker fills and sufficient timestamped forward evidence absent. Blocked.
+9. Release approval: BLOCKED. Partial engineering checks cannot certify the failed strategy, demo lifecycle or local deployment. No release approval.
+## Other source observations
+WINDOWS_DESKTOP_RELEASE_GATES.md initial source-gap prose is stale: release installer now copies/builds frontend and supervised Windows desktop path exists. Linux diagnostic fallback is intentionally not a certified desktop release. Local recovery manifest is explicitly unsigned; activation manifest equality alone is not signed artifact integrity. Exact installed dependencies are resolved at runtime and no signed lock/validated artifact is proven; do not claim reproducible update trust chain. Actual canonical data/model/config/credential recovery separately pending.

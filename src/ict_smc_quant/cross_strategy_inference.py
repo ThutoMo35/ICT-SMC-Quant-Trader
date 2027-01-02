@@ -55,3 +55,41 @@ def paired_effect(observations, as_of, minimum=30):
         descriptive_se=stdev(values)/sqrt(n) if n>1 else None,
         status="requires_block_bootstrap_and_holdout" if n>=minimum else "insufficient_data",
         execution_authorized=False)
+
+
+# Shared structure phenomena belong to one family, not multiple independent votes.
+STRATEGY_FAMILIES={
+    "smc":("erl_sweep_reversal","irl_sweep_reversal","fvg_continuation","bos_continuation",
+           "cisd_displacement_proxy","validated_fvg","validated_order_block"),
+    "crt":("crt",),
+    "orb":("orb_sydney","orb_tokyo","orb_london","orb_new_york"),
+    "channel":("keltner_breakout","keltner_reversion","pretzel_mini_pup_proxy"),
+}
+COMBINATIONS=("combo_smc_crt","combo_smc_orb","combo_smc_channel")
+
+
+def combine_signal_map(by, stamps, scopes):
+    """SMC anchor now and supporter now or last two closed same-scope bars.
+
+    Input events indexed by closed-bar timestamp. All participating-family
+    directions must be unopposed; correlated evidence is not independent votes.
+    Returns causal shadow signals, not an override of risk or a prediction.
+    """
+    from collections import defaultdict
+    if len(stamps)!=len(scopes) or any(b<=a for a,b in zip(stamps,stamps[1:])):
+        raise ValueError("invalid composition sequence")
+    out={c:defaultdict(set) for c in COMBINATIONS}
+    def dirs(family, ix):
+        return {d for n in STRATEGY_FAMILIES[family] for i in ix
+                for d in by.get(n,{}).get(stamps[i],set())}
+    for i,t in enumerate(stamps):
+        current=dirs("smc",[i])
+        if len(current)!=1:
+            continue
+        recent=[j for j in range(max(0,i-2),i+1) if scopes[j]==scopes[i]]
+        if dirs("smc",recent)!=current:
+            continue
+        for support in ("crt","orb","channel"):
+            if dirs(support,recent)==current:
+                out["combo_smc_"+support][t].update(current)
+    return out

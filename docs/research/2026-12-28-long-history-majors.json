@@ -1,0 +1,177 @@
+{
+  "USDJPY": {
+    "series": "DEXJPUS",
+    "first": "1971-01-04",
+    "last": "2026-12-18",
+    "nonmissing": 14027,
+    "missing_weekday_rows": 573,
+    "max_calendar_gap_days": 18,
+    "invalid": 0,
+    "full": {
+      "n": 13926,
+      "return_pct": 520.9545269547835,
+      "drawdown_pct": 38.21418988148182,
+      "positive_intervals_pct": 49.76303317535545,
+      "mean_bps": 1.3112793822695843,
+      "position_changes": 166
+    },
+    "holdout_2016": {
+      "n": 2739,
+      "return_pct": 17.52028319159478,
+      "drawdown_pct": 31.74653637413234,
+      "positive_intervals_pct": 50.09127418765973,
+      "mean_bps": 0.5894149529233005,
+      "position_changes": 29
+    }
+  },
+  "GBPUSD": {
+    "series": "DEXUSUK",
+    "first": "1971-01-04",
+    "last": "2026-12-18",
+    "nonmissing": 14033,
+    "missing_weekday_rows": 567,
+    "max_calendar_gap_days": 10,
+    "invalid": 0,
+    "full": {
+      "n": 13932,
+      "return_pct": 275.4759505328712,
+      "drawdown_pct": 46.96851296115889,
+      "positive_intervals_pct": 50.775193798449614,
+      "mean_bps": 0.9496297994889771,
+      "position_changes": 164
+    },
+    "holdout_2016": {
+      "n": 2739,
+      "return_pct": 16.77111260064661,
+      "drawdown_pct": 19.09030677311557,
+      "positive_intervals_pct": 50.529390288426434,
+      "mean_bps": 0.5660661927415364,
+      "position_changes": 31
+    }
+  },
+  "USDCHF": {
+    "series": "DEXSZUS",
+    "first": "1971-01-04",
+    "last": "2026-12-18",
+    "nonmissing": 14033,
+    "missing_weekday_rows": 567,
+    "max_calendar_gap_days": 10,
+    "invalid": 0,
+    "full": {
+      "n": 13932,
+      "return_pct": 267.42990182785917,
+      "drawdown_pct": 51.91806070851121,
+      "positive_intervals_pct": 50.50244042492105,
+      "mean_bps": 0.9340815181922388,
+      "position_changes": 178
+    },
+    "holdout_2016": {
+      "n": 2739,
+      "return_pct": -15.59483881503626,
+      "drawdown_pct": 31.434503578800765,
+      "positive_intervals_pct": 49.434100036509676,
+      "mean_bps": -0.6189909995445246,
+      "position_changes": 47
+    }
+  },
+  "USDCAD": {
+    "series": "DEXCAUS",
+    "first": "1971-01-04",
+    "last": "2026-12-18",
+    "nonmissing": 14039,
+    "missing_weekday_rows": 561,
+    "max_calendar_gap_days": 5,
+    "invalid": 0,
+    "full": {
+      "n": 13938,
+      "return_pct": 10.731122378483327,
+      "drawdown_pct": 35.40467280193058,
+      "positive_intervals_pct": 49.949777586454296,
+      "mean_bps": 0.07313442089537724,
+      "position_changes": 181
+    },
+    "holdout_2016": {
+      "n": 2739,
+      "return_pct": -29.162888142472532,
+      "drawdown_pct": 35.4046728019305,
+      "positive_intervals_pct": 48.083242059145675,
+      "mean_bps": -1.2588066587933098,
+      "position_changes": 45
+    }
+  },
+  "AUDUSD": {
+    "series": "DEXUSAL",
+    "first": "1971-01-04",
+    "last": "2026-12-18",
+    "nonmissing": 14026,
+    "missing_weekday_rows": 574,
+    "max_calendar_gap_days": 10,
+    "invalid": 0,
+    "full": {
+      "n": 13925,
+      "return_pct": 3.6156733028088084,
+      "drawdown_pct": 46.278878866924586,
+      "positive_intervals_pct": 47.540394973070015,
+      "mean_bps": 0.02550694369927812,
+      "position_changes": 204
+    },
+    "holdout_2016": {
+      "n": 2739,
+      "return_pct": -38.24582372839815,
+      "drawdown_pct": 43.19387819880354,
+      "positive_intervals_pct": 48.119751734209565,
+      "mean_bps": -1.7597976664408843,
+      "position_changes": 44
+    }
+  },
+  "EURUSD": {
+    "series": "DEXUSEU",
+    "first": "1999-01-04",
+    "last": "2026-12-18",
+    "nonmissing": 7012,
+    "missing_weekday_rows": 283,
+    "max_calendar_gap_days": 5,
+    "invalid": 0,
+    "full": {
+      "n": 6911,
+      "return_pct": 68.7341452717174,
+      "drawdown_pct": 23.529863214574142,
+      "positive_intervals_pct": 50.484734481261754,
+      "mean_bps": 0.7569876796487118,
+      "position_changes": 95
+    },
+    "holdout_2016": {
+      "n": 2739,
+      "return_pct": 10.628804098485922,
+      "drawdown_pct": 16.677601925057594,
+      "positive_intervals_pct": 49.762687112084706,
+      "mean_bps": 0.36878533800552626,
+      "position_changes": 43
+    }
+  },
+  "NZDUSD": {
+    "series": "DEXUSNZ",
+    "first": "1971-01-04",
+    "last": "2026-12-18",
+    "nonmissing": 14017,
+    "missing_weekday_rows": 583,
+    "max_calendar_gap_days": 11,
+    "invalid": 0,
+    "full": {
+      "n": 13916,
+      "return_pct": 256.4916225794449,
+      "drawdown_pct": 73.06864354949955,
+      "positive_intervals_pct": 48.21069272779534,
+      "mean_bps": 0.9134381679464411,
+      "position_changes": 170
+    },
+    "holdout_2016": {
+      "n": 2739,
+      "return_pct": -60.802840890199974,
+      "drawdown_pct": 63.15260923648422,
+      "positive_intervals_pct": 47.35304855786784,
+      "mean_bps": -3.419371717804487,
+      "position_changes": 50
+    }
+  }
+}

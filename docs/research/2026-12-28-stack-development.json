@@ -1,0 +1,184 @@
+{
+  "protocol": "independent-dependent-stack-v1",
+  "code_sha256": "cc4484c75e6f792a3f5dc6664ea9e3c36c57d487311ca90788046a196c50e1d7",
+  "environment": {
+    "numpy": "2.3.5",
+    "scikit-learn": "1.8.0",
+    "scipy": "1.17.0",
+    "threadpoolctl": "3.6.0"
+  },
+  "source_evidence": [
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/ETHUSDT/1h/ETHUSDT-1h-2024-01.zip",
+      "sha256": "2f3d1a6d9292f13b1d6cf86716cbda5b3f6119a310daed1dde5ee3d0d71e2fab"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/ETHUSDT/ETHUSDT-fundingRate-2024-01.zip",
+      "sha256": "5a71469b0b363886df904e784dddefc484dd943334b1fb7454713ce4ed715a4b"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/ETHUSDT/1h/ETHUSDT-1h-2024-02.zip",
+      "sha256": "bde9a1b0824b212ef6cea97065543fda0fc57c33479709d34e5db995fc79af01"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/ETHUSDT/ETHUSDT-fundingRate-2024-02.zip",
+      "sha256": "915fad950c48935f3875d88992b8d78290bc8a6fada44408e3ed14aef9a56670"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/ETHUSDT/1h/ETHUSDT-1h-2024-03.zip",
+      "sha256": "24af0ecf9db1953e8c83e94823f4aae368ff70ba54106ef121c204cb046f9e41"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/ETHUSDT/ETHUSDT-fundingRate-2024-03.zip",
+      "sha256": "e9c1d0f3e7e3b493277c7f826afb223482d56bdc7611144d398ac10e47307907"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/ETHUSDT/1h/ETHUSDT-1h-2024-04.zip",
+      "sha256": "290b594fa46ef95ab9c1486e2640ce2d1894eecd4d71b79bcd30d6632ca75b9f"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/ETHUSDT/ETHUSDT-fundingRate-2024-04.zip",
+      "sha256": "b54c9f05af116ccd921b32b25960ae26954c4983992d44f2390bf1de08b2c724"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/ETHUSDT/1h/ETHUSDT-1h-2024-05.zip",
+      "sha256": "a9b42949325fd4f236c7c88b63f35d94910109218ce2db80b8e29f7a2b2d623b"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/ETHUSDT/ETHUSDT-fundingRate-2024-05.zip",
+      "sha256": "8350ab4d61b12ec61539611e30809039f54814213bc4c937609360b1ff28b5e0"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/ETHUSDT/1h/ETHUSDT-1h-2024-06.zip",
+      "sha256": "479dced4a591035987e084dc8a5e5f3f1f2593704c0aeecdebc20c89b35c1d98"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/ETHUSDT/ETHUSDT-fundingRate-2024-06.zip",
+      "sha256": "def13f4a478c28b0111fb24c57f95fcee80e71982ed74f12e465d20d328e2275"
+    }
+  ],
+  "development_bars": 4368,
+  "development_funding": 546,
+  "stack": {
+    "folds": [
+      {
+        "start": "2024-03-01T00:00:00+00:00",
+        "end": "2024-04-01T00:00:00+00:00",
+        "train_n": 166,
+        "oof_n": 104,
+        "train_digest": "acf43d5bf8142e5f1d4194b89f387c7e34c9aae94a293630fcc11a1c366a09cf",
+        "validation_digest": "71e7295a9dd728b32e0810828dc6ec5ee452708042dc39fa8d466a3a322242a0",
+        "last_train_resolution": "2024-02-28T19:00:01.999999+00:00"
+      },
+      {
+        "start": "2024-04-01T00:00:00+00:00",
+        "end": "2024-05-01T00:00:00+00:00",
+        "train_n": 268,
+        "oof_n": 102,
+        "train_digest": "ceaba7d5a9a01b226fe5d7bcebc84a072de067b251377b14c2662e2e0571dbba",
+        "validation_digest": "93af7415a02be200c0748b0fa939d6658fecdd90bfe51ce94cf4cd72c4ffb5c8",
+        "last_train_resolution": "2024-03-30T19:00:01.999999+00:00"
+      },
+      {
+        "start": "2024-05-01T00:00:00+00:00",
+        "end": "2024-07-01T00:00:00+00:00",
+        "train_n": 370,
+        "oof_n": 191,
+        "train_digest": "72ba70daa4bbefdcf416334aeef8341d9d74f0ecb9e142d538a39036e56d0ff7",
+        "validation_digest": "17222ba9885bb228ece6c1d81dcc242dc6e6de19b9e5a5910153f0d26de41295",
+        "last_train_resolution": "2024-04-29T22:00:01.999999+00:00"
+      }
+    ],
+    "oof_examples": 397,
+    "final_training_examples": 564,
+    "prior": 0.38475177304964536,
+    "oof_base_scores": {
+      "logistic_regression": {
+        "brier": 0.2433361396696094,
+        "log_loss": 0.6811674401918227
+      },
+      "random_forest_classifier": {
+        "brier": 0.2395183034284737,
+        "log_loss": 0.6721650237752365
+      },
+      "extra_trees_classifier": {
+        "brier": 0.23854943958408822,
+        "log_loss": 0.6701697076136969
+      },
+      "gradient_boosting_classifier": {
+        "brier": 0.2514913631773585,
+        "log_loss": 0.701541154228899
+      }
+    },
+    "oof_equal_score": {
+      "brier": 0.23948423432118107,
+      "log_loss": 0.6722288898577583
+    },
+    "oof_prior_score": {
+      "brier": 0.2374422691776175,
+      "log_loss": 0.6678560041937411
+    },
+    "oof_correlation": {
+      "random_forest_classifier|logistic_regression": 0.4885986439241773,
+      "extra_trees_classifier|logistic_regression": 0.5329396992241076,
+      "extra_trees_classifier|random_forest_classifier": 0.4998448785432165,
+      "gradient_boosting_classifier|logistic_regression": 0.38385036387849214,
+      "gradient_boosting_classifier|random_forest_classifier": 0.7365200892299869,
+      "gradient_boosting_classifier|extra_trees_classifier": 0.2102420056343221
+    },
+    "oof_digest": "afa5e171710f022cbd94c1edb08c692c6ecb7c7316bd29a516d04b60f65a8d6b",
+    "dependency_plan": [
+      [
+        "extra_trees_classifier",
+        "gradient_boosting_classifier",
+        "logistic_regression",
+        "random_forest_classifier"
+      ],
+      [
+        "stack"
+      ]
+    ],
+    "model_cards": [
+      {
+        "id": "extra_trees_classifier",
+        "architecture": "extra_trees_classifier",
+        "training_digest": "c3bfd8802486a72f4d75a1401b22aae80e7e72c8c4183c3d3fd8fca053b82226",
+        "weights_digest": "d6db56530f7b3daf9efb723681dbf3566e803ba60889b4858a2134aa252794ec",
+        "stage": "trained"
+      },
+      {
+        "id": "gradient_boosting_classifier",
+        "architecture": "gradient_boosting_classifier",
+        "training_digest": "c3bfd8802486a72f4d75a1401b22aae80e7e72c8c4183c3d3fd8fca053b82226",
+        "weights_digest": "f7fef815e8059673d8c13704996674e83bed2256ac652ffe7575a4ad86882626",
+        "stage": "trained"
+      },
+      {
+        "id": "logistic_regression",
+        "architecture": "logistic_regression",
+        "training_digest": "c3bfd8802486a72f4d75a1401b22aae80e7e72c8c4183c3d3fd8fca053b82226",
+        "weights_digest": "4c85838ca98ed2568b6c819474637ee44634d4030e13707dc080f58a14acfc04",
+        "stage": "trained"
+      },
+      {
+        "id": "random_forest_classifier",
+        "architecture": "random_forest_classifier",
+        "training_digest": "c3bfd8802486a72f4d75a1401b22aae80e7e72c8c4183c3d3fd8fca053b82226",
+        "weights_digest": "923d64f6bf8eed11fbf2c474c9261a032bee58dd8aff442e4544346efb61a863",
+        "stage": "trained"
+      },
+      {
+        "id": "stack",
+        "architecture": "stacked_ensemble",
+        "training_digest": "afa5e171710f022cbd94c1edb08c692c6ecb7c7316bd29a516d04b60f65a8d6b",
+        "weights_digest": "0dd45cbf2e70d6b2a97e8427b147cb713a4276ea77c9c5831537bb9309774561",
+        "stage": "trained"
+      }
+    ],
+    "cutoff": "2024-07-01T00:00:00+00:00",
+    "model_parameters": "fixed independent learners; fixed meta C=.1; no tuning",
+    "promotion_allowed": false,
+    "execution_authorized": false
+  },
+  "holdout_accessed": false
+}

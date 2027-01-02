@@ -4,21 +4,22 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ict-smc-quant-trader"
-version = "0.2.0"
-description = "Research-only ICT/SMC scanning, forecasting and broker handshake contracts"
+version = "0.3.108"
+description = "Adaptive AI-powered quantitative trading and financial intelligence system"
 requires-python = ">=3.11"
 dependencies = ["tzdata>=2025.2"]
 
 [project.optional-dependencies]
-ml = ["numpy>=1.26,<3", "scikit-learn>=1.5,<2", "xgboost>=2.1,<4"]
-financial-agents = ["agno", "requests", "openai", "mcp", "pandas>=2"]
+ml = ["numpy>=1.26,<3", "scikit-learn>=1.5,<2", "xgboost>=2.1,<4", "pandas>=2,<4"]
+financial-agents = ["agno", "requests", "openai", "mcp>=1.30,<3", "pandas>=2"]
 market-research = ["ccxt>=4,<5", "yfinance>=0.2,<2", "selenium>=4,<5", "beautifulsoup4>=4.12,<5"]
 nlp = ["nltk>=3.9,<4"]
-test = ["pytest>=8", "nltk>=3.9,<4"]
+test = ["pytest>=8", "nltk>=3.9,<4", "mcp>=1.30,<3"]
 broker = ["keyring>=25"]
 mt5 = ["MetaTrader5>=5.0.45", "keyring>=25"]
 documents = ["pypdf>=5.0"]
-media = ["Pillow>=10.0"]
+# Compatibility extra: bounded core image headers need no external codec.
+media = []
 parquet = ["pyarrow>=17.0"]
 orchestration = ["langchain[mcp]>=1.4.0", "langgraph>=1.0"]
 
@@ -26,9 +27,10 @@ orchestration = ["langchain[mcp]>=1.4.0", "langgraph>=1.0"]
 ict-smc-broker = "ict_smc_quant.broker_cli:main"
 
 ict-smc-broker-manager = "ict_smc_quant.broker_manager:serve"
+ict-smc-issue28 = "ict_smc_quant.issue28_runner:main"
 
 [tool.setuptools.package-data]
-ict_smc_quant = ["broker_manager.html"]
+ict_smc_quant = ["broker_manager.html", "resources/walk_forward/*.csv", "resources/strategy_catalogue*.json", "resources/selection_bias_audit.json", "resources/learning_family_audit.json", "resources/ICTSMC_NativeProbe.mq5", "resources/ICTSMC_NativeRiskProbe.mq5", "resources/NativeCheckBody.mqh", "resources/NativeAdaptiveBody.mqh", "resources/NativeAdaptiveServiceLoop.mqh", "resources/NativeMarketSnapshot.mqh", "resources/validation_summary.json"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

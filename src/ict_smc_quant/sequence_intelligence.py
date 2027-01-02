@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from hashlib import blake2b
-from math import cos, exp, isfinite, log, sin, sqrt
+from math import cos, exp, fsum, isfinite, log, sin, sqrt
 import re
 from typing import Iterable, Sequence
 
@@ -130,9 +130,9 @@ SEQUENCE_CONCEPTS = (
     ConceptStatus(8, "feed-forward processing", "Two-layer ReLU feed-forward primitive implemented"),
     ConceptStatus(9, "residual pathways", "Residual addition primitive implemented"),
     ConceptStatus(10, "normalization", "Layer normalization primitive implemented"),
-    ConceptStatus(11, "softmax and calibration", "Stable temperature softmax and scoring metrics; fitted calibrator deferred"),
+    ConceptStatus(11, "softmax and calibration", "Stable log-softmax, categorical entropy and scoring metrics; fitted calibrator deferred"),
     ConceptStatus(12, "next-event or next-state prediction", "Logit-to-state distribution adapter only; no trained predictor"),
-    ConceptStatus(13, "supervised loss", "Categorical cross-entropy primitive implemented"),
+    ConceptStatus(13, "supervised loss", "Numerically stable categorical cross-entropy primitive implemented"),
     ConceptStatus(14, "sequence uncertainty diagnostics", "Perplexity diagnostic implemented"),
     ConceptStatus(15, "gradient optimization", "Deterministic SGD update primitive; training loop deferred"),
     ConceptStatus(16, "weight decay", "L2 weight-decay term included in SGD update primitive"),
@@ -299,16 +299,73 @@ def project_qkv(
     return QKV(*projected)
 
 
-def softmax(logits: Sequence[float], temperature: float = 1.0) -> Vector:
-    """Numerically stable softmax; temperature changes sharpness, not calibration."""
+def _log_softmax(logits: Sequence[float], temperature: float = 1.0) -> Vector:
+    """Center before dividing; preserve representable extreme log losses."""
     values = _vector(logits, "logits")
     if not isfinite(temperature) or temperature <= 0:
         raise ValueError("temperature must be positive and finite")
-    scaled = tuple(value / temperature for value in values)
-    peak = max(scaled)
-    exponents = tuple(exp(value - peak) for value in scaled)
-    denominator = sum(exponents)
-    return tuple(value / denominator for value in exponents)
+    peak=max(values)
+    scaled=[]
+    for value in values:
+        delta=value-peak
+        # If subtraction overflowed, large temperatures can still make the
+        # difference representable. A negative infinity is an exact limiting
+        # zero-probability case, not a NaN or an invented finite loss.
+        scaled.append(delta/temperature if isfinite(delta) else value/temperature-peak/temperature)
+    log_z=log(fsum(exp(v) for v in scaled))
+    return tuple(v-log_z for v in scaled)
+
+
+def softmax(logits: Sequence[float], temperature: float = 1.0) -> Vector:
+    """Stable categorical probabilities; temperature is not calibration."""
+    logs=_log_softmax(logits,temperature)
+    return tuple(exp(value) for value in logs)
+
+
+def probability_entropy(probabilities: Sequence[float]) -> float:
+    """Shannon entropy in nats of an explicitly valid categorical simplex."""
+    values=_vector(probabilities,"probabilities")
+    if any(p<0 or p>1 for p in values) or abs(fsum(values)-1)>1e-9:
+        raise ValueError("invalid probability simplex")
+    return max(0.,-fsum(p*log(p) for p in values if p>0))
+
+
+def normalized_entropy(probabilities: Sequence[float]) -> float:
+    values=tuple(probabilities)
+    entropy=probability_entropy(values)
+    return min(1.,entropy/log(len(values))) if len(values)>1 else 0.
+
+
+def softmax_entropy(logits: Sequence[float], temperature: float = 1.0) -> dict:
+    """Uncertainty diagnostic from explicit logits (not expected-return scores)."""
+    p=softmax(logits,temperature)
+    return dict(probabilities=p,entropy_nats=probability_entropy(p),
+                normalized_entropy=normalized_entropy(p),maximum_probability=max(p),
+                calibration_verified=False,execution_authorized=False)
+
+
+def binary_entropy_summary(probabilities_positive) -> dict:
+    """Mean binary predictive entropy for already materialized probabilities."""
+    p=_vector(probabilities_positive,"positive class probabilities")
+    values=[normalized_entropy((1-v,v)) for v in p]
+    return dict(n=len(values),mean_normalized_entropy=fsum(values)/len(values),
+                mean_entropy_nats=log(2)*fsum(values)/len(values),
+                calibration_verified=False,execution_authorized=False)
+
+
+def ensemble_entropy(probabilities) -> dict:
+    """Equal-member mixture entropy and Jensen-Shannon disagreement diagnostic."""
+    rows=tuple(tuple(row) for row in probabilities)
+    if not rows or any(len(row)!=len(rows[0]) for row in rows):
+        raise ValueError("aligned probability rows required")
+    values=[normalized_entropy(row) for row in rows]
+    p=tuple(fsum(column)/len(rows) for column in zip(*rows))
+    mixture=normalized_entropy(p)
+    individual=fsum(values)/len(rows)
+    return dict(mean_distribution=p,mixture_normalized_entropy=mixture,
+                mean_member_normalized_entropy=individual,
+                normalized_js_disagreement=max(0.,min(1.,mixture-individual)),
+                member_count=len(rows),calibration_verified=False,execution_authorized=False)
 
 
 def scaled_dot_product_attention(
@@ -437,10 +494,13 @@ def next_state_distribution(
 def cross_entropy_loss(
     logits: Sequence[float], target_index: int, temperature: float = 1.0
 ) -> float:
-    probabilities = softmax(logits, temperature)
-    if not 0 <= target_index < len(probabilities):
+    logs = _log_softmax(logits, temperature)
+    if type(target_index) is not int or not 0 <= target_index < len(logs):
         raise ValueError("target_index is outside logits")
-    return -log(max(probabilities[target_index], 1e-300))
+    loss=-logs[target_index]
+    if not isfinite(loss):
+        raise ValueError("cross-entropy outside finite representation")
+    return loss
 
 
 def perplexity_from_cross_entropy(loss: float) -> float:

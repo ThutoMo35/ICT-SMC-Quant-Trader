@@ -1,0 +1,107 @@
+{
+  "source": "previously observed repository bundled Binance BTCUSDT 15m fixture",
+  "bars": 11136,
+  "raw_bar_digest": "d906388211679cb03134f765d29ac73da2cea36d9bd63af7b55cd6fec790580f",
+  "first": "2026-09-01T00:00:00+00:00",
+  "last": "2026-12-25T23:45:00+00:00",
+  "evaluation_first": "2026-10-01T00:00:00+00:00",
+  "evaluation_last": "2026-12-23T23:45:00+00:00",
+  "folds": 6,
+  "rules": "existing deterministic scanner, unchanged; two-bar delay, fourth-bar close, nonoverlap, conflicts skipped",
+  "scanner_file_sha256": "59d873dadce4fce84df509e770e9e1a80ef55bbe740da2875cccf4cf772eee5c",
+  "replay_file_sha256": "6328bb02ede66767fc87db45cdbc3203c1e8290bffe148e49d75125aa2201041",
+  "paths": {
+    "6": {
+      "trade_count": 1076,
+      "outcomes_sha256": "4dff183f384b230303f4771cd935f6bb71baec280f6fde69b1310fd3f9bb81b2",
+      "cdar": {
+        "observations": 1076,
+        "confidence": 0.95,
+        "drawdown_at_risk": 0.505033207449666,
+        "conditional_drawdown_at_risk": 0.520569331224202,
+        "max_drawdown": 0.5365293287950564,
+        "empirical_tail_observation_mass": 53.80000000000005,
+        "return_unit": "log_return",
+        "drawdown_unit": "positive_fraction",
+        "method": "empirical time-point drawdowns with fractional worst-tail weighting",
+        "execution_authorized": false
+      },
+      "stress": {
+        "version": "closed-return-drawdown-stress-v1",
+        "observations": 1076,
+        "return_unit": "log_return",
+        "drawdown_unit": "positive_fraction",
+        "replications_per_method": 10000,
+        "seed_shuffle": 17,
+        "seed_block": 2654435752,
+        "block_size": 5,
+        "observed_max_drawdown": 0.5365293287950564,
+        "trade_permutation": {
+          "p50_max_drawdown": 0.541252987619506,
+          "p95_max_drawdown": 0.5750109903310101,
+          "p99_max_drawdown": 0.59140759202364,
+          "worst_max_drawdown": 0.6386213266635866,
+          "mean_max_drawdown": 0.5444851723275237
+        },
+        "moving_block_bootstrap": {
+          "p50_max_drawdown": 0.5449074719681867,
+          "p95_max_drawdown": 0.6616273745783443,
+          "p99_max_drawdown": 0.7009593837478929,
+          "worst_max_drawdown": 0.7567700931720862,
+          "mean_max_drawdown": 0.5394478454501679
+        },
+        "method": "empirical nearest-rank quantiles of max fractional drawdown",
+        "assumptions": "net ordered nonoverlapping trades; compounded closure proxy only; shuffle removes serial dependence; moving blocks approximate local dependence; no mark-to-market, regime or liquidity extrapolation",
+        "execution_authorized": false
+      },
+      "return_basis": "fixed unit-notional net signed log-returns after declared round-trip cost, not actual account returns"
+    },
+    "12": {
+      "trade_count": 1076,
+      "outcomes_sha256": "0e75f3828dccedac520d630414acaff514128e8c86c78d7cd8d0d880a58301bd",
+      "cdar": {
+        "observations": 1076,
+        "confidence": 0.95,
+        "drawdown_at_risk": 0.7304466554675711,
+        "conditional_drawdown_at_risk": 0.7434127376793352,
+        "max_drawdown": 0.7553709195007664,
+        "empirical_tail_observation_mass": 53.80000000000005,
+        "return_unit": "log_return",
+        "drawdown_unit": "positive_fraction",
+        "method": "empirical time-point drawdowns with fractional worst-tail weighting",
+        "execution_authorized": false
+      },
+      "stress": {
+        "version": "closed-return-drawdown-stress-v1",
+        "observations": 1076,
+        "return_unit": "log_return",
+        "drawdown_unit": "positive_fraction",
+        "replications_per_method": 10000,
+        "seed_shuffle": 17,
+        "seed_block": 2654435752,
+        "block_size": 5,
+        "observed_max_drawdown": 0.7553709195007664,
+        "trade_permutation": {
+          "p50_max_drawdown": 0.7543058643977438,
+          "p95_max_drawdown": 0.7664994654681043,
+          "p99_max_drawdown": 0.7730403855333124,
+          "worst_max_drawdown": 0.7863314417234123,
+          "mean_max_drawdown": 0.7558807051645333
+        },
+        "moving_block_bootstrap": {
+          "p50_max_drawdown": 0.7565206695369027,
+          "p95_max_drawdown": 0.820331319590887,
+          "p99_max_drawdown": 0.8408454164610373,
+          "worst_max_drawdown": 0.869756325561079,
+          "mean_max_drawdown": 0.753299603603081
+        },
+        "method": "empirical nearest-rank quantiles of max fractional drawdown",
+        "assumptions": "net ordered nonoverlapping trades; compounded closure proxy only; shuffle removes serial dependence; moving blocks approximate local dependence; no mark-to-market, regime or liquidity extrapolation",
+        "execution_authorized": false
+      },
+      "return_basis": "fixed unit-notional net signed log-returns after declared round-trip cost, not actual account returns"
+    }
+  },
+  "scope": "historical previously observed replay; indicative closure log-return proxy; no mark-to-market, actual fills, funding or demo; no selection/promotion",
+  "execution_authorized": false
+}

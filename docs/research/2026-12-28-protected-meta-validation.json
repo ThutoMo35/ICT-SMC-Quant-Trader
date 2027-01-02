@@ -1,0 +1,323 @@
+{
+  "protocol": "protected-meta-v1",
+  "symbol": "BTCUSDT",
+  "features": [
+    "ffd_log_close",
+    "signed_1h_log_return",
+    "signed_5h_log_return",
+    "signed_20h_log_return",
+    "volatility_20h",
+    "volatility_ratio_5_20",
+    "signed_distance_sma50",
+    "direction"
+  ],
+  "threshold": 0.65,
+  "model": "fixed RandomForestClassifier; no parameter search; no HMM claim",
+  "training_period": [
+    "2021-01-01T00:00:00+00:00",
+    "2021-07-01T00:00:00+00:00"
+  ],
+  "test_period": [
+    "2021-07-01T00:00:00+00:00",
+    "2022-01-01T00:00:00+00:00"
+  ],
+  "training_bars": 4344,
+  "test_bars": 4416,
+  "training_funding_events": 543,
+  "test_funding_events": 552,
+  "training_examples": 555,
+  "training_prior": 0.38198198198198197,
+  "test_baseline_candidates": 563,
+  "test_matched_candidates": 555,
+  "accepted_candidates": 0,
+  "baseline": {
+    "6": {
+      "calendar_days": 184,
+      "trades": 555,
+      "wins": 251,
+      "losses": 304,
+      "win_rate": 0.45225225225225224,
+      "mean_net_trade_return": -0.00020608042736878715,
+      "profit_factor": 0.9093791511562418,
+      "compounded_return": -0.11454883333111576,
+      "daily_closed_mark_drawdown": 0.13187437770140922,
+      "daily_drawdown_duration_days": 126,
+      "daily_ulcer_index": 0.0441051456035123,
+      "max_closed_trade_drawdown": 0.1318743777014098,
+      "sharpe_ratio": -1.4472365623764676,
+      "sortino_ratio": -1.8998249624937582,
+      "calmar_ratio": -1.625937793314751,
+      "annualized_return": -0.2144195346745853,
+      "annualized_volatility": 0.15809933687568345,
+      "ratio_status": "calendar_day_extrapolation",
+      "raw_kelly_fraction": -0.045067541892170715,
+      "quarter_kelly_diagnostic": 0.0,
+      "kelly_status": "research_only",
+      "periods_per_year": 365,
+      "risk_free_per_period": 0.0,
+      "minimum_acceptable_return": 0.0,
+      "equity_basis": "fixed-at-entry <=0.5% nominal stop risk, <=1x notional, compounded closed proxy; not actual NAV",
+      "execution_authorized": false,
+      "mean_log_account_proxy": -0.00021920355140223286,
+      "nominal_risk_fraction_cap": 0.005
+    },
+    "12": {
+      "calendar_days": 184,
+      "trades": 555,
+      "wins": 243,
+      "losses": 312,
+      "win_rate": 0.43783783783783786,
+      "mean_net_trade_return": -0.0004147997347788286,
+      "profit_factor": 0.8266260484654019,
+      "compounded_return": -0.21143902986590335,
+      "daily_closed_mark_drawdown": 0.21195051702916146,
+      "daily_drawdown_duration_days": 170,
+      "daily_ulcer_index": 0.08726840587011983,
+      "max_closed_trade_drawdown": 0.21239987088360676,
+      "sharpe_ratio": -2.8810722685969026,
+      "sortino_ratio": -3.562068856006118,
+      "calmar_ratio": -1.7728598857478604,
+      "annualized_return": -0.3757585694045191,
+      "annualized_volatility": 0.15907389968412777,
+      "ratio_status": "calendar_day_extrapolation",
+      "raw_kelly_fraction": -0.09183073315707108,
+      "quarter_kelly_diagnostic": 0.0,
+      "kelly_status": "research_only",
+      "periods_per_year": 365,
+      "risk_free_per_period": 0.0,
+      "minimum_acceptable_return": 0.0,
+      "equity_basis": "fixed-at-entry <=0.5% nominal stop risk, <=1x notional, compounded closed proxy; not actual NAV",
+      "execution_authorized": false,
+      "mean_log_account_proxy": -0.0004280100024601214,
+      "nominal_risk_fraction_cap": 0.005
+    },
+    "20": {
+      "calendar_days": 184,
+      "trades": 555,
+      "wins": 226,
+      "losses": 329,
+      "win_rate": 0.4072072072072072,
+      "mean_net_trade_return": -0.000693092144658884,
+      "profit_factor": 0.7286846338379608,
+      "compounded_return": -0.32436516505408197,
+      "daily_closed_mark_drawdown": 0.32436516505408197,
+      "daily_drawdown_duration_days": 173,
+      "daily_ulcer_index": 0.1570287823590066,
+      "max_closed_trade_drawdown": 0.3243651650540821,
+      "sharpe_ratio": -4.756029539135127,
+      "sortino_ratio": -5.456544899024061,
+      "calmar_ratio": -1.6666091141187127,
+      "annualized_return": -0.5405899403817536,
+      "annualized_volatility": 0.16066031699216954,
+      "ratio_status": "calendar_day_extrapolation",
+      "raw_kelly_fraction": -0.15161781571451766,
+      "quarter_kelly_diagnostic": 0.0,
+      "kelly_status": "research_only",
+      "periods_per_year": 365,
+      "risk_free_per_period": 0.0,
+      "minimum_acceptable_return": 0.0,
+      "equity_basis": "fixed-at-entry <=0.5% nominal stop risk, <=1x notional, compounded closed proxy; not actual NAV",
+      "execution_authorized": false,
+      "mean_log_account_proxy": -0.000706491052041252,
+      "nominal_risk_fraction_cap": 0.005
+    }
+  },
+  "challenger": {
+    "6": {
+      "calendar_days": 184,
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "win_rate": null,
+      "mean_net_trade_return": null,
+      "profit_factor": null,
+      "compounded_return": 0.0,
+      "daily_closed_mark_drawdown": 0.0,
+      "daily_drawdown_duration_days": 0,
+      "daily_ulcer_index": 0.0,
+      "max_closed_trade_drawdown": 0.0,
+      "sharpe_ratio": null,
+      "sortino_ratio": null,
+      "calmar_ratio": null,
+      "annualized_return": null,
+      "annualized_volatility": null,
+      "ratio_status": "insufficient_sample",
+      "raw_kelly_fraction": null,
+      "quarter_kelly_diagnostic": 0.0,
+      "kelly_status": "insufficient_sample_or_two_sided_outcomes",
+      "periods_per_year": 365,
+      "risk_free_per_period": 0.0,
+      "minimum_acceptable_return": 0.0,
+      "equity_basis": "fixed-at-entry <=0.5% nominal stop risk, <=1x notional, compounded closed proxy; not actual NAV",
+      "execution_authorized": false,
+      "mean_log_account_proxy": null,
+      "nominal_risk_fraction_cap": 0.005
+    },
+    "12": {
+      "calendar_days": 184,
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "win_rate": null,
+      "mean_net_trade_return": null,
+      "profit_factor": null,
+      "compounded_return": 0.0,
+      "daily_closed_mark_drawdown": 0.0,
+      "daily_drawdown_duration_days": 0,
+      "daily_ulcer_index": 0.0,
+      "max_closed_trade_drawdown": 0.0,
+      "sharpe_ratio": null,
+      "sortino_ratio": null,
+      "calmar_ratio": null,
+      "annualized_return": null,
+      "annualized_volatility": null,
+      "ratio_status": "insufficient_sample",
+      "raw_kelly_fraction": null,
+      "quarter_kelly_diagnostic": 0.0,
+      "kelly_status": "insufficient_sample_or_two_sided_outcomes",
+      "periods_per_year": 365,
+      "risk_free_per_period": 0.0,
+      "minimum_acceptable_return": 0.0,
+      "equity_basis": "fixed-at-entry <=0.5% nominal stop risk, <=1x notional, compounded closed proxy; not actual NAV",
+      "execution_authorized": false,
+      "mean_log_account_proxy": null,
+      "nominal_risk_fraction_cap": 0.005
+    },
+    "20": {
+      "calendar_days": 184,
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "win_rate": null,
+      "mean_net_trade_return": null,
+      "profit_factor": null,
+      "compounded_return": 0.0,
+      "daily_closed_mark_drawdown": 0.0,
+      "daily_drawdown_duration_days": 0,
+      "daily_ulcer_index": 0.0,
+      "max_closed_trade_drawdown": 0.0,
+      "sharpe_ratio": null,
+      "sortino_ratio": null,
+      "calmar_ratio": null,
+      "annualized_return": null,
+      "annualized_volatility": null,
+      "ratio_status": "insufficient_sample",
+      "raw_kelly_fraction": null,
+      "quarter_kelly_diagnostic": 0.0,
+      "kelly_status": "insufficient_sample_or_two_sided_outcomes",
+      "periods_per_year": 365,
+      "risk_free_per_period": 0.0,
+      "minimum_acceptable_return": 0.0,
+      "equity_basis": "fixed-at-entry <=0.5% nominal stop risk, <=1x notional, compounded closed proxy; not actual NAV",
+      "execution_authorized": false,
+      "mean_log_account_proxy": null,
+      "nominal_risk_fraction_cap": 0.005
+    }
+  },
+  "brier": 0.24206236869159123,
+  "prior_brier": 0.24202580959337716,
+  "weekly_block_lower": 0.0,
+  "historical_gate_pass": false,
+  "promotion_allowed": false,
+  "execution_authorized": false,
+  "sources": [
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/1h/BTCUSDT-1h-2021-01.zip",
+      "sha256": "00de1eb2f3e3bc7f21b7ab321f1681385726fe7ba55306a7337acfd8f81fedfa"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-2021-01.zip",
+      "sha256": "cff916dc4b638ec3de97828e8911cd91cf7d7a3d0836ec0175869c374e66823d"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/1h/BTCUSDT-1h-2021-02.zip",
+      "sha256": "c5739d16db0aa917f9b4f196cf1dc3c9741b2889253c029571dcd2d00e83ccbb"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-2021-02.zip",
+      "sha256": "819a7b107443686adb313fc5fc223302a29f3981e1d1bd9828ad0ade65a8a8af"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/1h/BTCUSDT-1h-2021-03.zip",
+      "sha256": "518891de0fa643092cac84143c9b35a7cbcebfc75ae0846ce36c8e3adab1929f"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-2021-03.zip",
+      "sha256": "2125fd300848938c7b992b8f7b7b5007d5b277a4ff1ebda7da083b40242729da"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/1h/BTCUSDT-1h-2021-04.zip",
+      "sha256": "0fdf8d01fa2eae368a63dcf709e6e6c5b0fd79bbe83b2f086aefbe2a7890924f"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-2021-04.zip",
+      "sha256": "9cd888e3b0a1954813d0062c2e60426fdc8e34a7f258f6838371ec67f535b028"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/1h/BTCUSDT-1h-2021-05.zip",
+      "sha256": "c209747915a1451a7b51d80d92e68332622c1dd1b9517dc7723f78cfa4f28ab9"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-2021-05.zip",
+      "sha256": "ed934afb9cf84df6ecae742e755147333a84244836a66b51523abc66dd5f63af"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/1h/BTCUSDT-1h-2021-06.zip",
+      "sha256": "5134cef4361e0819b721776da6e99f715141d122e3cfbf4be729e3dfc153ac33"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-2021-06.zip",
+      "sha256": "7b8d9bfb8816636b800764dafb2aa2307d19166c695bfa245adbf7d01d61f766"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/1h/BTCUSDT-1h-2021-07.zip",
+      "sha256": "97241c02191fd4694daf9836269e6f8ed04ef5bf858414de5a3354678552b54d"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-2021-07.zip",
+      "sha256": "8ab3df641d3bcf40527491f8e26d046ad2b662d1950ead9555ad32975571b7fe"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/1h/BTCUSDT-1h-2021-08.zip",
+      "sha256": "4c8290ad0baa9fcf37d45b893e8cae1a1e3b9ef77987a9d9abd64e44ab7deb09"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-2021-08.zip",
+      "sha256": "7eb681cc45b94176f4b9192a62c3a1925d79031ba001cea2d8dec6ff6e5b9c35"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/1h/BTCUSDT-1h-2021-09.zip",
+      "sha256": "22c55191129632daf70611af13e8f2b0f34a5e79f4876f41744a9848c43b9864"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-2021-09.zip",
+      "sha256": "03f25a7c25eef18d5f5b5b7bb0b664cab7a210b409f37e95a54e141808a0752d"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/1h/BTCUSDT-1h-2021-10.zip",
+      "sha256": "d3b55f8ae3689efe9bccc1d9b7082bda39fa7fa194e4c1197a63d1473ca57b4e"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-2021-10.zip",
+      "sha256": "f25820d6add687addbca3ef43bee58f70853a6da53832a0c1bc22d00dc8ec64a"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/1h/BTCUSDT-1h-2021-11.zip",
+      "sha256": "a013f6adfd3012130c0b0bc58895373ae478cd38c646ac87957b855682c7f069"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-2021-11.zip",
+      "sha256": "e2e6b2d7218607e7e4a38137d50f553c2cfb901275c19edf567024c1cc6de85f"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/1h/BTCUSDT-1h-2021-12.zip",
+      "sha256": "f1dff81c6e322f7d5cee3c0808efd4e35b33e371f04ba613054264d9621318f1"
+    },
+    {
+      "url": "https://data.binance.vision/data/futures/um/monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-2021-12.zip",
+      "sha256": "bf3ce484faf41d7dccfd38c5cc3d8de34d8297df30ab10784e874cc10fd1b310"
+    }
+  ],
+  "limitations": "Historical OHLC stop-first, 6/12/20bps + adverse funding, no actual fills, fixed baseline opportunities; classifier uncalibrated, not a prospective forward test.",
+  "protocol_sha256": "aca4707c21becf5d169b1aec5c0319f97a45f93120233d91bfd54dadf1754e71"
+}

@@ -1,0 +1,93 @@
+{
+  "mode": "prior_viewed_development_reference_only",
+  "instrument": "EURUSD",
+  "venue": "HistData",
+  "actual_receipt_time_verified": false,
+  "clock_review_sha256": "5955b1e971ad9850c972b16dab346e58293aa1b1353933003b57fb5dbe65703e",
+  "epochs": [
+    {
+      "month": "202401",
+      "windows": 864,
+      "complete": 625,
+      "incomplete": 239,
+      "archive_sha256": "9a4ae15d87abff93311cc60adf7fe83de9078664c6baaf2984fcc70f160b3da9",
+      "start": "2024-01-22T00:00:00+00:00",
+      "end": "2024-01-31T00:00:00+00:00"
+    },
+    {
+      "month": "202407",
+      "windows": 960,
+      "complete": 594,
+      "incomplete": 366,
+      "archive_sha256": "d46ff671cd5fd65c605d7c03496217dcbca3ed39086dc3afe202f193f518442c",
+      "start": "2024-07-01T00:00:00+00:00",
+      "end": "2024-07-11T00:00:00+00:00"
+    }
+  ],
+  "horizons": [
+    {
+      "status": "descriptive_development",
+      "method": "session-spread-tail-v1",
+      "quantile": 0.9,
+      "horizon_bars": 1,
+      "start": "2024-07-01T00:00:00+00:00",
+      "end": "2024-07-11T00:00:00+00:00",
+      "missing_targets": 366,
+      "missing_forecasts": 64,
+      "metrics": {
+        "session_q90": {
+          "count": 530,
+          "mean_pinball_bps": 0.013792402523505944,
+          "empirical_coverage": 0.9735849056603774
+        },
+        "all_session_q90": {
+          "count": 530,
+          "mean_pinball_bps": 0.01009802486956547,
+          "empirical_coverage": 0.9679245283018868
+        },
+        "last_spread": {
+          "count": 530,
+          "mean_pinball_bps": 0.0718815591608739,
+          "empirical_coverage": 0.15849056603773584
+        }
+      },
+      "execution_authorized": false,
+      "statistical_qualification": "unverified",
+      "promotion_allowed": false
+    },
+    {
+      "status": "descriptive_development",
+      "method": "session-spread-tail-v1",
+      "quantile": 0.9,
+      "horizon_bars": 4,
+      "start": "2024-07-01T00:00:00+00:00",
+      "end": "2024-07-11T00:00:00+00:00",
+      "missing_targets": 124,
+      "missing_forecasts": 26,
+      "metrics": {
+        "session_q90": {
+          "count": 90,
+          "mean_pinball_bps": 0.008849166215065433,
+          "empirical_coverage": 0.9777777777777777
+        },
+        "all_session_q90": {
+          "count": 90,
+          "mean_pinball_bps": 0.00865206170178319,
+          "empirical_coverage": 0.9888888888888889
+        },
+        "last_spread": {
+          "count": 90,
+          "mean_pinball_bps": 0.08687283487191562,
+          "empirical_coverage": 0.14444444444444443
+        }
+      },
+      "execution_authorized": false,
+      "statistical_qualification": "unverified",
+      "promotion_allowed": false
+    }
+  ],
+  "holdout_accessed": false,
+  "actual_broker_fill_verified": false,
+  "execution_authorized": false,
+  "promotion_allowed": false
+}

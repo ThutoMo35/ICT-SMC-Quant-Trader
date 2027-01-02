@@ -36,7 +36,10 @@ def load_series(folder, entry, retrieved):
     return bars
 
 def audit_history(checkpoint=lambda **kw: None):
-    root = Path(os.environ["ICT_SMC_DATA_DIR"])/"historical"/"mt5"
+    configured = os.environ.get("ICT_SMC_DATA_DIR")
+    if not configured:
+        raise ValueError("MT5 history data directory is not configured")
+    root = Path(configured)/"historical"/"mt5"
     manifests = sorted(root.glob("*/manifest.json"))
     if not manifests:
         raise ValueError("No MT5 snapshot manifests in configured data directory")

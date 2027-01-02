@@ -13,7 +13,7 @@ Canonical integration branch: integration/unified-paper-engine. Preserve history
 - QuickScalper: closed-bar ORB/CRT retest state, ADX/DMI regime, z-score, cost-aware sizing, ownership-safe position management; harmonic and tick footprint challengers.
 - UltimateNasdaq: closed-bar EMA8 rejection, session VWAP, DST-aware opening levels, fail-closed calendar, ONNX validation.
 - Nasdaq Python: repair incomplete LSTM pipeline, causal preprocessing, temporal sequence labels, purged walk-forward.
-- 4K UI: APEX-compatible high-DPI responsive UI, asynchronous cancellable streams.
+- 4K UI: ICT-SMC Command Center high-DPI responsive UI, asynchronous cancellable streams.
 - CBOT: causal TPO/value area/POC, initial balance, acceptance and failed auctions; separate tick proxies from actual volume.
 - Copilot-inspired orchestration: context retrieval, tool allowlists, independent review, test generation, audit.
 - Massive forex minute aggregates, Dukascopy and HistData cross-validation; actual archive extraction, UTC provenance, deduplication and quality gates pending.

@@ -1,0 +1,1272 @@
+{
+  "comparisons": [
+    {
+      "as_of": "2026-12-28T14:50:08.652030+00:00",
+      "instrument": "EURUSD",
+      "market": "spot_fx",
+      "timeframe": "15m",
+      "primary": "tickerlayer",
+      "reference": "sifting",
+      "primary_n": 864,
+      "reference_n": 849,
+      "matched": 849,
+      "overlap_fraction": 0.9826388888888888,
+      "primary_only": 15,
+      "reference_only": 0,
+      "timestamp_verified": true,
+      "tolerance_bps": 3,
+      "ohlc": {
+        "open": {
+          "median_abs_bps": 0.5618661447570493,
+          "p95_abs_bps": 2.1471748313783885,
+          "max_abs_bps": 6.7420780582799456
+        },
+        "high": {
+          "median_abs_bps": 0.3709336399701209,
+          "p95_abs_bps": 1.5884213427766867,
+          "max_abs_bps": 27.215210590551063
+        },
+        "low": {
+          "median_abs_bps": 0.2787469395906554,
+          "p95_abs_bps": 1.3077512283523172,
+          "max_abs_bps": 8.40744338988025
+        },
+        "close": {
+          "median_abs_bps": 0.46870679109160385,
+          "p95_abs_bps": 2.0567090784997895,
+          "max_abs_bps": 8.310262240129767
+        }
+      },
+      "return_correlation": 0.9098802448312586,
+      "contiguous_return_pairs": 847,
+      "direction_agreement": 0.8614457831325302,
+      "ranges_overlap": 849,
+      "within_tolerance": 806,
+      "review": 43,
+      "timestamp_unverified": 0,
+      "same_venue": false,
+      "actual_source_independence_verified": false,
+      "execution_authorized": false,
+      "primary_metadata": {
+        "raw_count": 864,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "0303484b58c0977313f58c74c6c710762b3049bf7f09937e852883b39b57d5b1"
+      },
+      "reference_metadata": {
+        "raw_count": 907,
+        "duplicate_rows": 58,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "2ff26ea611a7880c2f9e3b37a9ff886dcafc5bfba288ccc5810eb76708d51717"
+      },
+      "reference_label": "sifting"
+    },
+    {
+      "as_of": "2026-12-28T14:50:08.652030+00:00",
+      "instrument": "EURUSD",
+      "market": "spot_fx",
+      "timeframe": "15m",
+      "primary": "tickerlayer",
+      "reference": "massive",
+      "primary_n": 864,
+      "reference_n": 330,
+      "matched": 330,
+      "overlap_fraction": 0.3819444444444444,
+      "primary_only": 534,
+      "reference_only": 0,
+      "timestamp_verified": true,
+      "tolerance_bps": 3,
+      "ohlc": {
+        "open": {
+          "median_abs_bps": 0.7467423875656736,
+          "p95_abs_bps": 2.335280957650721,
+          "max_abs_bps": 13.36080239560161
+        },
+        "high": {
+          "median_abs_bps": 0.37358738330565977,
+          "p95_abs_bps": 1.7751949210730815,
+          "max_abs_bps": 27.602155952181818
+        },
+        "low": {
+          "median_abs_bps": 1.5915591228872041,
+          "p95_abs_bps": 2.342348250969343,
+          "max_abs_bps": 5.0520643296189895
+        },
+        "close": {
+          "median_abs_bps": 0.6542881583662894,
+          "p95_abs_bps": 2.34120759487614,
+          "max_abs_bps": 9.270834796533705
+        }
+      },
+      "return_correlation": 0.8999195757230387,
+      "contiguous_return_pairs": 329,
+      "direction_agreement": 0.848297213622291,
+      "ranges_overlap": 330,
+      "within_tolerance": 308,
+      "review": 22,
+      "timestamp_unverified": 0,
+      "same_venue": false,
+      "actual_source_independence_verified": false,
+      "execution_authorized": false,
+      "primary_metadata": {
+        "raw_count": 864,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "0303484b58c0977313f58c74c6c710762b3049bf7f09937e852883b39b57d5b1"
+      },
+      "reference_metadata": {
+        "raw_count": 330,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "cbf19f9571e2f8968fb2e257a9f5c3166b447d5eb19376188807387eac504cb8"
+      },
+      "reference_label": "massive"
+    },
+    {
+      "as_of": "2026-12-28T14:50:08.652030+00:00",
+      "instrument": "EURUSD",
+      "market": "spot_fx",
+      "timeframe": "15m",
+      "primary": "tickerlayer",
+      "reference": "twelve_sydney_hypothesis",
+      "primary_n": 864,
+      "reference_n": 917,
+      "matched": 725,
+      "overlap_fraction": 0.6865530303030303,
+      "primary_only": 139,
+      "reference_only": 192,
+      "timestamp_verified": false,
+      "tolerance_bps": 3,
+      "ohlc": {
+        "open": {
+          "median_abs_bps": 0.0,
+          "p95_abs_bps": 0.0,
+          "max_abs_bps": 0.0
+        },
+        "high": {
+          "median_abs_bps": 0.0,
+          "p95_abs_bps": 0.0,
+          "max_abs_bps": 0.0
+        },
+        "low": {
+          "median_abs_bps": 0.0,
+          "p95_abs_bps": 0.0,
+          "max_abs_bps": 0.0
+        },
+        "close": {
+          "median_abs_bps": 0.0,
+          "p95_abs_bps": 0.0,
+          "max_abs_bps": 0.0
+        }
+      },
+      "return_correlation": 1.0,
+      "contiguous_return_pairs": 723,
+      "direction_agreement": 1.0,
+      "ranges_overlap": 725,
+      "within_tolerance": 0,
+      "review": 0,
+      "timestamp_unverified": 725,
+      "same_venue": false,
+      "actual_source_independence_verified": false,
+      "execution_authorized": false,
+      "primary_metadata": {
+        "raw_count": 864,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "0303484b58c0977313f58c74c6c710762b3049bf7f09937e852883b39b57d5b1"
+      },
+      "reference_metadata": {
+        "raw_count": 961,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "37f4cc90e97093c25264c07f5039f8769fdfa786c20ff7bfc8a73f96b7649a0c"
+      },
+      "reference_label": "twelve_sydney_hypothesis"
+    },
+    {
+      "as_of": "2026-12-28T14:50:08.652030+00:00",
+      "instrument": "EURUSD",
+      "market": "spot_fx",
+      "timeframe": "15m",
+      "primary": "tickerlayer",
+      "reference": "twelve_utc_hypothesis",
+      "primary_n": 864,
+      "reference_n": 961,
+      "matched": 769,
+      "overlap_fraction": 0.728219696969697,
+      "primary_only": 95,
+      "reference_only": 192,
+      "timestamp_verified": false,
+      "tolerance_bps": 3,
+      "ohlc": {
+        "open": {
+          "median_abs_bps": 16.370822516896265,
+          "p95_abs_bps": 47.40309426497185,
+          "max_abs_bps": 71.18701070607761
+        },
+        "high": {
+          "median_abs_bps": 16.81441555893942,
+          "p95_abs_bps": 47.311767752410226,
+          "max_abs_bps": 74.44041264459638
+        },
+        "low": {
+          "median_abs_bps": 16.665886428536986,
+          "p95_abs_bps": 48.269410664172625,
+          "max_abs_bps": 69.42400500824631
+        },
+        "close": {
+          "median_abs_bps": 16.376490845540854,
+          "p95_abs_bps": 47.41752203699063,
+          "max_abs_bps": 71.46427020033289
+        }
+      },
+      "return_correlation": 0.005893616280989651,
+      "contiguous_return_pairs": 767,
+      "direction_agreement": 0.496,
+      "ranges_overlap": 133,
+      "within_tolerance": 0,
+      "review": 0,
+      "timestamp_unverified": 769,
+      "same_venue": false,
+      "actual_source_independence_verified": false,
+      "execution_authorized": false,
+      "primary_metadata": {
+        "raw_count": 864,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "0303484b58c0977313f58c74c6c710762b3049bf7f09937e852883b39b57d5b1"
+      },
+      "reference_metadata": {
+        "raw_count": 961,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "37f4cc90e97093c25264c07f5039f8769fdfa786c20ff7bfc8a73f96b7649a0c"
+      },
+      "reference_label": "twelve_utc_hypothesis"
+    },
+    {
+      "as_of": "2026-12-28T14:50:08.652030+00:00",
+      "instrument": "GBPUSD",
+      "market": "spot_fx",
+      "timeframe": "15m",
+      "primary": "tickerlayer",
+      "reference": "sifting",
+      "primary_n": 864,
+      "reference_n": 849,
+      "matched": 849,
+      "overlap_fraction": 0.9826388888888888,
+      "primary_only": 15,
+      "reference_only": 0,
+      "timestamp_verified": true,
+      "tolerance_bps": 3,
+      "ohlc": {
+        "open": {
+          "median_abs_bps": 0.6237379053310721,
+          "p95_abs_bps": 2.4180307089902575,
+          "max_abs_bps": 5.87325515378162
+        },
+        "high": {
+          "median_abs_bps": 0.3900445040787384,
+          "p95_abs_bps": 1.8042682711576146,
+          "max_abs_bps": 13.41402545545252
+        },
+        "low": {
+          "median_abs_bps": 0.4673515963947639,
+          "p95_abs_bps": 1.6466132693509874,
+          "max_abs_bps": 9.463660716030997
+        },
+        "close": {
+          "median_abs_bps": 0.6237233163357655,
+          "p95_abs_bps": 2.2738231984861317,
+          "max_abs_bps": 6.186398537191363
+        }
+      },
+      "return_correlation": 0.9345876001103959,
+      "contiguous_return_pairs": 847,
+      "direction_agreement": 0.8918590522478737,
+      "ranges_overlap": 849,
+      "within_tolerance": 793,
+      "review": 56,
+      "timestamp_unverified": 0,
+      "same_venue": false,
+      "actual_source_independence_verified": false,
+      "execution_authorized": false,
+      "primary_metadata": {
+        "raw_count": 864,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "9b0118a0a713970ca01e3ba41500ae0dd5410b72446ca92243f1c9689330627d"
+      },
+      "reference_metadata": {
+        "raw_count": 907,
+        "duplicate_rows": 58,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "027d4aabbff786f328e4c2808bb167c055ab94fff6dd6fb59e6a31b738c874e2"
+      },
+      "reference_label": "sifting"
+    },
+    {
+      "as_of": "2026-12-28T14:50:08.652030+00:00",
+      "instrument": "USDJPY",
+      "market": "spot_fx",
+      "timeframe": "15m",
+      "primary": "tickerlayer",
+      "reference": "sifting",
+      "primary_n": 864,
+      "reference_n": 848,
+      "matched": 848,
+      "overlap_fraction": 0.9814814814814815,
+      "primary_only": 16,
+      "reference_only": 0,
+      "timestamp_verified": true,
+      "tolerance_bps": 3,
+      "ohlc": {
+        "open": {
+          "median_abs_bps": 0.4406649808038633,
+          "p95_abs_bps": 1.675033513849672,
+          "max_abs_bps": 4.420649741059787
+        },
+        "high": {
+          "median_abs_bps": 0.2292954270342309,
+          "p95_abs_bps": 0.9679124648412739,
+          "max_abs_bps": 2.843156538323222
+        },
+        "low": {
+          "median_abs_bps": 0.2754949199884664,
+          "p95_abs_bps": 1.1147671355864812,
+          "max_abs_bps": 5.80186010680551
+        },
+        "close": {
+          "median_abs_bps": 0.3917259079549805,
+          "p95_abs_bps": 1.6226817541058587,
+          "max_abs_bps": 5.0425897927600225
+        }
+      },
+      "return_correlation": 0.9302587633119819,
+      "contiguous_return_pairs": 846,
+      "direction_agreement": 0.8781362007168458,
+      "ranges_overlap": 848,
+      "within_tolerance": 837,
+      "review": 11,
+      "timestamp_unverified": 0,
+      "same_venue": false,
+      "actual_source_independence_verified": false,
+      "execution_authorized": false,
+      "primary_metadata": {
+        "raw_count": 864,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "6a36d4dda88f2b1fe84669bb1fdd517e164d5ed073bc6eb3349679cb98a154be"
+      },
+      "reference_metadata": {
+        "raw_count": 906,
+        "duplicate_rows": 58,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "5c0b272370891a971ef98f6d612cf77d9d4764439c1b16a54eaa5a6e53016c9d"
+      },
+      "reference_label": "sifting"
+    },
+    {
+      "as_of": "2026-12-28T14:50:08.652030+00:00",
+      "instrument": "USDCHF",
+      "market": "spot_fx",
+      "timeframe": "15m",
+      "primary": "tickerlayer",
+      "reference": "sifting",
+      "primary_n": 864,
+      "reference_n": 849,
+      "matched": 849,
+      "overlap_fraction": 0.9826388888888888,
+      "primary_only": 15,
+      "reference_only": 0,
+      "timestamp_verified": true,
+      "tolerance_bps": 3,
+      "ohlc": {
+        "open": {
+          "median_abs_bps": 0.6920974011736701,
+          "p95_abs_bps": 2.6364808711844385,
+          "max_abs_bps": 9.661613489452185
+        },
+        "high": {
+          "median_abs_bps": 0.3470675682707878,
+          "p95_abs_bps": 1.735699284314422,
+          "max_abs_bps": 13.438213181032875
+        },
+        "low": {
+          "median_abs_bps": 0.575324339096102,
+          "p95_abs_bps": 1.7204893071587666,
+          "max_abs_bps": 4.8258666452180945
+        },
+        "close": {
+          "median_abs_bps": 0.691666570602557,
+          "p95_abs_bps": 2.6458526260081845,
+          "max_abs_bps": 10.581280334920892
+        }
+      },
+      "return_correlation": 0.913095297099079,
+      "contiguous_return_pairs": 847,
+      "direction_agreement": 0.8519417475728155,
+      "ranges_overlap": 849,
+      "within_tolerance": 784,
+      "review": 65,
+      "timestamp_unverified": 0,
+      "same_venue": false,
+      "actual_source_independence_verified": false,
+      "execution_authorized": false,
+      "primary_metadata": {
+        "raw_count": 864,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "780843ce84d59041f0f0b36d2c71a5f540648fa54c7ea285a9056d8595b81caf"
+      },
+      "reference_metadata": {
+        "raw_count": 908,
+        "duplicate_rows": 59,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "b64ca0143cb5496f137cd53978091f6a4fe769cc74e040e913b70e40c3e31628"
+      },
+      "reference_label": "sifting"
+    },
+    {
+      "as_of": "2026-12-28T14:50:08.652030+00:00",
+      "instrument": "AUDUSD",
+      "market": "spot_fx",
+      "timeframe": "15m",
+      "primary": "tickerlayer",
+      "reference": "sifting",
+      "primary_n": 864,
+      "reference_n": 849,
+      "matched": 849,
+      "overlap_fraction": 0.9826388888888888,
+      "primary_only": 15,
+      "reference_only": 0,
+      "timestamp_verified": true,
+      "tolerance_bps": 3,
+      "ohlc": {
+        "open": {
+          "median_abs_bps": 0.7726721320341288,
+          "p95_abs_bps": 2.780910593725478,
+          "max_abs_bps": 5.110613815693494
+        },
+        "high": {
+          "median_abs_bps": 0.3090187110832651,
+          "p95_abs_bps": 1.8402932200531998,
+          "max_abs_bps": 17.019971633381463
+        },
+        "low": {
+          "median_abs_bps": 0.6132053778100747,
+          "p95_abs_bps": 2.0032514311684886,
+          "max_abs_bps": 5.734611480071938
+        },
+        "close": {
+          "median_abs_bps": 0.7690237243818125,
+          "p95_abs_bps": 2.6464704646112955,
+          "max_abs_bps": 7.210192450774643
+        }
+      },
+      "return_correlation": 0.9229040437172993,
+      "contiguous_return_pairs": 847,
+      "direction_agreement": 0.8739184177997528,
+      "ranges_overlap": 849,
+      "within_tolerance": 781,
+      "review": 68,
+      "timestamp_unverified": 0,
+      "same_venue": false,
+      "actual_source_independence_verified": false,
+      "execution_authorized": false,
+      "primary_metadata": {
+        "raw_count": 864,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "1bc754706b34e7901ec35a805a7ac6aed505e7b46c95b9c3f45c209b5f66679e"
+      },
+      "reference_metadata": {
+        "raw_count": 907,
+        "duplicate_rows": 58,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "d7ed541d58683f7bde1eb6495d3661821edfc735cc096954e1ed6abfbb2f63b3"
+      },
+      "reference_label": "sifting"
+    },
+    {
+      "as_of": "2026-12-28T14:50:08.652030+00:00",
+      "instrument": "NZDUSD",
+      "market": "spot_fx",
+      "timeframe": "15m",
+      "primary": "tickerlayer",
+      "reference": "sifting",
+      "primary_n": 864,
+      "reference_n": 848,
+      "matched": 848,
+      "overlap_fraction": 0.9814814814814815,
+      "primary_only": 16,
+      "reference_only": 0,
+      "timestamp_verified": true,
+      "tolerance_bps": 3,
+      "ohlc": {
+        "open": {
+          "median_abs_bps": 0.7498852028889413,
+          "p95_abs_bps": 3.1620553359684442,
+          "max_abs_bps": 7.119971520114799
+        },
+        "high": {
+          "median_abs_bps": 0.3735350425496933,
+          "p95_abs_bps": 1.8698928551391945,
+          "max_abs_bps": 9.101124638973067
+        },
+        "low": {
+          "median_abs_bps": 0.9310466866362728,
+          "p95_abs_bps": 2.8063348331651623,
+          "max_abs_bps": 8.373884645088
+        },
+        "close": {
+          "median_abs_bps": 0.7493583832049846,
+          "p95_abs_bps": 2.976301201682522,
+          "max_abs_bps": 5.9875757802557255
+        }
+      },
+      "return_correlation": 0.9142943012633125,
+      "contiguous_return_pairs": 846,
+      "direction_agreement": 0.8925925925925926,
+      "ranges_overlap": 848,
+      "within_tolerance": 746,
+      "review": 102,
+      "timestamp_unverified": 0,
+      "same_venue": false,
+      "actual_source_independence_verified": false,
+      "execution_authorized": false,
+      "primary_metadata": {
+        "raw_count": 864,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "809bc0da13e9223200f5d184d3eeaeb162c6cd09b6d1438c401c2e0480a3d9fe"
+      },
+      "reference_metadata": {
+        "raw_count": 907,
+        "duplicate_rows": 59,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "079bcd7d421af4eb88f44e2a4cf697c68206f3e26855885272009d295ecbce2e"
+      },
+      "reference_label": "sifting"
+    },
+    {
+      "as_of": "2026-12-28T14:50:08.652030+00:00",
+      "instrument": "USDCAD",
+      "market": "spot_fx",
+      "timeframe": "15m",
+      "primary": "tickerlayer",
+      "reference": "sifting",
+      "primary_n": 864,
+      "reference_n": 849,
+      "matched": 849,
+      "overlap_fraction": 0.9826388888888888,
+      "primary_only": 15,
+      "reference_only": 0,
+      "timestamp_verified": true,
+      "tolerance_bps": 3,
+      "ohlc": {
+        "open": {
+          "median_abs_bps": 0.4873854209096318,
+          "p95_abs_bps": 1.813476923505639,
+          "max_abs_bps": 4.372191474227531
+        },
+        "high": {
+          "median_abs_bps": 0.20908473158729804,
+          "p95_abs_bps": 0.9059833229390484,
+          "max_abs_bps": 4.227963473168023
+        },
+        "low": {
+          "median_abs_bps": 0.27880587444005334,
+          "p95_abs_bps": 1.316432191616492,
+          "max_abs_bps": 6.832791822960836
+        },
+        "close": {
+          "median_abs_bps": 0.48395181222679706,
+          "p95_abs_bps": 1.6021901242406107,
+          "max_abs_bps": 4.366887899214365
+        }
+      },
+      "return_correlation": 0.9161796517833094,
+      "contiguous_return_pairs": 847,
+      "direction_agreement": 0.8654545454545455,
+      "ranges_overlap": 849,
+      "within_tolerance": 838,
+      "review": 11,
+      "timestamp_unverified": 0,
+      "same_venue": false,
+      "actual_source_independence_verified": false,
+      "execution_authorized": false,
+      "primary_metadata": {
+        "raw_count": 864,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "d6673d9a8c606b17183d8d76bf58a8abbedbc5c0838e040e187466fe442a6421"
+      },
+      "reference_metadata": {
+        "raw_count": 907,
+        "duplicate_rows": 58,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "628523b222934ff08c148f6993ad59250866e7a19427c624dd1df27d74637ecd"
+      },
+      "reference_label": "sifting"
+    },
+    {
+      "as_of": "2026-12-28T14:50:08.652030+00:00",
+      "instrument": "XAUUSD",
+      "market": "spot_gold",
+      "timeframe": "15m",
+      "primary": "tickerlayer",
+      "reference": "twelve_sydney_hypothesis",
+      "primary_n": 814,
+      "reference_n": 917,
+      "matched": 700,
+      "overlap_fraction": 0.6789524733268671,
+      "primary_only": 114,
+      "reference_only": 217,
+      "timestamp_verified": false,
+      "tolerance_bps": 10,
+      "ohlc": {
+        "open": {
+          "median_abs_bps": 2.177878215060619,
+          "p95_abs_bps": 8.129749224916292,
+          "max_abs_bps": 13.680609171076116
+        },
+        "high": {
+          "median_abs_bps": 1.142937394709801,
+          "p95_abs_bps": 5.095532022217197,
+          "max_abs_bps": 19.265453182046578
+        },
+        "low": {
+          "median_abs_bps": 1.580941715959816,
+          "p95_abs_bps": 4.954352709771344,
+          "max_abs_bps": 23.269419760323416
+        },
+        "close": {
+          "median_abs_bps": 1.8794916361352116,
+          "p95_abs_bps": 7.687997843312086,
+          "max_abs_bps": 22.539076734783784
+        }
+      },
+      "return_correlation": 0.9282077459703612,
+      "contiguous_return_pairs": 692,
+      "direction_agreement": 0.880466472303207,
+      "ranges_overlap": 698,
+      "within_tolerance": 0,
+      "review": 0,
+      "timestamp_unverified": 700,
+      "same_venue": false,
+      "actual_source_independence_verified": false,
+      "execution_authorized": false,
+      "primary_metadata": {
+        "raw_count": 814,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "43d6aa640d03fc5d18b06cc03224ce7221015bcdca6dcce1a95a65005ce40d06"
+      },
+      "reference_metadata": {
+        "raw_count": 961,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "80d84dec67bb8f9086813fa15279ea6b44beb005db3a55d1fc5c8355f134bbb8"
+      },
+      "reference_label": "twelve_sydney_hypothesis"
+    },
+    {
+      "as_of": "2026-12-28T14:50:08.652030+00:00",
+      "instrument": "XAUUSD",
+      "market": "spot_gold",
+      "timeframe": "15m",
+      "primary": "tickerlayer",
+      "reference": "twelve_utc_hypothesis",
+      "primary_n": 814,
+      "reference_n": 961,
+      "matched": 741,
+      "overlap_fraction": 0.7166344294003868,
+      "primary_only": 73,
+      "reference_only": 220,
+      "timestamp_verified": false,
+      "tolerance_bps": 10,
+      "ohlc": {
+        "open": {
+          "median_abs_bps": 55.63617177729249,
+          "p95_abs_bps": 136.453130266259,
+          "max_abs_bps": 195.15801570383243
+        },
+        "high": {
+          "median_abs_bps": 53.93312898779779,
+          "p95_abs_bps": 135.39174006255539,
+          "max_abs_bps": 197.91319509769986
+        },
+        "low": {
+          "median_abs_bps": 57.66128259506708,
+          "p95_abs_bps": 131.39904623166535,
+          "max_abs_bps": 200.28382351719736
+        },
+        "close": {
+          "median_abs_bps": 55.83820684205849,
+          "p95_abs_bps": 136.08111290900405,
+          "max_abs_bps": 195.028975262683
+        }
+      },
+      "return_correlation": -0.012459957138410093,
+      "contiguous_return_pairs": 732,
+      "direction_agreement": 0.47172413793103446,
+      "ranges_overlap": 145,
+      "within_tolerance": 0,
+      "review": 0,
+      "timestamp_unverified": 741,
+      "same_venue": false,
+      "actual_source_independence_verified": false,
+      "execution_authorized": false,
+      "primary_metadata": {
+        "raw_count": 814,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "43d6aa640d03fc5d18b06cc03224ce7221015bcdca6dcce1a95a65005ce40d06"
+      },
+      "reference_metadata": {
+        "raw_count": 961,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "80d84dec67bb8f9086813fa15279ea6b44beb005db3a55d1fc5c8355f134bbb8"
+      },
+      "reference_label": "twelve_utc_hypothesis"
+    },
+    {
+      "as_of": "2026-12-28T14:50:08.652030+00:00",
+      "instrument": "BTCUSDT",
+      "market": "linear_perpetual",
+      "timeframe": "15m",
+      "primary": "binance",
+      "reference": "bybit",
+      "primary_n": 384,
+      "reference_n": 384,
+      "matched": 384,
+      "overlap_fraction": 1.0,
+      "primary_only": 0,
+      "reference_only": 0,
+      "timestamp_verified": true,
+      "tolerance_bps": 10,
+      "ohlc": {
+        "open": {
+          "median_abs_bps": 0.5109211754477849,
+          "p95_abs_bps": 1.7932116974959333,
+          "max_abs_bps": 2.9957892517738958
+        },
+        "high": {
+          "median_abs_bps": 0.7649997210155466,
+          "p95_abs_bps": 3.4526935552746036,
+          "max_abs_bps": 7.455631782410288
+        },
+        "low": {
+          "median_abs_bps": 0.8856282354111478,
+          "p95_abs_bps": 3.3618397979569745,
+          "max_abs_bps": 9.023165909135479
+        },
+        "close": {
+          "median_abs_bps": 0.5060338835395237,
+          "p95_abs_bps": 1.7793976432193939,
+          "max_abs_bps": 2.9957892517738958
+        }
+      },
+      "return_correlation": 0.9997271227079247,
+      "contiguous_return_pairs": 383,
+      "direction_agreement": 0.9817232375979112,
+      "ranges_overlap": 384,
+      "within_tolerance": 384,
+      "review": 0,
+      "timestamp_unverified": 0,
+      "same_venue": false,
+      "actual_source_independence_verified": false,
+      "execution_authorized": false,
+      "primary_metadata": {
+        "raw_count": 384,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "cb5f5c89e12620f623b40ebff1a44e40fd6c1a82338e36bb5e432d98e4d8f2ce"
+      },
+      "reference_metadata": {
+        "raw_count": 400,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "a2bca5424a8139768c571ea6f5b445ba849d20465a05f1ed6d5f4744f5256134"
+      },
+      "reference_label": "bybit"
+    },
+    {
+      "as_of": "2026-12-28T14:50:08.652030+00:00",
+      "instrument": "BTCUSDT",
+      "market": "linear_perpetual",
+      "timeframe": "15m",
+      "primary": "binance",
+      "reference": "binance",
+      "primary_n": 384,
+      "reference_n": 384,
+      "matched": 384,
+      "overlap_fraction": 1.0,
+      "primary_only": 0,
+      "reference_only": 0,
+      "timestamp_verified": true,
+      "tolerance_bps": 10,
+      "ohlc": {
+        "open": {
+          "median_abs_bps": 0.0,
+          "p95_abs_bps": 0.0,
+          "max_abs_bps": 0.0
+        },
+        "high": {
+          "median_abs_bps": 0.0,
+          "p95_abs_bps": 0.0,
+          "max_abs_bps": 0.0
+        },
+        "low": {
+          "median_abs_bps": 0.0,
+          "p95_abs_bps": 0.0,
+          "max_abs_bps": 0.0
+        },
+        "close": {
+          "median_abs_bps": 0.0,
+          "p95_abs_bps": 0.0,
+          "max_abs_bps": 0.0
+        }
+      },
+      "return_correlation": 1.0,
+      "contiguous_return_pairs": 383,
+      "direction_agreement": 1.0,
+      "ranges_overlap": 384,
+      "within_tolerance": 384,
+      "review": 0,
+      "timestamp_unverified": 0,
+      "same_venue": true,
+      "actual_source_independence_verified": false,
+      "execution_authorized": false,
+      "primary_metadata": {
+        "raw_count": 384,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "cb5f5c89e12620f623b40ebff1a44e40fd6c1a82338e36bb5e432d98e4d8f2ce"
+      },
+      "reference_metadata": {
+        "raw_count": 384,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "dee759ad1358fa20cf99734fd486ccfcfe93434ef99f589f0c91c9293bfe763d"
+      },
+      "reference_label": "binance_repeat"
+    },
+    {
+      "as_of": "2026-12-28T14:50:08.652030+00:00",
+      "instrument": "ETHUSDT",
+      "market": "linear_perpetual",
+      "timeframe": "15m",
+      "primary": "binance",
+      "reference": "bybit",
+      "primary_n": 384,
+      "reference_n": 384,
+      "matched": 384,
+      "overlap_fraction": 1.0,
+      "primary_only": 0,
+      "reference_only": 0,
+      "timestamp_verified": true,
+      "tolerance_bps": 10,
+      "ohlc": {
+        "open": {
+          "median_abs_bps": 0.47974372211937977,
+          "p95_abs_bps": 1.489001692046023,
+          "max_abs_bps": 2.7298664030005524
+        },
+        "high": {
+          "median_abs_bps": 0.7778442738563727,
+          "p95_abs_bps": 3.971743879258241,
+          "max_abs_bps": 12.187772499402028
+        },
+        "low": {
+          "median_abs_bps": 0.9197003741874551,
+          "p95_abs_bps": 4.636507599628011,
+          "max_abs_bps": 15.449489865869975
+        },
+        "close": {
+          "median_abs_bps": 0.5163085996198313,
+          "p95_abs_bps": 1.4769660432081535,
+          "max_abs_bps": 2.6632931619938978
+        }
+      },
+      "return_correlation": 0.9997677845679099,
+      "contiguous_return_pairs": 383,
+      "direction_agreement": 0.9921671018276762,
+      "ranges_overlap": 384,
+      "within_tolerance": 374,
+      "review": 10,
+      "timestamp_unverified": 0,
+      "same_venue": false,
+      "actual_source_independence_verified": false,
+      "execution_authorized": false,
+      "primary_metadata": {
+        "raw_count": 384,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "7396e0f39367b73eec7eab6808a91b8d35b4bd5548bb296ce4066ffba64aa1f4"
+      },
+      "reference_metadata": {
+        "raw_count": 400,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "3bc04c2ca96b9ccca42b5b48f278441562da87b09e8ea76c5624c8bf53d4739f"
+      },
+      "reference_label": "bybit"
+    },
+    {
+      "as_of": "2026-12-28T14:50:08.652030+00:00",
+      "instrument": "XRPUSDT",
+      "market": "linear_perpetual",
+      "timeframe": "15m",
+      "primary": "binance",
+      "reference": "bybit",
+      "primary_n": 384,
+      "reference_n": 384,
+      "matched": 384,
+      "overlap_fraction": 1.0,
+      "primary_only": 0,
+      "reference_only": 0,
+      "timestamp_verified": true,
+      "tolerance_bps": 10,
+      "ohlc": {
+        "open": {
+          "median_abs_bps": 1.3033561642062725,
+          "p95_abs_bps": 3.9674667724653436,
+          "max_abs_bps": 6.62734442309041
+        },
+        "high": {
+          "median_abs_bps": 1.300728413410023,
+          "p95_abs_bps": 4.04122044857652,
+          "max_abs_bps": 10.530472554956205
+        },
+        "low": {
+          "median_abs_bps": 1.3067624959162234,
+          "p95_abs_bps": 4.047217537942219,
+          "max_abs_bps": 32.22607833416023
+        },
+        "close": {
+          "median_abs_bps": 1.3014055234695872,
+          "p95_abs_bps": 3.9695666556396554,
+          "max_abs_bps": 6.62734442309041
+        }
+      },
+      "return_correlation": 0.9990057746379973,
+      "contiguous_return_pairs": 383,
+      "direction_agreement": 1.0,
+      "ranges_overlap": 384,
+      "within_tolerance": 380,
+      "review": 4,
+      "timestamp_unverified": 0,
+      "same_venue": false,
+      "actual_source_independence_verified": false,
+      "execution_authorized": false,
+      "primary_metadata": {
+        "raw_count": 384,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "be68ec382ac0183c26076dd4fc65251c61d7857d1ff96fed861464392893d6ed"
+      },
+      "reference_metadata": {
+        "raw_count": 400,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "eb9ad766f12cb09e281b1a64f89cbea7aa56b43eec70bbcf562a49422a06ac64"
+      },
+      "reference_label": "bybit"
+    },
+    {
+      "instrument": "XAUUSD",
+      "market": "spot_gold",
+      "timeframe": "15m",
+      "primary": "tickerlayer",
+      "reference": "massive",
+      "primary_n": 814,
+      "reference_n": 66,
+      "matched": 66,
+      "overlap_fraction": 0.08108108108108109,
+      "primary_only": 748,
+      "reference_only": 0,
+      "timestamp_verified": true,
+      "tolerance_bps": 10,
+      "ohlc": {
+        "open": {
+          "median_abs_bps": 0.0,
+          "p95_abs_bps": 0.0,
+          "max_abs_bps": 0.0
+        },
+        "high": {
+          "median_abs_bps": 0.0,
+          "p95_abs_bps": 0.0,
+          "max_abs_bps": 0.0
+        },
+        "low": {
+          "median_abs_bps": 0.0,
+          "p95_abs_bps": 0.0,
+          "max_abs_bps": 0.0
+        },
+        "close": {
+          "median_abs_bps": 0.0,
+          "p95_abs_bps": 0.0,
+          "max_abs_bps": 0.0
+        }
+      },
+      "return_correlation": 1.0,
+      "contiguous_return_pairs": 65,
+      "direction_agreement": 1.0,
+      "ranges_overlap": 66,
+      "within_tolerance": 66,
+      "review": 0,
+      "timestamp_unverified": 0,
+      "same_venue": false,
+      "actual_source_independence_verified": false,
+      "execution_authorized": false,
+      "primary_metadata": {
+        "raw_count": 814,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "43d6aa640d03fc5d18b06cc03224ce7221015bcdca6dcce1a95a65005ce40d06"
+      },
+      "reference_metadata": {
+        "raw_count": 66,
+        "duplicate_rows": 0,
+        "conflicting_duplicate_timestamps": 0,
+        "sha256": "7fef3d027b11a6bae6cb987be7f8cd068895b5c5711ad8b4e434c7e7b808041d"
+      },
+      "reference_label": "massive"
+    }
+  ],
+  "footprints": [
+    {
+      "instrument": "BTCUSDT",
+      "venue": "BINANCE_FUTURES_USDM",
+      "start": "2026-12-28T14:39:50.279000+00:00",
+      "end": "2026-12-28T14:40:05.280000+00:00",
+      "as_of": "2026-12-28T14:42:07.187000+00:00",
+      "prints": 432,
+      "bin_size": "5",
+      "totals": {
+        "buy": "60.058",
+        "sell": "13.741",
+        "unknown": "0"
+      },
+      "total_volume": "73.799",
+      "delta": "46.317",
+      "delta_ratio": 0.6276101302185666,
+      "poc_price": "48380",
+      "window_complete": true,
+      "coverage_independently_verified": false,
+      "status": "observed_window",
+      "levels": [
+        {
+          "price": "48360",
+          "buy": "2.913",
+          "sell": "0.588",
+          "unknown": "0",
+          "delta": "2.325",
+          "total": "3.501",
+          "prints": 43,
+          "diagonal_buy_imbalance": false,
+          "diagonal_sell_imbalance": false
+        },
+        {
+          "price": "48365",
+          "buy": "4.391",
+          "sell": "1.345",
+          "unknown": "0",
+          "delta": "3.046",
+          "total": "5.736",
+          "prints": 98,
+          "diagonal_buy_imbalance": true,
+          "diagonal_sell_imbalance": false
+        },
+        {
+          "price": "48370",
+          "buy": "4.826",
+          "sell": "3.127",
+          "unknown": "0",
+          "delta": "1.699",
+          "total": "7.953",
+          "prints": 105,
+          "diagonal_buy_imbalance": true,
+          "diagonal_sell_imbalance": true
+        },
+        {
+          "price": "48375",
+          "buy": "0.458",
+          "sell": "0.002",
+          "unknown": "0",
+          "delta": "0.456",
+          "total": "0.460",
+          "prints": 31,
+          "diagonal_buy_imbalance": false,
+          "diagonal_sell_imbalance": false
+        },
+        {
+          "price": "48380",
+          "buy": "46.072",
+          "sell": "5.651",
+          "unknown": "0",
+          "delta": "40.421",
+          "total": "51.723",
+          "prints": 86,
+          "diagonal_buy_imbalance": false,
+          "diagonal_sell_imbalance": true
+        },
+        {
+          "price": "48385",
+          "buy": "1.398",
+          "sell": "3.028",
+          "unknown": "0",
+          "delta": "-1.630",
+          "total": "4.426",
+          "prints": 69,
+          "diagonal_buy_imbalance": false,
+          "diagonal_sell_imbalance": false
+        }
+      ],
+      "execution_authorized": false,
+      "source_sha256": "8f9321f582f55cd34e7d67beafdd163aafdec5f8c8a81cd61644a5bc53bda4ae"
+    },
+    {
+      "instrument": "ETHUSDT",
+      "venue": "BINANCE_FUTURES_USDM",
+      "start": "2026-12-28T14:39:50.279000+00:00",
+      "end": "2026-12-28T14:40:05.280000+00:00",
+      "as_of": "2026-12-28T14:42:09.283000+00:00",
+      "prints": 411,
+      "bin_size": "0.5",
+      "totals": {
+        "buy": "570.170",
+        "sell": "252.542",
+        "unknown": "0"
+      },
+      "total_volume": "822.712",
+      "delta": "317.628",
+      "delta_ratio": 0.3860743492254884,
+      "poc_price": "1534.0",
+      "window_complete": true,
+      "coverage_independently_verified": false,
+      "status": "observed_window",
+      "levels": [
+        {
+          "price": "1534.0",
+          "buy": "357.668",
+          "sell": "100.317",
+          "unknown": "0",
+          "delta": "257.351",
+          "total": "457.985",
+          "prints": 191,
+          "diagonal_buy_imbalance": false,
+          "diagonal_sell_imbalance": false
+        },
+        {
+          "price": "1534.5",
+          "buy": "211.005",
+          "sell": "103.678",
+          "unknown": "0",
+          "delta": "107.327",
+          "total": "314.683",
+          "prints": 204,
+          "diagonal_buy_imbalance": false,
+          "diagonal_sell_imbalance": true
+        },
+        {
+          "price": "1535.0",
+          "buy": "1.497",
+          "sell": "48.547",
+          "unknown": "0",
+          "delta": "-47.050",
+          "total": "50.044",
+          "prints": 16,
+          "diagonal_buy_imbalance": false,
+          "diagonal_sell_imbalance": false
+        }
+      ],
+      "execution_authorized": false,
+      "source_sha256": "cbbcb6737f58797344fe0fd4d3e152c0751744816da5d076619098771afb7515"
+    },
+    {
+      "instrument": "XRPUSDT",
+      "venue": "BINANCE_FUTURES_USDM",
+      "start": "2026-12-28T14:39:50.279000+00:00",
+      "end": "2026-12-28T14:40:05.280000+00:00",
+      "as_of": "2026-12-28T14:42:10.616000+00:00",
+      "prints": 30,
+      "bin_size": "0.0001",
+      "totals": {
+        "buy": "17977.7",
+        "sell": "25013.6",
+        "unknown": "0"
+      },
+      "total_volume": "42991.3",
+      "delta": "-7035.9",
+      "delta_ratio": -0.16365869373570932,
+      "poc_price": "0.7622",
+      "window_complete": true,
+      "coverage_independently_verified": false,
+      "status": "observed_window",
+      "levels": [
+        {
+          "price": "0.7620",
+          "buy": "0",
+          "sell": "3571.9",
+          "unknown": "0",
+          "delta": "-3571.9",
+          "total": "3571.9",
+          "prints": 6,
+          "diagonal_buy_imbalance": false,
+          "diagonal_sell_imbalance": false
+        },
+        {
+          "price": "0.7621",
+          "buy": "7840.9",
+          "sell": "1425.0",
+          "unknown": "0",
+          "delta": "6415.9",
+          "total": "9265.9",
+          "prints": 5,
+          "diagonal_buy_imbalance": false,
+          "diagonal_sell_imbalance": false
+        },
+        {
+          "price": "0.7622",
+          "buy": "1765.3",
+          "sell": "18883.4",
+          "unknown": "0",
+          "delta": "-17118.1",
+          "total": "20648.7",
+          "prints": 8,
+          "diagonal_buy_imbalance": false,
+          "diagonal_sell_imbalance": false
+        },
+        {
+          "price": "0.7623",
+          "buy": "8062.2",
+          "sell": "144.6",
+          "unknown": "0",
+          "delta": "7917.6",
+          "total": "8206.8",
+          "prints": 7,
+          "diagonal_buy_imbalance": false,
+          "diagonal_sell_imbalance": false
+        },
+        {
+          "price": "0.7624",
+          "buy": "309.3",
+          "sell": "988.7",
+          "unknown": "0",
+          "delta": "-679.4",
+          "total": "1298.0",
+          "prints": 4,
+          "diagonal_buy_imbalance": false,
+          "diagonal_sell_imbalance": false
+        }
+      ],
+      "execution_authorized": false,
+      "source_sha256": "721989170c76a5095881fe10971962bfa26ed7bdb6387fb2e3571d437e46014f"
+    }
+  ],
+  "execution_authorized": false
+}

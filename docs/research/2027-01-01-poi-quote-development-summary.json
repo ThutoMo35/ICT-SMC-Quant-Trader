@@ -1,0 +1,661 @@
+{
+  "aggregate_by_pair": {
+    "D1/H1": {
+      "abstain": 974,
+      "missing_lower_bar": 514
+    },
+    "H1/M5": {
+      "abstain": 12305,
+      "missing_lower_bar": 5551
+    },
+    "H4/M15": {
+      "abstain": 4060,
+      "missing_lower_bar": 1892
+    }
+  },
+  "aggregate_calendar_grid_counts": {
+    "abstain": 17339,
+    "missing_lower_bar": 7957
+  },
+  "clock_review_sha256": "df5f9c398acf7333f3dd01d8eac5cb4b49aa5f3c625f57468a44d560025d2878",
+  "detector_sha256": "effbe831ff826727824a140a9c3e8f2264eb55c5a657f339faaddc61f7c9cca5",
+  "execution_authorized": false,
+  "holdout_accessed": false,
+  "interpretation": "No sequence qualified. D1 unavailable from strict UTC study bins; H4/M15 warmup or gaps; H1/M5 inspected covered context but no complete causal sequence. Neither profitability nor lack of profitability is demonstrated by zero hypothetical trades.",
+  "mode": "prior_viewed_development_reference_only",
+  "promotion_allowed": false,
+  "protocol": "ba121a614d6e5ea809db517757d1f4db48e442c4b3943c6fe96dcd0dcfe5c801",
+  "quote_replay_sha256": "b64c83b6074c1cf1fbd4f22d5715fde05418a3947e8c035c291bcaaecc4df9b0",
+  "report_sha256": "e9e094a6e03247f756094e70bb19a400c4d984775db80c09743522d6d3edf73e",
+  "reports": [
+    {
+      "completed_bid_bars": {
+        "D1": 0,
+        "H1": 479,
+        "H4": 107,
+        "M15": 1991,
+        "M5": 6032
+      },
+      "end_utc": "2024-02-01T05:00:00+00:00",
+      "execution_authorized": false,
+      "instrument": "XAUUSD",
+      "month": "202401",
+      "pairs": [
+        {
+          "higher_tf": "D1",
+          "lower_tf": "H1",
+          "summary": {
+            "abstention_reasons": {
+              "missing_or_invalid_sequence_data": 479
+            },
+            "calendar_closes": 744,
+            "dispositions": {
+              "abstain": 479,
+              "missing_lower_bar": 265
+            },
+            "matched_closed_count": 0,
+            "protection_abstention_reasons": {},
+            "replay_episodes": 0,
+            "scenarios": {
+              "base": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              },
+              "combined_stress": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              },
+              "cost_stress": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              },
+              "spread_stress": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              }
+            }
+          }
+        },
+        {
+          "higher_tf": "H4",
+          "lower_tf": "M15",
+          "summary": {
+            "abstention_reasons": {
+              "missing_or_invalid_sequence_data": 19,
+              "stale_discontinuous_or_warmup": 1972
+            },
+            "calendar_closes": 2976,
+            "dispositions": {
+              "abstain": 1991,
+              "missing_lower_bar": 985
+            },
+            "matched_closed_count": 0,
+            "protection_abstention_reasons": {},
+            "replay_episodes": 0,
+            "scenarios": {
+              "base": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              },
+              "combined_stress": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              },
+              "cost_stress": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              },
+              "spread_stress": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              }
+            }
+          }
+        },
+        {
+          "higher_tf": "H1",
+          "lower_tf": "M5",
+          "summary": {
+            "abstention_reasons": {
+              "incomplete_causal_sequence": 155,
+              "missing_or_invalid_sequence_data": 11,
+              "no_active_higher_poi": 319,
+              "no_recent_active_fvg": 968,
+              "stale_discontinuous_or_warmup": 4579
+            },
+            "calendar_closes": 8928,
+            "dispositions": {
+              "abstain": 6032,
+              "missing_lower_bar": 2896
+            },
+            "matched_closed_count": 0,
+            "protection_abstention_reasons": {},
+            "replay_episodes": 0,
+            "scenarios": {
+              "base": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              },
+              "combined_stress": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              },
+              "cost_stress": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              },
+              "spread_stress": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              }
+            }
+          }
+        }
+      ],
+      "promotion_allowed": false,
+      "receipt_basis": "archive_event_time_assumption",
+      "rule_version": "poi-quote-development-v1",
+      "source_id": "HistData",
+      "source_sha256": "5b73733b7e1fcc5f10943602d83e54396338f7e106a2f80f03605eabf37a8990",
+      "start_utc": "2024-01-01T05:00:00+00:00",
+      "tick_count": 3062220,
+      "venue": "HistData"
+    },
+    {
+      "completed_bid_bars": {
+        "D1": 0,
+        "H1": 495,
+        "H4": 114,
+        "M15": 2069,
+        "M5": 6273
+      },
+      "end_utc": "2024-08-01T04:00:00+00:00",
+      "execution_authorized": false,
+      "instrument": "XAUUSD",
+      "month": "202407",
+      "pairs": [
+        {
+          "higher_tf": "D1",
+          "lower_tf": "H1",
+          "summary": {
+            "abstention_reasons": {
+              "missing_or_invalid_sequence_data": 495
+            },
+            "calendar_closes": 744,
+            "dispositions": {
+              "abstain": 495,
+              "missing_lower_bar": 249
+            },
+            "matched_closed_count": 0,
+            "protection_abstention_reasons": {},
+            "replay_episodes": 0,
+            "scenarios": {
+              "base": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              },
+              "combined_stress": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              },
+              "cost_stress": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              },
+              "spread_stress": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              }
+            }
+          }
+        },
+        {
+          "higher_tf": "H4",
+          "lower_tf": "M15",
+          "summary": {
+            "abstention_reasons": {
+              "missing_or_invalid_sequence_data": 15,
+              "stale_discontinuous_or_warmup": 2054
+            },
+            "calendar_closes": 2976,
+            "dispositions": {
+              "abstain": 2069,
+              "missing_lower_bar": 907
+            },
+            "matched_closed_count": 0,
+            "protection_abstention_reasons": {},
+            "replay_episodes": 0,
+            "scenarios": {
+              "base": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              },
+              "combined_stress": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              },
+              "cost_stress": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              },
+              "spread_stress": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              }
+            }
+          }
+        },
+        {
+          "higher_tf": "H1",
+          "lower_tf": "M5",
+          "summary": {
+            "abstention_reasons": {
+              "incomplete_causal_sequence": 201,
+              "missing_or_invalid_sequence_data": 11,
+              "no_active_higher_poi": 288,
+              "no_recent_active_fvg": 1011,
+              "stale_discontinuous_or_warmup": 4762
+            },
+            "calendar_closes": 8928,
+            "dispositions": {
+              "abstain": 6273,
+              "missing_lower_bar": 2655
+            },
+            "matched_closed_count": 0,
+            "protection_abstention_reasons": {},
+            "replay_episodes": 0,
+            "scenarios": {
+              "base": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              },
+              "combined_stress": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              },
+              "cost_stress": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              },
+              "spread_stress": {
+                "dispositions": {},
+                "matched_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                },
+                "own_closed": {
+                  "mean_net_bps": null,
+                  "mean_net_r": null,
+                  "profit_factor": null,
+                  "profit_factor_status": "undefined_no_trades",
+                  "trades": 0,
+                  "win_rate": null
+                }
+              }
+            }
+          }
+        }
+      ],
+      "promotion_allowed": false,
+      "receipt_basis": "archive_event_time_assumption",
+      "rule_version": "poi-quote-development-v1",
+      "source_id": "HistData",
+      "source_sha256": "cec29b35b592b3ca9810b84e0af81ea6e84af78d1d16f22e2ee2eb4bddb7c810",
+      "start_utc": "2024-07-01T04:00:00+00:00",
+      "tick_count": 5682739,
+      "venue": "HistData"
+    }
+  ],
+  "runner_sha256": "95fed87f2caf182fc9caa93769d96449545b787cc39559ca29a93b72bcd2fb27",
+  "source_code_sha256": "aeac8dd7b1f134dbf468556592c584023188dfa4f34ad3dafdf2a259083b3003",
+  "total_tick_count": 8744959
+}

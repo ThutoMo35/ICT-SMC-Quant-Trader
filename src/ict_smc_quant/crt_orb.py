@@ -1,11 +1,12 @@
 """Deterministic Candle Range Theory and Opening Range Breakout scanners."""
 from __future__ import annotations
 from dataclasses import dataclass
-from datetime import time
+from datetime import time, timedelta
 from hashlib import sha256
 from typing import Iterable
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from .contracts import MarketBar, SetupCandidate, SetupState
+from .data_pipeline import timeframe_seconds
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,6 +90,7 @@ def scan_crt(bars: Iterable[MarketBar], config: CRTConfig | None = None) -> list
     found: list[SetupCandidate] = []
     for ref_end in range(cfg.reference_bars - 1, len(data) - 1):
         reference = data[ref_end - cfg.reference_bars + 1:ref_end + 1]
+        if any(y.timestamp-x.timestamp!=timedelta(seconds=timeframe_seconds(x.timeframe)) for x,y in zip(reference,reference[1:])):continue
         ref_high = max(item.high for item in reference)
         ref_low = min(item.low for item in reference)
         if ref_high - ref_low < cfg.minimum_range:
@@ -97,6 +99,7 @@ def scan_crt(bars: Iterable[MarketBar], config: CRTConfig | None = None) -> list
         last_index = min(len(data), ref_end + cfg.max_age_bars + 1)
         for i in range(ref_end + 1, last_index):
             bar = data[i]
+            if bar.timestamp-data[i-1].timestamp!=timedelta(seconds=timeframe_seconds(bar.timeframe)):break
             shared_evidence = {
                 "reference_time": ref_time,
                 "reference_bars": cfg.reference_bars,
@@ -142,10 +145,17 @@ def scan_orb(bars: Iterable[MarketBar], config: ORBConfig | None = None) -> list
         if len(session_bars) <= cfg.opening_range_bars:
             continue
         opening = session_bars[:cfg.opening_range_bars]
+        step=timedelta(seconds=timeframe_seconds(opening[0].timeframe))
+        start=opening[0].timestamp.astimezone(zone)
+        if (start.hour,start.minute,start.second)!=(hour,minute,0) or any(y.timestamp-x.timestamp!=step for x,y in zip(opening,opening[1:])):
+            continue
         range_high = max(item.high for item in opening)
         range_low = min(item.low for item in opening)
         range_end = opening[-1].timestamp
+        previous=opening[-1]
         for bar in session_bars[cfg.opening_range_bars:]:
+            if bar.timestamp-previous.timestamp!=step:break
+            previous=bar
             local = bar.timestamp.astimezone(zone)
             elapsed = (local.hour * 60 + local.minute) - (hour * 60 + minute)
             if elapsed > cfg.max_session_minutes:
@@ -255,3 +265,72 @@ def h4_m15_context(reference: MarketBar, bars: Iterable[MarketBar], *, as_of) ->
                         result.update(stage="fvg_waiting_retest", entry_zone=zone)
                         break
     return result
+
+
+def session_opening_context(bars, *, as_of):
+    """Point-in-time first two M15 opening bars and causal post-range states.
+
+    The level is retained independently of breakout. Market clock is indicative;
+    no broker holiday, availability, fill, or future direction claim.
+    """
+    from datetime import datetime, timezone
+    from .temporal import SESSION_OPENINGS, temporal_context
+    from .data_pipeline import completed_at
+    data=list(bars)
+    if as_of.utcoffset()!=timedelta(0):
+        raise ValueError("UTC decision required")
+    if any(timeframe_seconds(b.timeframe)!=900 for b in data):
+        raise ValueError("M15 required")
+    # Exclude all partial or not-yet-received candles before scanning.
+    eligible=[b for b in data if b.is_closed and completed_at(b)<=as_of and b.received_at<=as_of]
+    _validate(eligible)
+    if any(b.received_at<completed_at(b) or b.low<=0 for b in eligible):
+        raise ValueError("invalid opening history")
+    lookup={b.timestamp:b for b in eligible}; step=timedelta(minutes=15)
+    ctx=temporal_context(as_of)
+    results=[]
+    for name,tz,clock in SESSION_OPENINGS:
+        zone=ZoneInfo(tz); local=as_of.astimezone(zone)
+        hour,minute=map(int,clock.split(":"))
+        start=datetime.combine(local.date(),time(hour,minute),tzinfo=zone).astimezone(timezone.utc)
+        end=start+2*step
+        row=dict(session=name,open_utc=start.isoformat(),range_end_utc=end.isoformat(),
+                 state="waiting",bias="neutral",high=None,low=None,execution_authorized=False)
+        if local.weekday()>=5 or ctx.fx_weekend:
+            results.append(dict(row,state="non_session_day"));continue
+        if as_of<end:
+            results.append(dict(row,state="waiting_for_open" if as_of<start else "forming"));continue
+        opening=[lookup.get(start+i*step) for i in range(2)]
+        if any(b is None for b in opening):
+            results.append(dict(row,state="missing_opening_bars"));continue
+        hi=max(b.high for b in opening);lo=min(b.low for b in opening)
+        range_at=max(b.received_at for b in opening)
+        row.update(high=hi,low=lo,mid=(hi+lo)/2,state="range_complete",
+                   available_at=range_at.isoformat(),range_available_at=range_at.isoformat(),
+                   opening_candles=[dict(open_utc=b.timestamp.isoformat(),high=b.high,low=b.low) for b in opening])
+        if as_of>=start+timedelta(hours=3):
+            results.append(dict(row,state="window_complete"));continue
+        later=[b for b in eligible if end<=b.timestamp<start+timedelta(hours=3)]
+        if later and (later[0].timestamp!=end or any(b.timestamp-a.timestamp!=step for a,b in zip(later,later[1:])) or completed_at(later[-1])+step<=as_of):
+            results.append(dict(row,state="discontinuous"));continue
+        if not later:
+            results.append(dict(row,state="range_complete" if as_of<end+step else "missing_followthrough"));continue
+        # The opening range was knowable earlier than a subsequent sweep or
+        # acceptance. Delayed receipts may also make an earlier candle the
+        # last dependency to become visible. Do not backdate the bias.
+        observation_at=max(range_at,*(b.received_at for b in later))
+        row["available_at"]=observation_at.isoformat()
+        last=later[-1]; compare=later[-2:]
+        up=last.high>hi and lo<=last.close<=hi
+        down=last.low<lo and lo<=last.close<=hi
+        if up and down:row.update(state="double_sweep")
+        elif up:row.update(state="high_sweep_rejection",bias="bearish")
+        elif down:row.update(state="low_sweep_rejection",bias="bullish")
+        elif len(compare)==2 and all(b.close>hi for b in compare):row.update(state="accepted_above",bias="bullish")
+        elif len(compare)==2 and all(b.close<lo for b in compare):row.update(state="accepted_below",bias="bearish")
+        elif last.close>hi:row.update(state="breakout_above_unconfirmed")
+        elif last.close<lo:row.update(state="breakout_below_unconfirmed")
+        else:row.update(state="inside_range")
+        if row["bias"]!="neutral":row["bias_available_at"]=observation_at.isoformat()
+        results.append(row)
+    return results
