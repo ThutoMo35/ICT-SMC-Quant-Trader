@@ -163,3 +163,122 @@ def test_timestamp_gate_matches_integer_oracle(dtype, lo, hi):
             assert r["timed_reference"].exit_time_ms == t[j]
         else:
             assert all(o.status == expected and o.entry is None for o in r.values())
+
+
+@pytest.mark.parametrize("direction,entry,atr", [
+    (1, 1.5e308, 1e307), (-1, 1.5e308, 3e307),
+    (1, 1e16, .1), (-1, 1e16, .1),
+    (1, 1e308, 1.7e308), (-1, 1e308, 1.7e308),
+])
+def test_nonrepresentable_protection_is_paired_unavailable(direction, entry, atr):
+    r = replay_episode([0,1000],[entry,entry],[entry,entry],
+                       start_ms=0,end_ms=1000,direction=direction,atr=atr)
+    assert all(o.status == "invalid_protection" for o in r.values())
+    assert all(o.entry is None and o.exit is None and not o.net_r for o in r.values())
+
+
+@pytest.mark.parametrize("direction", [1, -1])
+def test_exact_fee_arithmetic_avoids_overflow_in_intermediate_product(direction):
+    from fractions import Fraction
+    entry = 1e307
+    exit_price = entry + direction*1e305
+    risk = 1.5*1e305
+    costs = (0, 100, 10000)
+    r = replay_episode([0,1000],[entry,exit_price],[entry,exit_price],
+                       start_ms=0,end_ms=1000,direction=direction,atr=1e305,costs_bps=costs)
+    x = r["timed_reference"]
+    p, e, v = map(Fraction, (exit_price,entry,risk))
+    gross = direction*(p-e)
+    assert x.status == "time_exit"
+    assert x.net_bps == tuple(float(gross/e*10000-c) for c in costs)
+    assert x.net_r == tuple(float((gross-e*c/10000)/v) for c in costs)
+    assert all(np.isfinite(o.net_r).all() for o in r.values())
+
+
+@pytest.mark.parametrize("direction", [1, -1])
+def test_unrepresentable_net_bps_or_r_cannot_score_any_variant(direction):
+    # Quote path and geometry are representable; the relative return is not.
+    entry = 1e-300
+    r = replay_episode([0,1000],[entry,1e300],[entry,1e300],
+                       start_ms=0,end_ms=1000,direction=direction,atr=1e-302)
+    assert all(o.status == "unrepresentable_metrics" for o in r.values())
+    assert all(o.entry is None and o.exit is None and not o.net_bps for o in r.values())
+
+
+@pytest.mark.parametrize("direction", [1, -1])
+def test_unrepresentable_cost_r_rejects_even_if_bps_finite(direction):
+    r = replay_episode([0,1000],[1.,1.],[1.,1.],start_ms=0,end_ms=1000,
+                       direction=direction,atr=1e-15,costs_bps=(0,1e308))
+    assert all(o.status == "unrepresentable_metrics" for o in r.values())
+    assert all(not o.net_r and o.entry is None for o in r.values())
+
+
+@pytest.mark.parametrize("direction", [1,-1])
+@pytest.mark.parametrize("boundary", ["stop","target"])
+def test_exact_executable_price_touch_uses_stored_protection(direction,boundary):
+    # A gain-based comparison can miss a quote at the exact rounded level.
+    # Pick ATR to induce rounding of the requested price level inward.
+    entry=100.0
+    atr = .1 if boundary=="target" else .2
+    risk=1.5*atr
+    price=entry-direction*risk if boundary=="stop" else entry+direction*2*risk
+    r=replay_episode([0,1000,2000],[entry,price,entry],[entry,price,entry],
+                     start_ms=0,end_ms=2000,direction=direction,atr=atr)
+    assert r["fixed_protection"].status == boundary
+    assert r["fixed_protection"].exit == price
+    assert r["fixed_protection"].exit_time_ms == 1000
+
+
+@pytest.mark.parametrize("direction", [1,-1])
+def test_fee_exceeding_float_distance_does_not_arm_break_even(direction):
+    # The fee distance may exceed float range while normalized outcome R is
+    # finite. It cannot be reached; do not arm, and compute exact R.
+    from fractions import Fraction
+    entry=8e307
+    atr=1e307
+    r=replay_episode([0,1000,2000],[entry,entry,entry],[entry,entry,entry],
+                     start_ms=0,end_ms=2000,direction=direction,atr=atr,costs_bps=(50000,))
+    assert r["break_even"].status=="time_exit"
+    assert r["break_even"].net_bps==(-50000.,)
+    assert r["break_even"].net_r==(float(-Fraction(entry)*5/Fraction(1.5*atr)),)
+
+
+@pytest.mark.parametrize("direction", [1,-1])
+def test_exact_fee_arithmetic_preserves_tiny_cost_before_r_normalization(direction):
+    from fractions import Fraction
+    entry=1e-300
+    atr=1e-315
+    # Positive fee is below the minimum representable absolute price
+    # distance; dividing by the tiny risk still produces a nonzero R.
+    c=1e-30
+    r=replay_episode([0,1000],[entry,entry],[entry,entry],start_ms=0,end_ms=1000,
+                     direction=direction,atr=atr,costs_bps=(c,))
+    assert r["timed_reference"].net_bps==(-c,)
+    assert r["timed_reference"].net_r==(float(-Fraction(entry)*Fraction(c)/10000/Fraction(1.5*atr)),)
+
+
+@pytest.mark.parametrize("direction", [1,-1])
+def test_price_and_cost_metrics_match_independent_decimal_oracle(direction):
+    import random
+    from decimal import Decimal, localcontext
+    rng=random.Random(991)
+    with localcontext() as ctx:
+        ctx.prec=1200
+        for _ in range(250):
+            entry=10.**rng.randint(-300,300)
+            atr=entry*rng.uniform(.005,.2)
+            p=entry*rng.uniform(.6,1.4)
+            c=10.**rng.randint(-300,100)
+            costs=(0.,12.,c)
+            r=replay_episode([0,1000],[entry,p],[entry,p],start_ms=0,end_ms=1000,
+                             direction=direction,atr=atr,costs_bps=costs)
+            assert r["timed_reference"].status=="time_exit"
+            for o in r.values():
+                assert o.exit is not None
+                e=Decimal.from_float(entry)
+                risk=Decimal.from_float(1.5*atr)
+                gross=direction*(Decimal.from_float(o.exit)-e)
+                expected_bps=tuple(float(gross/e*10000-Decimal.from_float(f)) for f in costs)
+                expected_r=tuple(float((gross-e*Decimal.from_float(f)/10000)/risk) for f in costs)
+                assert o.net_bps == expected_bps
+                assert o.net_r == expected_r

@@ -5,6 +5,7 @@ exchange times, not proof of the historical client receipt time or actual fill.
 """
 from bisect import bisect_left
 from math import isfinite
+from fractions import Fraction
 from dataclasses import dataclass
 
 VARIANTS = ("timed_reference", "fixed_protection", "break_even", "spread_gated_fixed")
@@ -36,6 +37,7 @@ def replay_episode(times, bids, asks, *, start_ms, end_ms, direction, atr,
             or end_ms <= start_ms or type(max_gap_ms) is not int or max_gap_ms <= 0
             or not costs_bps or any(not isfinite(c) or c < 0 for c in costs_bps)):
         raise ValueError("invalid episode")
+    direction = int(direction)
     t = np.asarray(times)
     b, a = np.asarray(bids, dtype=float), np.asarray(asks, dtype=float)
     def unavailable(reason):
@@ -67,9 +69,10 @@ def replay_episode(times, bids, asks, *, start_ms, end_ms, direction, atr,
         return unavailable("uncovered_quote_gap")
     entry = float(a[i] if direction == 1 else b[i])
     spread = float(a[i]-b[i])
-    risk = 1.5*atr
+    risk = 1.5*float(atr)
     stop, target = entry-direction*risk, entry+direction*2*risk
-    if min(stop, target) <= 0:
+    if (not all(isfinite(x) and x > 0 for x in (risk, stop, target))
+            or not (stop < entry < target if direction == 1 else target < entry < stop)):
         return unavailable("invalid_protection")
     # A replay cannot score an entry when its first executable quote has
     # already crossed either planned protection boundary.  Without this
@@ -87,34 +90,57 @@ def replay_episode(times, bids, asks, *, start_ms, end_ms, direction, atr,
     def first(mask):
         hits = np.flatnonzero(mask)
         return int(hits[0]) if len(hits) else len(q)
+    # Only a handful of final outcomes need exact arithmetic. Preserve
+    # finite binary64 quote/ATR inputs without multiplying extreme fees
+    # into overflow or rounding tiny fee distances to zero before dividing
+    # by risk. The high-volume quote path remains vectorized.
+    e, r = Fraction(entry), Fraction(risk)
+    fees = tuple(Fraction(float(c)) for c in costs_bps)
+    spread_bps = float(Fraction(spread)/e*10000)
+    try:
+        cost_distance = float(e*max(fees)/10000)
+    except OverflowError:
+        # A fee beyond the largest finite price distance cannot be covered
+        # by an observed gain. It must never arm the break-even rule.
+        cost_distance = None
+
     def outcome(k, status, price=None):
         p = float(q[k] if price is None else price)
-        gross = direction*(p-entry)
-        return ExitOutcome(status, entry, p, int(t[i+k]), spread/entry*10000,
-            tuple(gross/entry*10000-c for c in costs_bps),
-            tuple((gross-entry*c/10000)/risk for c in costs_bps))
+        gross = direction*(Fraction(p)-e)
+        return ExitOutcome(status, entry, p, int(t[i+k]), spread_bps,
+            tuple(float(gross/e*10000-c) for c in fees),
+            tuple(float((gross-e*c/10000)/r) for c in fees))
     def fixed(be=False):
-        stop_at = first(gains <= -risk)
-        target_at = first(gains >= 2*risk)
-        if be:
+        # Compare the executable price to the same representable levels
+        # used at entry and in target fills. A rounded price touch need
+        # not equal the nominal ATR distance after subtraction.
+        stop_at = first(q <= stop if direction == 1 else q >= stop)
+        target_at = first(q >= target if direction == 1 else q <= target)
+        ratcheted = False
+        if be and cost_distance is not None:
             # Cost-aware break-even covers the most adverse declared fee.
-            cost_distance = entry*max(costs_bps)/10000
             arm_at = first((gains >= risk) & (gains > cost_distance))
             if arm_at < min(stop_at, target_at, len(q)):
                 # Ratchet after observing arm event; not retroactive on that event.
                 touched = first((gains <= cost_distance) & (np.arange(len(q)) > arm_at))
                 if touched < stop_at:
                     stop_at = touched
+                    ratcheted = True
         if stop_at < len(q) and stop_at <= target_at:
-            return outcome(stop_at, "break_even_stop" if be and gains[stop_at] > -risk else "stop")
+            return outcome(stop_at, "break_even_stop" if ratcheted else "stop")
         if target_at < len(q):
             return outcome(target_at, "target", target)
         return outcome(len(q)-1, "time_exit")
-    f = fixed()
-    result = {"timed_reference": outcome(len(q)-1, "time_exit"), "fixed_protection": f,
-              "break_even": fixed(True), "spread_gated_fixed": f}
+    try:
+        f = fixed()
+        result = {"timed_reference": outcome(len(q)-1, "time_exit"), "fixed_protection": f,
+                  "break_even": fixed(True), "spread_gated_fixed": f}
+    except OverflowError:
+        # Do not publish a partially scored paired experiment: a finite
+        # reference result is required even if protection exited earlier.
+        return unavailable("unrepresentable_metrics")
     if spread > .1*risk:
-        result["spread_gated_fixed"] = ExitOutcome("spread_abstention", entry_spread_bps=spread/entry*10000)
+        result["spread_gated_fixed"] = ExitOutcome("spread_abstention", entry_spread_bps=spread_bps)
     return result
 
 

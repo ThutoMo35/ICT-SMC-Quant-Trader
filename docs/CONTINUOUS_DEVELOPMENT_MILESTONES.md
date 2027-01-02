@@ -3490,3 +3490,40 @@ Strict full regression 2,746 passed, 5 skipped, 18 warnings
 and wheel build passed. Wheel SHA256
 `527fef3b00997626dd5527aa50d35691ea2cbeb654030aa0597dc091aeea99fc`.
 Exact v0.3.104 hosted CI pending.
+
+F98 v0.3.104 exact head `83cb400bf67b6316e665549e3c9649237b2b37be`
+passed all four hosted checks: research 53264275398, media
+53264275403, historical APEX 53264275412, installer 53264275395.
+
+F99 closes price and friction arithmetic integrity in the same
+paired historical quote replay. Reject nonfinite or nonpositive
+ATR-derived protection and geometry collapsed by binary64 rounding.
+Compare executable quotes directly against the stored stop/target
+price, so an exact rounded level touch no longer misses because of
+subtraction error. The original 1.5 ATR and two-risk target, fee
+assumptions, spread gate and quote chronology are retained.
+Only the handful of terminal outcome metrics use exact rational
+arithmetic on finite binary64 prices, risk and fees, converting to
+binary64 once at publication. This avoids intermediate overflow,
+subnormal absolute-fee underflow and inaccurate cancellation.
+Outcomes with nonrepresentable net metrics invalidate the entire
+paired comparison. An unrepresentably large fee distance cannot
+arm break-even; a genuine original-stop touch is not relabeled.
+
+Exact parent reproduced nonfinite protection and metrics, fee
+overflow and silent fee loss, and missed exact price touches.
+22 new tests, 20 exact-parent failures; 97 focused pass.
+500 synthetic wide-exponent paths checked against a separate
+1,200-digit Decimal oracle. In 1,000 ordinary synthetic episodes,
+status, entry, exit and time are identical; maximum absolute net
+metric changes 1.14e-13 bps and 1.78e-15 R, reflecting rounding.
+A 2-million-quote smoke measured 0.063s parent / 0.023s candidate
+(single local run; no performance guarantee). No market data, sealed
+cohort, broker orders, or authority changed. Broker-calibrated
+execution shortfall and genuinely independent stage 4 evidence
+remain open.
+Strict full regression 2,768 passed, 5 skipped, 18 warnings
+(79.03s); compileall, dependency check, 12 desktop-port tests
+and wheel build passed. Wheel SHA256
+`2866642140a59b164c96410f7dd288327f3a0502535bc72f137e29d3d57ab585`.
+Exact v0.3.105 hosted CI pending.
