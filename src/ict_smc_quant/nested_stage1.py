@@ -374,6 +374,7 @@ def fixed_calibration_development(rows,*,folds,lockbox_start,embargo=timedelta(h
     if any(r.issued_at>=lockbox_start or r.resolved_at>=lockbox_start for r in rows):
         raise ValueError("lockbox observations may not enter calibration development")
     evidence=[];predictions=[];by_family={f:[] for f in families}
+    resource_deferred=False
     # Precompute splits and exact bounds before any fitting operation.
     split_records=[]
     for fold in folds:
@@ -397,71 +398,90 @@ def fixed_calibration_development(rows,*,folds,lockbox_start,embargo=timedelta(h
                         outer_scores={k:None for k in ("raw","base_prior","updated_prior","calibrated")},
                         outer_reliability={k:None for k in ("raw","base_prior","updated_prior","calibrated")},
                         raw_scored=False,calibrated_scored=False)
+            family_records.append(result);by_family[family].append(result)
+            if resource_deferred:
+                result["status"]="resource_not_attempted"
+                continue
             if len(train)>=100 and len({r.label for r in train})==2 and len(outer)>=30:
+                stage="base_fit"
                 try:
                     model,converged=_fit(family,param,train)
-                except RuntimeError as exc:
-                    if not str(exc).startswith("resource guard deferred"):
-                        raise
-                    result["status"]="resource_guard_deferred"
-                    family_records.append(result);by_family[family].append(result)
-                    continue
-                weights=_weights(model)
-                result["base_weights_sha256"]=weights
-                result["status"]="base_not_converged"
-                if converged:
-                    base_prior=mean(r.label for r in train)
-                    cal_prior=mean(r.label for r in calibration) if calibration else None
-                    cal_labels=[r.label for r in calibration]
-                    # The base is frozen after training. No outer predictions
-                    # or labels have been read by the calibrator at this point.
-                    if calibration:
-                        cal_prob,cal_labels=_binary_inputs(_prob(model,calibration),cal_labels)
+                    stage="base_weights"
+                    weights=_weights(model)
+                    result["base_weights_sha256"]=weights
+                    result["status"]="base_not_converged"
+                    if converged:
+                        base_prior=mean(r.label for r in train)
+                        cal_prior=mean(r.label for r in calibration) if calibration else None
+                        cal_labels=[r.label for r in calibration]
+                        # The base is frozen after training. No outer predictions
+                        # or labels have been read by the calibrator at this point.
+                        if calibration:
+                            stage="calibration_probability"
+                            cal_prob,cal_labels=_binary_inputs(_prob(model,calibration),cal_labels)
+                            stage="calibration_weights"
+                            if _weights(model)!=weights:
+                                result["status"]="base_mutated_during_calibration"
+                                continue
+                            stage="calibrator_fit"
+                            calibrator=_fit_sigmoid(cal_prob,cal_labels)
+                        else:
+                            cal_prob=[]
+                            calibrator=dict(status="insufficient_calibration_observations",
+                                            observations=0,positives=0,negatives=0,clip=CALIBRATION_CLIP,
+                                            l2_C=1.,solver="lbfgs",slope=None,intercept=None,
+                                            calibration_verified=False,execution_authorized=False)
+                        stage="calibrator_receipt"
+                        calibrator.update(base_weight_sha256=weights,calibration_samples_sha256=calibration_digest,
+                            calibration_probabilities_sha256=_sha(cal_prob),training_sha256=train_digest,
+                            trained_through=trained_through,calibration_through=calibration_through,
+                            available_before=fold.outer_start.isoformat(),updated_prior_probability=cal_prior)
+                        calibrator["calibrator_sha256"]=_sha(calibrator)
+                        result["calibrator"]=calibrator
+                        stage="outer_probability"
+                        raw,labels=_binary_inputs(_prob(model,outer),[r.label for r in outer])
+                        stage="outer_weights"
                         if _weights(model)!=weights:
-                            result["status"]="base_mutated_during_calibration"
-                            family_records.append(result);by_family[family].append(result)
+                            result["status"]="base_mutated_during_outer"
                             continue
-                        calibrator=_fit_sigmoid(cal_prob,cal_labels)
-                    else:
-                        cal_prob=[]
-                        calibrator=dict(status="insufficient_calibration_observations",
-                                        observations=0,positives=0,negatives=0,clip=CALIBRATION_CLIP,
-                                        l2_C=1.,solver="lbfgs",slope=None,intercept=None,
-                                        calibration_verified=False,execution_authorized=False)
-                    calibrator.update(base_weight_sha256=weights,calibration_samples_sha256=calibration_digest,
-                        calibration_probabilities_sha256=_sha(cal_prob),training_sha256=train_digest,
-                        trained_through=trained_through,calibration_through=calibration_through,
-                        available_before=fold.outer_start.isoformat(),updated_prior_probability=cal_prior)
-                    calibrator["calibrator_sha256"]=_sha(calibrator)
-                    result["calibrator"]=calibrator
-                    raw,labels=_binary_inputs(_prob(model,outer),[r.label for r in outer])
-                    if _weights(model)!=weights:
-                        result["status"]="base_mutated_during_outer"
-                        family_records.append(result);by_family[family].append(result)
-                        continue
-                    variants={"raw":raw,"base_prior":[base_prior]*len(raw)}
-                    if cal_prior is not None:variants["updated_prior"]=[cal_prior]*len(raw)
-                    calibrated=None
-                    if calibrator["status"]=="fitted_diagnostic":
-                        calibrated=_apply_sigmoid(calibrator,raw)
-                        variants["calibrated"]=calibrated
-                    for k,p in variants.items():
-                        result["outer_scores"][k],result["outer_reliability"][k]=_calib_scores(p,labels)
-                    records=[dict(family=family,parameter=param,issued_at=r.issued_at.isoformat(),
-                        resolved_at=r.resolved_at.isoformat(),sample_sha256=_digest([r]),actual_label=r.label,
-                        raw_probability=raw[i],base_prior_probability=base_prior,updated_prior_probability=cal_prior,
-                        calibrated_probability=calibrated[i] if calibrated is not None else None,
-                        base_weights_sha256=weights,training_sha256=train_digest,
-                        calibration_sha256=calibration_digest,
-                        calibrator_sha256=calibrator["calibrator_sha256"],trained_through=trained_through,
-                        calibration_through=calibration_through,outer_start=fold.outer_start.isoformat(),
-                        outer_end=fold.outer_end.isoformat()) for i,r in enumerate(outer)]
-                    predictions.extend(records)
-                    result.update(raw_scored=True,calibrated_scored=calibrated is not None,
-                                  outer_predictions_sha256=_sha(records),
-                                  status="raw_and_calibrated_scored" if calibrated is not None
-                                  else "raw_scored_calibration_abstained")
-            family_records.append(result);by_family[family].append(result)
+                        variants={"raw":raw,"base_prior":[base_prior]*len(raw)}
+                        if cal_prior is not None:variants["updated_prior"]=[cal_prior]*len(raw)
+                        calibrated=None
+                        if calibrator["status"]=="fitted_diagnostic":
+                            stage="calibrator_apply"
+                            calibrated=_apply_sigmoid(calibrator,raw)
+                            variants["calibrated"]=calibrated
+                        stage="outer_scores"
+                        scores={k:None for k in result["outer_scores"]}
+                        reliability={k:None for k in result["outer_reliability"]}
+                        for k,p in variants.items():
+                            scores[k],reliability[k]=_calib_scores(p,labels)
+                        stage="outer_records"
+                        records=[dict(family=family,parameter=param,issued_at=r.issued_at.isoformat(),
+                            resolved_at=r.resolved_at.isoformat(),sample_sha256=_digest([r]),actual_label=r.label,
+                            raw_probability=raw[i],base_prior_probability=base_prior,updated_prior_probability=cal_prior,
+                            calibrated_probability=calibrated[i] if calibrated is not None else None,
+                            base_weights_sha256=weights,training_sha256=train_digest,
+                            calibration_sha256=calibration_digest,
+                            calibrator_sha256=calibrator["calibrator_sha256"],trained_through=trained_through,
+                            calibration_through=calibration_through,outer_start=fold.outer_start.isoformat(),
+                            outer_end=fold.outer_end.isoformat()) for i,r in enumerate(outer)]
+                        digest=_sha(records)
+                        next_predictions=predictions+records
+                        result.update(raw_scored=True,calibrated_scored=calibrated is not None,
+                                      outer_scores=scores,outer_reliability=reliability,
+                                      outer_predictions_sha256=digest,
+                                      status="raw_and_calibrated_scored" if calibrated is not None
+                                      else "raw_scored_calibration_abstained")
+                        predictions=next_predictions
+                except FitResourceDeferred:
+                    result["status"]="resource_guard_deferred"
+                    resource_deferred=True
+                except MemoryError:
+                    result["status"]="resource_deferred"
+                    resource_deferred=True
+                except Exception:
+                    result["status"]=stage+"_failed"
         evidence.append(dict(calibration_start=fold.calibration_start.isoformat(),
             outer_start=fold.outer_start.isoformat(),outer_end=fold.outer_end.isoformat(),training_n=len(train),
             calibration_n=len(calibration),outer_n=len(outer),training_sha256=train_digest,

@@ -143,10 +143,10 @@ def test_mutated_base_prediction_never_scores_or_calibrates(monkeypatch):
 
 
 def test_resource_guard_deferred_keeps_every_planned_fold(monkeypatch):
-    def deferred(*_):raise RuntimeError("resource guard deferred independent fit")
+    def deferred(*_):raise n.FitResourceDeferred("resource guard deferred independent fit")
     monkeypatch.setattr(n,"_fit",deferred)
     out=run(rows())
-    assert all(f["families"][0]["status"]=="resource_guard_deferred" for f in out["folds"])
+    assert [f["families"][0]["status"] for f in out["folds"]]==["resource_guard_deferred","resource_not_attempted","resource_not_attempted"]
     assert out["aggregates"]["logistic_regression"]["planned_outer_folds"]==3
     assert out["aggregates"]["logistic_regression"]["raw_scored_outer_folds"]==0
     assert not out["execution_authorized"]

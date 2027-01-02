@@ -3351,3 +3351,43 @@ Port preflight, compileall, pip check and wheel build passed. Wheel SHA256
 `56cbbdc75ceeb91e34c7cbf9d4b290b84d1d21ef5dc2f56b461787b5e553cdfb`.
 Exact v0.3.100 hosted CI pending. Separate calibration failure receipt
 coverage and stage qualification remain open.
+
+### F94 hosted repair and F95 — fixed calibration failure receipts (v0.3.101)
+
+Original v0.3.100 `a8c2ca4a24e48600a6deb633612480634ca4b94c` passed
+research 53239275532, media 53239275533 and installer 53239275489;
+browser 53239275492 / 164870464358 again failed the narrow layout
+framebuffer assertion (840px at both large and narrow DPR2). Six later
+branch commits changed only the orb component, helper and contract
+test. Preserve these changes: exact repaired descendant
+`dd4667399c4b2d8f4a602aa39e118cee517a7d06` passed all four hosted checks
+(53243552942, 53243552949, 53243552954, 53243552957). Browser job
+164884169222 measured 840px at 1920/DPR2, 787px at 640/DPR2, and restored
+530px at 1440/DPR1, with constrained flock return in 2240ms. F94 Python
+is unchanged and verified on the repaired head; the original failure is
+retained. Physical hardware qualification remains open.
+
+F95 fixes the separate fixed-model probability calibration lifecycle.
+Each previously validated fold/family receipt is retained before fit.
+Unexpected fit, fingerprint, calibration prediction, calibrator fit,
+outer prediction, transform, score or reliability failures record a
+sanitized stage; no partial scores or prediction records are published.
+A typed fit-resource deferral or MemoryError stops remaining model
+evaluations, preserving unattempted slots and planned denominators.
+RuntimeError text alone cannot impersonate the resource guard. Existing
+raw-only results from valid calibration abstention and independent
+frozen-weight mutation checks are preserved. Outer metrics and OOF
+predictions are assembled before publication, and the independent abort
+exceptions continue propagating. No changes to chronology, controls,
+fixed parameters, thresholds, lockbox or order authority.
+
+Exact repaired-parent tests: 20 failed, two abort cases passed; candidate
+22 new and 83 focused tests passed (including updated former string-based
+resource-guard fixture using the actual typed guard). No historical or
+prospective market data accessed.
+
+Strict full regression: 2,639 passed, 5 skipped, 18 warnings (77.92 s).
+Port preflight, compileall, pip check and wheel build passed; wheel
+SHA256 `c398a27ca6708381621ba780e94b4cadca33d7fa04393dca748e917f26a2bf43`.
+Exact v0.3.101 hosted CI pending. Final efficacy and staged qualification
+remain open.
