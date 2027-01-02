@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import ApexOrb from "./ApexOrb";
-import { ORB_STAGE_PX, orbRenderDpr, orbScale } from "@/lib/orb-render-budget";
+import { ORB_STAGE_PX, narrowestViewportWidth, orbRenderDpr, orbScale } from "@/lib/orb-render-budget";
 import "./apex-orb.css";
 
 // three/fiber must never SSR
@@ -35,7 +35,17 @@ export default function ApexHeroOrb({ state: controlled, onStateChange, interact
       // entrance scale (getBoundingClientRect under-measured mid-animation).
       // Visible art ≈ 520px tall / 560px wide (ring + waves) - fill the column
       // aggressively, up to 1.6× the natural size on large screens.
-      setScale(orbScale(el.clientWidth, el.clientHeight, window.innerWidth));
+      // Browser zoom and CDP device emulation can expose different CSS widths
+      // through innerWidth, the document root, and visualViewport.  Use the
+      // narrowest observed viewport so a narrow layout cannot retain a large
+      // framebuffer allocation.
+      const viewportWidth = narrowestViewportWidth([
+        window.innerWidth,
+        document.documentElement.clientWidth,
+        window.visualViewport?.width,
+        window.screen?.width,
+      ]) || window.innerWidth;
+      setScale(orbScale(el.clientWidth, el.clientHeight, viewportWidth));
     };
     measure();
     const ro = new ResizeObserver(measure);
