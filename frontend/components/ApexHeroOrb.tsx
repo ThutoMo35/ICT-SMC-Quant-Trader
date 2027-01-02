@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import ApexOrb from "./ApexOrb";
-import { ORB_STAGE_PX, orbRenderDpr } from "@/lib/orb-render-budget";
+import { ORB_STAGE_PX, orbRenderDpr, orbScale } from "@/lib/orb-render-budget";
 import "./apex-orb.css";
 
 // three/fiber must never SSR
@@ -35,12 +35,18 @@ export default function ApexHeroOrb({ state: controlled, onStateChange, interact
       // entrance scale (getBoundingClientRect under-measured mid-animation).
       // Visible art ≈ 520px tall / 560px wide (ring + waves) - fill the column
       // aggressively, up to 1.6× the natural size on large screens.
-      setScale(Math.min(1.6, el.clientWidth / 560, el.clientHeight / 540));
+      setScale(orbScale(el.clientWidth, el.clientHeight, window.innerWidth));
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
-    return () => ro.disconnect();
+    window.addEventListener("resize", measure);
+    window.visualViewport?.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("resize", measure);
+    };
   }, []);
 
   // Device pixel density can change without a layout resize (monitor/zoom).
