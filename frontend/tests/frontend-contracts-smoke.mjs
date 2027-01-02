@@ -93,7 +93,7 @@ test("idle flock returns inside the existing eight-second bound even at a constr
  assert.deepEqual(a,initial,"discarded idle wall time leaves the return incomplete");
 });
 
-import {orbRenderDpr,orbScale,ORB_STAGE_PX,ORB_MAX_BUFFER_PX} from "../lib/orb-render-budget.ts";
+import {narrowestViewportWidth,orbRenderDpr,orbScale,ORB_STAGE_PX,ORB_MAX_BUFFER_PX} from "../lib/orb-render-budget.ts";
 test("decorative orb uses transformed physical pixel demand within the workstation budget",()=>{
   const pixels=(s,d)=>orbRenderDpr(s,d)*ORB_STAGE_PX;
   assert.equal(pixels(.3,1),270);
@@ -108,4 +108,8 @@ test("decorative orb uses transformed physical pixel demand within the workstati
   }
   assert.equal(pixels(.5,NaN),450);
   assert.ok(orbScale(900,900,640)<orbScale(900,900,1440));
+});
+test("decorative orb chooses the narrowest viewport signal under emulation",()=>{
+  assert.equal(narrowestViewportWidth([873,873,640,640]),640);
+  assert.ok(orbScale(900,900,narrowestViewportWidth([873,873,640,640]))<orbScale(900,900,1440));
 });
