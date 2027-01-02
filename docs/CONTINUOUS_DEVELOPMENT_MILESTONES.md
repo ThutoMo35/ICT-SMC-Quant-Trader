@@ -3391,3 +3391,31 @@ Port preflight, compileall, pip check and wheel build passed; wheel
 SHA256 `c398a27ca6708381621ba780e94b4cadca33d7fa04393dca748e917f26a2bf43`.
 Exact v0.3.101 hosted CI pending. Final efficacy and staged qualification
 remain open.
+
+F95 exact unchanged v0.3.101 head
+`6e18100fa9837571777e9e8709c84a2fbd9ce77b` completed all four hosted
+checks (53245863926, 53245863929, 53245863953, 53245863946).
+
+F96 fixes numerical underestimation of closed-trade compounded proxy
+drawdown: absolute float log wealth and peak subtraction can erase a
+real loss after a large prior gain, including a representable subnormal
+loss, or erase the residual after recovery. Convert validated binary64
+log returns once to a common exact dyadic grid and track integer
+peak-relative underwater gaps; convert only each final gap for expm1.
+The same kernel is used for observed and resampled max drawdowns.
+Retain original simple/log units, starting wealth, nearest-rank
+quantiles, fractional tail weighting, nonwrapping blocks, seeds and
+path counts. Unrepresentable real inputs now raise controlled
+ValueError. No governor, sizing, order authority or actual equity
+evidence is changed.
+
+The independent oracle sums exact rational binary64 logs and tracks
+the absolute peak. Exact parent: 18 failed, eight passed; candidate:
+26 new and 82 focused regressions pass. Full strict regression:
+2,665 passed, 5 skipped, 18 warnings (76.74s). Synthetic full-envelope
+stress of 5,000 trades, 10,000 paths per method (20,000 total) ran in
+12.769s; no market data, broker orders, or sealed cohort accessed.
+Compileall, dependency and port preflight and wheel build passed; wheel
+SHA256 `1a90d251f8cc6bdbc354253fa6b78e761115a08dbb52a6e919e15ed6e6af185e`.
+Exact v0.3.102 hosted CI pending. Stage 3 account/regime risk
+qualification and stage 4 actual friction evidence remain open.

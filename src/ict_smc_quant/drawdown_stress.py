@@ -22,33 +22,51 @@ def _logs(values, return_unit, *, minimum):
     data = list(islice(iter(values), MAX_TRADES + 1))
     if not minimum <= len(data) <= MAX_TRADES:
         raise ValueError(f"require {minimum}–{MAX_TRADES} ordered net returns")
-    if any(isinstance(x,bool) or not isinstance(x,Real) or not isfinite(x) for x in data):
+    if any(isinstance(x, bool) or not isinstance(x, Real) for x in data):
+        raise ValueError("returns must be finite real numbers")
+    try:
+        data = [float(x) for x in data]
+    except (OverflowError, ValueError):
+        raise ValueError("returns must be finite real numbers") from None
+    if not all(isfinite(x) for x in data):
         raise ValueError("returns must be finite real numbers")
     if return_unit == "simple_fraction" and any(x <= -1 for x in data):
         raise ValueError("simple returns must be strictly greater than -1")
-    logs = [log1p(x) if return_unit == "simple_fraction" else float(x) for x in data]
+    logs = [log1p(x) if return_unit == "simple_fraction" else x for x in data]
     if any(abs(x) > 700 for x in logs):
         raise ValueError("return exceeds numerical research envelope")
     return logs
 
 
+def _log_grid(logs):
+    """Exact common dyadic grid for the already converted binary64 logs.
+
+    All denominators are powers of two. Scale once per input, not once
+    per Monte Carlo path. Integer gap arithmetic cannot erase a small
+    loss at a large peak or a residual on recovery.
+    """
+    ratios = [ret.as_integer_ratio() for ret in logs]
+    denominator = max(d for _, d in ratios)
+    return [n * (denominator // d) for n, d in ratios], denominator
+
+
 def _drawdowns(logs):
-    now = peak = 0.
-    for ret in logs:
-        now += ret
-        peak = max(peak, now)
-        yield -expm1(now-peak)
+    units, denominator = _log_grid(logs)
+    gap = 0
+    for ret in units:
+        gap = max(0, gap - ret)
+        yield -expm1(-gap / denominator)
 
 
-def _max_drawdown(logs):
-    now = peak = max_gap = 0.
-    for ret in logs:
-        now += ret
-        if now > peak:
-            peak = now
-        else:
-            max_gap = max(max_gap, peak-now)
-    return -expm1(-max_gap)
+def _max_drawdown_units(units, denominator):
+    gap = max_gap = 0
+    for ret in units:
+        gap -= ret
+        if gap < 0:
+            gap = 0
+        elif gap > max_gap:
+            max_gap = gap
+    return -expm1(-max_gap / denominator)
 
 
 def _nearest_rank(values, q):
@@ -77,7 +95,10 @@ def conditional_drawdown_at_risk(returns, *, return_unit, confidence=.95):
     Distinct from ES of returns or tail max drawdowns across paths. A partial
     final tail observation receives fractional weight. No p-value or CI.
     """
-    if isinstance(confidence,bool) or not isinstance(confidence,Real) or not isfinite(confidence) or not .5 < confidence < 1:
+    if isinstance(confidence,bool) or not isinstance(confidence,Real) or not .5 < confidence < 1:
+        raise ValueError("confidence must be a finite number between 0.5 and 1")
+    confidence = float(confidence)
+    if not .5 < confidence < 1:
         raise ValueError("confidence must be a finite number between 0.5 and 1")
     logs = _logs(returns,return_unit,minimum=20)
     mass = (1.-confidence)*len(logs)
@@ -118,22 +139,23 @@ def trade_sequence_stress(returns, *, return_unit, seed=17, replications=10000, 
     n=len(logs)
     if type(block_size) is not int or not 2<=block_size<=n//4:
         raise ValueError("block size must be integer >=2 with at least four blocks per path")
+    units, denominator = _log_grid(logs)
     seed_block=seed^0x9E3779B9
     rng=Random(seed)
     block_rng=Random(seed_block)
     perm_stats=[];block_stats=[]
     for _ in range(replications):
-        draw=logs.copy();rng.shuffle(draw)
-        perm_stats.append(_max_drawdown(draw))
+        draw=units.copy();rng.shuffle(draw)
+        perm_stats.append(_max_drawdown_units(draw, denominator))
         block=[]
         while len(block)<n:
             a=block_rng.randrange(n-block_size+1)
-            block.extend(logs[a:a+min(block_size,n-len(block))])
-        block_stats.append(_max_drawdown(block))
+            block.extend(units[a:a+min(block_size,n-len(block))])
+        block_stats.append(_max_drawdown_units(block, denominator))
     return {"version":VERSION,"observations":n,"return_unit":return_unit,
             "drawdown_unit":"positive_fraction","replications_per_method":replications,
             "seed_shuffle":seed,"seed_block":seed_block,"block_size":block_size,
-            "observed_max_drawdown":_max_drawdown(logs),
+            "observed_max_drawdown":_max_drawdown_units(units, denominator),
             "trade_permutation":_distribution(perm_stats),
             "moving_block_bootstrap":_distribution(block_stats),
             "method":"empirical nearest-rank quantiles of max fractional drawdown",
