@@ -3562,3 +3562,35 @@ Strict full regression 2,819 passed, 5 skipped, 18 warnings
 and wheel build passed. Wheel SHA256
 `99ce1f124a0416d44fb2dda398fd329db314d56616eb009436a24b7d0fe0df5e`.
 Exact v0.3.106 hosted CI pending.
+
+### F101 — v0.3.107: historical quote-test date and episode integrity
+
+All four exact v0.3.106 hosted checks passed (research 53275736236,
+historical APEX 53275736266, media 53275736232, installer 53275736272).
+Prior milestone F100 is verified. F101 binds the existing diagnostic
+summary to the CLI's predeclared ordered UTC date plan per symbol.
+Duplicate, omitted, extra, reordered or partially identified days
+invalidate the whole paired result, not just a single variant.
+Episode metadata must match the existing M15 scanner's warm-up,
+two-bar delayed entry, four-bar horizon and seven-bar spacing;
+direction, ATR, quote count and observed exit times are checked.
+An observed day with no episodes is distinct from an absent day.
+Legacy bare pairs still support structural arithmetic checks but
+never claim plan coverage. Unplanned identified rows are validated
+without claiming planned coverage. This checks the declared date
+perimeter and supplied episode identities, not independent source
+attestation or proof that every eligible signal was supplied.
+
+On the exact parent, repeating a day or its episodes increased the
+synthetic scored count from 2 to 4 (3 to 5 total episodes), and
+omitting a day silently reduced the denominator from 3 to 2.
+49 exact-parent failures, 49 new / 160 focused tests passed.
+100 synthetic days and 1,000 actual synthetic quote-replay episodes
+retained all four legacy metric tables exactly: 941 scored and 59
+unavailable per arm; strict JSON roundtrip succeeded. No market
+archive, sealed outcome, order, or trading authority was accessed.
+Stage 4 real implementation shortfall and profitability remain open.
+Strict full suite: 2,868 passed, 5 skipped, 18 warnings (85.99s).
+Compileall, dependency check, 12 desktop-port tests and wheel build
+passed. Wheel SHA256 `d9082ca789fd35b42f40d387c623f1993117689f8fbee9d2961f65c5a01fa056`.
+Exact v0.3.107 hosted CI pending.

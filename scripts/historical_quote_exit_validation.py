@@ -4,7 +4,7 @@ Requires pandas (financial-agents extra) and numpy (ml extra).
 No network, broker or order capability.
 """
 from collections import Counter, defaultdict
-from datetime import datetime, timezone, timedelta
+from datetime import date, datetime, timezone, timedelta
 from dataclasses import asdict
 from pathlib import Path
 from statistics import mean
@@ -198,12 +198,13 @@ def _empty_metrics(reason):
              "profit_factor_status": reason} for c in COSTS]
 
 
-def _invalid_summary():
+def _invalid_summary(reason="invalid_paired_outcomes"):
     # Do not turn malformed evidence into zero trades, or preserve only
     # the successful variants of a corrupted paired experiment.
     return {v: {"trades": None, "statuses": None,
                 "median_entry_spread_bps": None, "metrics": _empty_metrics("invalid_history"),
-                "summary_status": "invalid_history", "summary_reason": "invalid_paired_outcomes",
+                "summary_status": "invalid_history", "summary_reason": reason,
+                "plan_coverage_verified": False, "observed_days": None,
                 "episodes": None, "unavailable_episodes": None, "spread_abstentions": None}
             for v in VARIANTS}
 
@@ -224,15 +225,72 @@ def _profit_factor(values):
         return None, "unrepresentable"
 
 
-def summarise(days, symbol):
-    """Summarize only structurally valid paired historical diagnostics.
+_SCOPE_FIELDS = frozenset(("signal", "start_ms", "end_ms", "direction", "atr", "quotes"))
+_SCOPE_ERROR = "invalid_date_or_episode_scope"
 
-    Availability is distinct from a legitimate strategy spread abstention.
-    Preserve the v1 per-variant fields, with explicit quality/coverage
-    and profit-factor states. No source attestation or broker fills inferred.
+
+def _canonical_day(value):
+    if type(value) is not str:
+        raise ValueError("invalid date")
+    d = date.fromisoformat(value)
+    if d.isoformat() != value:
+        raise ValueError("noncanonical date")
+    return d
+
+
+def _ordered_days(values):
+    if type(values) not in (list, tuple) or not values:
+        raise ValueError("invalid declared calendar")
+    dates = [_canonical_day(x) for x in values]
+    if any(a >= b for a, b in zip(dates, dates[1:])):
+        raise ValueError("duplicate or unordered date")
+    return dates
+
+
+def _episode_scope(event, day, previous_end):
+    if not _SCOPE_FIELDS <= event.keys():
+        raise ValueError("missing episode identity")
+    signal = datetime.fromisoformat(event["signal"])
+    midnight = datetime.combine(day, datetime.min.time(), UTC)
+    if signal.tzinfo is None or signal.utcoffset() != timedelta(0):
+        raise ValueError("signal is not UTC")
+    offset = signal - midnight
+    # Exact integer milliseconds; no float timestamp rounding.
+    ms, remainder = divmod(offset, timedelta(milliseconds=1))
+    start, end = event["start_ms"], event["end_ms"]
+    origin_ms = (midnight - datetime(1970, 1, 1, tzinfo=UTC)) // timedelta(milliseconds=1)
+    if (remainder or ms % MS or not 20*MS <= ms <= 89*MS
+            or type(start) is not int or type(end) is not int
+            or start != origin_ms + ms + 2*MS or end != start + 4*MS
+            or (previous_end is not None and start < previous_end + 3*MS)
+            or type(event["direction"]) is not int or event["direction"] not in (-1, 1)
+            or not _finite_number(event["atr"]) or event["atr"] <= 0
+            or type(event["quotes"]) is not int or event["quotes"] < 0):
+        raise ValueError("invalid episode scope")
+    return end
+
+
+def _check_exit_scope(event, pair):
+    start, end = event["start_ms"], event["end_ms"]
+    for row in pair.values():
+        if row["net_bps"]:
+            t = row["exit_time_ms"]
+            if (event["quotes"] < 2 or not start <= t <= end+5000
+                    or (row["status"] == "time_exit" and t < end)):
+                raise ValueError("exit outside declared episode")
+
+
+def summarise(days, symbol, *, expected_days=None):
+    """Summarize structurally valid paired historical diagnostics.
+
+    Actual CLI day records must match the predeclared ordered calendar.
+    Legacy bare pairs remain useful for arithmetic diagnostics but can
+    never be reported as plan-coverage verified. A checked calendar and
+    episode perimeter are not independent proof of source completeness,
+    signal authenticity or broker fills.
     """
+    ep, scoped = [], []
     try:
-        ep = []
         for day in days:
             if type(day) is not dict or type(day.get("symbol")) is not str:
                 return _invalid_summary()
@@ -240,12 +298,42 @@ def summarise(days, symbol):
                 continue
             if type(day.get("episodes")) not in (list, tuple):
                 return _invalid_summary()
-            for event in day["episodes"]:
-                if type(event) is not dict:
-                    return _invalid_summary()
-                ep.append(_checked_pair(event.get("results")))
+            if any(type(event) is not dict for event in day["episodes"]):
+                return _invalid_summary()
+            scoped.append(day)
     except (ValueError, TypeError, OverflowError):
         return _invalid_summary()
+
+    # Metadata cannot be partially removed to opt out of checks.
+    identified = expected_days is not None or any(
+        "day" in day or any(_SCOPE_FIELDS & e.keys() for e in day["episodes"])
+        for day in scoped)
+    observed_days = None
+    try:
+        if identified:
+            plan = _ordered_days(expected_days) if expected_days is not None else None
+            dates = _ordered_days([day.get("day") for day in scoped])
+            if plan is not None and dates != plan:
+                raise ValueError("incomplete date plan")
+            observed_days = len(dates)
+            for day, d in zip(scoped, dates):
+                previous_end = None
+                for event in day["episodes"]:
+                    previous_end = _episode_scope(event, d, previous_end)
+    except (ValueError, TypeError, OverflowError):
+        return _invalid_summary(_SCOPE_ERROR)
+    for day in scoped:
+        for event in day["episodes"]:
+            try:
+                pair = _checked_pair(event.get("results"))
+            except (ValueError, TypeError, OverflowError):
+                return _invalid_summary()
+            if identified:
+                try:
+                    _check_exit_scope(event, pair)
+                except (ValueError, TypeError, OverflowError):
+                    return _invalid_summary(_SCOPE_ERROR)
+            ep.append(pair)
     result = {}
     for v in VARIANTS:
         all_results = [e[v] for e in ep]
@@ -264,6 +352,7 @@ def summarise(days, symbol):
         result[v] = {"trades": len(filled), "statuses": dict(Counter(x["status"] for x in all_results)),
             "median_entry_spread_bps": middle, "metrics": table,
             "summary_status": "valid" if ep else "empty", "summary_reason": None,
+            "plan_coverage_verified": expected_days is not None, "observed_days": observed_days,
             "episodes": len(ep), "unavailable_episodes": sum(r["status"] in UNAVAILABLE for r in all_results),
             "spread_abstentions": sum(r["status"] == "spread_abstention" for r in all_results)}
     return result
@@ -273,6 +362,6 @@ if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("folder",type=Path);p.add_argument("output",type=Path);a=p.parse_args()
     results=[day_run(a.folder,s,d) for s in SYMBOLS for d in DAYS]
     out={"protocol":"historical-quote-exit-v1","retrieved_at":datetime.now(UTC).isoformat(),
-        "day_results":results,"summary":{s:summarise(results,s) for s in SYMBOLS},
+        "day_results":results,"summary":{s:summarise(results,s,expected_days=DAYS) for s in SYMBOLS},
         "development_only":True,"promotion_allowed":False,"execution_authorized":False}
     a.output.write_text(json.dumps(out,indent=2,allow_nan=False)+"\n")
