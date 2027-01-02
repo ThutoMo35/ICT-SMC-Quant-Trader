@@ -83,35 +83,50 @@ def day_run(root,symbol,day):
         raise ValueError("incomplete candle day")
     plans, conflicts=episodes(batch.bars)
     parts=[[] for _ in plans]
-    n=0; reversals=0; last=None; invalid=0
+    n=0; in_day=0; reversals=0; last=None; invalid=0
+    day_start = (first-datetime(1970,1,1,tzinfo=UTC)) // timedelta(milliseconds=1)
+    day_end = day_start + 96*MS
     cols=["event_time","transaction_time","best_bid_price","best_ask_price"]
     with zipfile.ZipFile(bp) as z:
         if z.namelist()!=[bp.stem+".csv"]:
             raise ValueError("unexpected bookTicker contents")
         with z.open(bp.stem+".csv") as f:
-            for chunk in pd.read_csv(f,usecols=cols,chunksize=500000,dtype={
-                    "event_time":"int64","transaction_time":"int64",
-                    "best_bid_price":"float64","best_ask_price":"float64"}):
-                t=chunk.event_time.to_numpy(); bt=chunk.transaction_time.to_numpy()
-                b=chunk.best_bid_price.to_numpy(); a=chunk.best_ask_price.to_numpy()
-                n+=len(t)
-                reversals+=int(np.sum(t[1:]<t[:-1])) + int(last is not None and t[0]<last)
-                last=t[-1]
-                invalid+=int(np.sum((t<bt)|~np.isfinite(b)|~np.isfinite(a)|(b<=0)|(a<b)))
-                for p, result in zip(plans,parts):
-                    # Preserve source order, include 5s exit time tolerance.
-                    mask=(t>=p["start_ms"])&(t<=p["end_ms"]+5000)
-                    if np.any(mask):
-                        result.append((t[mask],b[mask],a[mask]))
+            try:
+                for chunk in pd.read_csv(f,usecols=cols,chunksize=500000,dtype={
+                        "event_time":"int64","transaction_time":"int64",
+                        "best_bid_price":"float64","best_ask_price":"float64"}):
+                    if chunk.empty:
+                        continue
+                    t=chunk.event_time.to_numpy(); bt=chunk.transaction_time.to_numpy()
+                    b=chunk.best_bid_price.to_numpy(); a=chunk.best_ask_price.to_numpy()
+                    n+=len(t)
+                    in_day+=int(np.sum((t>=day_start)&(t<day_end)))
+                    reversals+=int(np.sum(t[1:]<t[:-1])) + int(last is not None and t[0]<last)
+                    last=t[-1]
+                    invalid+=int(np.sum((t<=0)|(bt<=0)|(t<bt)|~np.isfinite(b)|~np.isfinite(a)|(b<=0)|(a<b)))
+                    for p, result in zip(plans,parts):
+                        # Preserve source order, include 5s exit time tolerance.
+                        mask=(t>=p["start_ms"])&(t<=p["end_ms"]+5000)
+                        if np.any(mask):
+                            result.append((t[mask],b[mask],a[mask]))
+            except pd.errors.EmptyDataError as exc:
+                raise ValueError("empty quote archive") from exc
     if invalid:
         raise ValueError(f"untrustworthy archive: {invalid} malformed quote events")
+    if not n:
+        raise ValueError("empty quote archive")
+    # Do not assume the provider partitions by an identical event and
+    # transaction date. Boundary events may exist; at least one event
+    # must actually observe the requested UTC day.
+    if not in_day:
+        raise ValueError("no in-day quote events")
     results=[]
     for p, values in zip(plans,parts):
         arrays=[np.concatenate([x[i] for x in values]) if values else np.array([],dtype=np.int64 if i==0 else float) for i in range(3)]
         replay=replay_episode(*arrays,start_ms=p["start_ms"],end_ms=p["end_ms"],direction=p["direction"],atr=p["atr"])
         results.append({**p,"quotes":len(arrays[0]),"results":{k:asdict(v) for k,v in replay.items()}})
     print(symbol,day,n,len(plans),"reversals",reversals,flush=True)
-    return {"symbol":symbol,"day":day,"quote_updates":n,"event_time_reversals":reversals,
+    return {"symbol":symbol,"day":day,"quote_updates":n,"in_day_quote_updates":in_day,"event_time_reversals":reversals,
             "bars":len(batch.bars),"conflicts":conflicts,"sources":[ks,bs],"episodes":results}
 
 
@@ -205,6 +220,7 @@ def _invalid_summary(reason="invalid_paired_outcomes"):
                 "median_entry_spread_bps": None, "metrics": _empty_metrics("invalid_history"),
                 "summary_status": "invalid_history", "summary_reason": reason,
                 "plan_coverage_verified": False, "observed_days": None,
+                "archive_counts_consistent": False,
                 "episodes": None, "unavailable_episodes": None, "spread_abstentions": None}
             for v in VARIANTS}
 
@@ -280,7 +296,33 @@ def _check_exit_scope(event, pair):
                 raise ValueError("exit outside declared episode")
 
 
-def summarise(days, symbol, *, expected_days=None):
+_ARCHIVE_COUNTS = frozenset(("quote_updates", "bars", "conflicts", "event_time_reversals"))
+_ARCHIVE_SCOPE = _ARCHIVE_COUNTS | {"in_day_quote_updates", "sources"}
+
+
+def _archive_counts(day):
+    """Validate the supplied archive counts, not provider attestation."""
+    if not _ARCHIVE_COUNTS <= day.keys():
+        raise ValueError("partial archive counts")
+    n, bars, conflicts, reversals = (day[k] for k in (
+        "quote_updates", "bars", "conflicts", "event_time_reversals"))
+    if (any(type(x) is not int for x in (n, bars, conflicts, reversals))
+            or n <= 0 or bars != 96 or not 0 <= reversals < n
+            or not 0 <= conflicts <= 70
+            or conflicts + len(day["episodes"]) > 70):
+        raise ValueError("invalid archive counts")
+    episode_quotes = sum(e["quotes"] for e in day["episodes"])
+    if episode_quotes > n:
+        raise ValueError("episode quotes exceed archive")
+    if "in_day_quote_updates" not in day:
+        return False  # legacy receipt: in-day observation was not recorded
+    within = day["in_day_quote_updates"]
+    if type(within) is not int or not 0 < within <= n or episode_quotes > within:
+        raise ValueError("invalid in-day quote counts")
+    return True
+
+
+def summarise(days, symbol, *, expected_days=None, require_archive_counts=False):
     """Summarize structurally valid paired historical diagnostics.
 
     Actual CLI day records must match the predeclared ordered calendar.
@@ -289,6 +331,8 @@ def summarise(days, symbol, *, expected_days=None):
     episode perimeter are not independent proof of source completeness,
     signal authenticity or broker fills.
     """
+    if type(require_archive_counts) is not bool:
+        return _invalid_summary("invalid_archive_counts")
     ep, scoped = [], []
     try:
         for day in days:
@@ -305,8 +349,8 @@ def summarise(days, symbol, *, expected_days=None):
         return _invalid_summary()
 
     # Metadata cannot be partially removed to opt out of checks.
-    identified = expected_days is not None or any(
-        "day" in day or any(_SCOPE_FIELDS & e.keys() for e in day["episodes"])
+    identified = require_archive_counts or expected_days is not None or any(
+        "day" in day or _ARCHIVE_SCOPE & day.keys() or any(_SCOPE_FIELDS & e.keys() for e in day["episodes"])
         for day in scoped)
     observed_days = None
     try:
@@ -322,6 +366,16 @@ def summarise(days, symbol, *, expected_days=None):
                     previous_end = _episode_scope(event, d, previous_end)
     except (ValueError, TypeError, OverflowError):
         return _invalid_summary(_SCOPE_ERROR)
+    try:
+        archive_flags = [
+            _archive_counts(day) if _ARCHIVE_SCOPE & day.keys() else False
+            for day in scoped
+        ]
+        archive_counts_consistent = bool(archive_flags) and all(archive_flags)
+        if require_archive_counts and not archive_counts_consistent:
+            raise ValueError("unverified archive counts")
+    except (ValueError, TypeError, OverflowError):
+        return _invalid_summary("invalid_archive_counts")
     for day in scoped:
         for event in day["episodes"]:
             try:
@@ -353,6 +407,7 @@ def summarise(days, symbol, *, expected_days=None):
             "median_entry_spread_bps": middle, "metrics": table,
             "summary_status": "valid" if ep else "empty", "summary_reason": None,
             "plan_coverage_verified": expected_days is not None, "observed_days": observed_days,
+            "archive_counts_consistent": archive_counts_consistent,
             "episodes": len(ep), "unavailable_episodes": sum(r["status"] in UNAVAILABLE for r in all_results),
             "spread_abstentions": sum(r["status"] == "spread_abstention" for r in all_results)}
     return result
@@ -362,6 +417,6 @@ if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("folder",type=Path);p.add_argument("output",type=Path);a=p.parse_args()
     results=[day_run(a.folder,s,d) for s in SYMBOLS for d in DAYS]
     out={"protocol":"historical-quote-exit-v1","retrieved_at":datetime.now(UTC).isoformat(),
-        "day_results":results,"summary":{s:summarise(results,s,expected_days=DAYS) for s in SYMBOLS},
+        "day_results":results,"summary":{s:summarise(results,s,expected_days=DAYS,require_archive_counts=True) for s in SYMBOLS},
         "development_only":True,"promotion_allowed":False,"execution_authorized":False}
     a.output.write_text(json.dumps(out,indent=2,allow_nan=False)+"\n")

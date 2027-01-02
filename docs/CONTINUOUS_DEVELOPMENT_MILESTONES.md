@@ -3594,3 +3594,37 @@ Strict full suite: 2,868 passed, 5 skipped, 18 warnings (85.99s).
 Compileall, dependency check, 12 desktop-port tests and wheel build
 passed. Wheel SHA256 `d9082ca789fd35b42f40d387c623f1993117689f8fbee9d2961f65c5a01fa056`.
 Exact v0.3.107 hosted CI pending.
+
+### F102 — v0.3.108: historical quote archive observation and count integrity
+
+F101 v0.3.107 passed all four exact hosted checks (research 53281823853,
+historical APEX 53281823891, installer 53281823882, media 53281823908).
+F102 uses the existing checksummed local archive reader. A quote archive
+with zero observed rows or zero event timestamps in the intended UTC day
+is rejected as unavailable evidence, not interpreted as a no-signal day.
+Header-only and blank archives fail with a controlled ValueError.
+Nonpositive exchange or transaction timestamps remain malformed.
+Boundary events are permitted without assuming event and transaction
+timestamps share a partition date. The actual in-day count is retained.
+
+The existing paired summary checks all supplied archive counters, including
+96 candle bars, a positive total quote count, in-day count bounded by total,
+nonnegative event-time reversals and conflict bounds, and aggregate episode
+quote count bounded by the observed in-day quotes. Orphaned/partial counts
+fail closed; old receipts lacking only the in-day count can be summarized
+but remain unqualified for archive counts. The CLI requires the new count
+contract. Date-plan coverage and consistent archive counts are separate;
+neither asserts completeness, source attestation, or actual execution.
+
+The exact parent accepted a wrong-day-only quote archive as a valid empty
+date and accepted a contradictory zero-total quote count. 44 new tests,
+40 exact-parent failures, 204 focused passing. Checksummed synthetic ZIP
+fixtures exercised empty, invalid, cross-midnight, missing-window and
+complete scored replay paths. A separate 100-date, 1,000-episode synthetic
+replay retained all four legacy summaries exactly (941 scored, 59 unavailable
+per arm), with strict JSON roundtrip. No real market archive or protected
+forward outcomes accessed, no order authority or execution change.
+Strict full suite: 2,912 passed, 5 skipped, 18 warnings (86.66s).
+Compileall, dependency check, 12 desktop-port tests and wheel build passed.
+Wheel SHA256 `e06ebd37fc7e09747d3d56d6fad8e90fca3b0ebeeea0d9eb135d3fd3b1ff6f0c`.
+Exact v0.3.108 hosted CI pending.
