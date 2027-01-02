@@ -3,6 +3,7 @@
 The caller supplies recorded quote events in source order. Event timestamps are
 exchange times, not proof of the historical client receipt time or actual fill.
 """
+from bisect import bisect_left
 from math import isfinite
 from dataclasses import dataclass
 
@@ -48,11 +49,21 @@ def replay_episode(times, bids, asks, *, start_ms, end_ms, direction, atr,
     if (np.any(t[1:] < t[:-1]) or not np.isfinite(b).all()
             or not np.isfinite(a).all() or np.any(b <= 0) or np.any(a < b)):
         return unavailable("invalid_quote_path")
-    i = int(np.searchsorted(t, start_ms, side="left"))
-    j = int(np.searchsorted(t, end_ms, side="left"))
-    if i >= len(t) or j >= len(t) or t[i]-start_ms > max_gap_ms or t[j]-end_ms > max_gap_ms:
+    # Compare endpoint times as exact Python integers: numpy mixed
+    # signed/unsigned scalar searches/subtractions can round or overflow.
+    # The first entry must be strictly before the horizon, not the quote
+    # that would also be used as the timed exit.
+    i = bisect_left(t, start_ms, key=int)
+    j = bisect_left(t, end_ms, key=int)
+    if (i >= j or j >= len(t) or int(t[i])-start_ms > max_gap_ms
+            or int(t[j])-end_ms > max_gap_ms):
         return unavailable("missing_entry_or_exit")
-    if np.any(np.diff(t[i:j+1]) > max_gap_ms):
+    # The entire path is already monotonic. Unsigned 64-bit modular
+    # subtraction represents every nonnegative gap between integral
+    # timestamps of up to 64 bits, including across signed zero.
+    # Keep the scan vectorized for high-volume quote archives.
+    if (max_gap_ms < 2**64-1
+            and np.any(np.diff(t[i:j+1].astype(np.uint64, copy=False)) > np.uint64(max_gap_ms))):
         return unavailable("uncovered_quote_gap")
     entry = float(a[i] if direction == 1 else b[i])
     spread = float(a[i]-b[i])

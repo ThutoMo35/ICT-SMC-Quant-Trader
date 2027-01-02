@@ -3457,3 +3457,36 @@ wheel build passed. Wheel SHA256
 `68cb96d056170475f1e4ed3d3b4f3c40aff450efbfda3c09556cf31d3772652d`.
 Exact v0.3.103 hosted CI pending. No market data, sealed outcomes,
 broker order or real execution evidence used.
+
+F97 v0.3.103 exact head `3e38cb13c150afae4dcb774fbb600d517bd93d26`
+passed all four hosted checks: research 53257564824, historical APEX
+53257564857, media 53257564870, installer 53257565041.
+
+F98 closes the historical paired quote episode timestamp gap.
+The first eligible executable quote must occur strictly before the
+declared horizon; an entry at/after it cannot also serve as an exit.
+Exact Python integer binary searches and endpoint gaps avoid
+mixed signed/unsigned rounding and overflow. After monotonicity
+validation, unsigned 64-bit vector differences represent every
+nonnegative gap exactly across signed zero and integer extremes.
+Reject the entire comparison if entry/exit coverage fails; retain
+same-millisecond source ordering and the original protective
+geometry, execution side, cost assumptions and spread filter.
+
+The exact parent falsely scored entry-at-horizon and allowed
+overflowed signed timestamp gaps, and could misselect unsigned
+timestamps or raise on negative/large Python endpoints. Candidate:
+32 new tests (24 exact-parent failures), 75 focused, including
+1,000 synthetic timestamp paths against an independent integer
+linear-search oracle across signed/unsigned types. All outcomes
+matched the exact parent on 1,000 ordinary valid synthetic episodes.
+A 2-million-quote synthetic smoke kept the scan vectorized
+(0.022s parent / 0.013s candidate, single local measurement).
+No historical data, sealed forward evidence, changes in risk control
+or order authority, or actual broker fills. Numerical price/ATR/cost
+geometry and real implementation-shortfall validation remain open.
+Strict full regression 2,746 passed, 5 skipped, 18 warnings
+(76.82s); compileall, dependency check, 12 desktop-port regressions
+and wheel build passed. Wheel SHA256
+`527fef3b00997626dd5527aa50d35691ea2cbeb654030aa0597dc091aeea99fc`.
+Exact v0.3.104 hosted CI pending.
