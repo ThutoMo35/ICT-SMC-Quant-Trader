@@ -3245,3 +3245,33 @@ Exact v0.3.96 F90 hosted workflows all succeeded (research 53213769220,
 historical APEX 53213769244, installer 53213769172, media 53213769284);
 F91 hosted CI is pending. No actual broker/credential or protected
 prospective cohort accessed by this change.
+
+### F92 / F23: aligned return scale and central-moment stability (v0.3.98)
+
+Exact v0.3.97 reproduced 16 failures in 35 new cases. Subnormal but
+nonconstant daily proxy returns could produce a zero population
+deviation, wrong Sharpe or trial ranking, incompatible central moments,
+or crash the full content-addressed trial-family review. At ordinary
+scale, a near-constant series whose mean rounded to one endpoint had
+incorrect standardized moments. Normalize periodic observations by an
+exact power of two before computing per-period sample Sharpe; calculate
+central population moments from normalized offsets relative to an
+observed anchor. Preserve true constants and undefined partitions,
+fixed trial denominators and the existing PSR/DSR formulas. A varying
+path with subnormal or zero rounded dispersion is not a constant;
+the unit-bearing covariance stress receipt explicitly reports
+unqualified numeric status instead of rounding it to zero risk.
+No scaling of saved input observations or cost metrics, no new
+dependencies, risk changes, thresholds, retraining or promotion.
+All 35 new cases pass; 158 focused selection, F91, covariance, and
+trial-family/PDCA tests pass. Includes scale-equivalence at powers
+2^-1074 through 2^-20, one-ULP near-constant positive and negative
+offsets, CSCV rank agreement, genuine constants and complete family
+receipt serialization.
+Strict full suite: 2,579 passed, five skipped, 18 warnings. Port
+preflight, compileall, pip check and wheel build passed. Wheel SHA256
+`5dee44624042c3befed6f3157436f5d78300bd19a47549a2131464be9124d73b`.
+Exact v0.3.97 F91 hosted workflows all succeeded (media 53220622153,
+installer 53220622244, historical APEX 53220622208, research 53220622200);
+F92 exact hosted CI pending. No actual market data or separate prospective
+cohort used, no broker/deployment or profitability qualification.

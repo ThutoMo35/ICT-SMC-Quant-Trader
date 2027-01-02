@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from fractions import Fraction
-from math import erfc, exp, fsum, hypot, isfinite, log, sqrt
+from math import erfc, exp, frexp, fsum, hypot, isfinite, ldexp, log, sqrt
 from numbers import Integral, Real
 from typing import Iterable, Sequence
 
@@ -285,12 +285,46 @@ def minimum_track_record_length(observed_sharpe,n_benchmark=0.,skew=0.,kurtosis=
     return max(2,ceil(periods))
 
 
+def _scaled_periodic(values):
+    """Power-of-two normalization preserves meaningful variation at tiny scales."""
+    x = list(values)
+    if len(x) < 2 or not all(isfinite(v) for v in x):
+        raise ValueError("invalid periodic returns")
+    scale = max(abs(v) for v in x)
+    if scale == 0:
+        return x
+    exponent = frexp(scale)[1]
+    return [ldexp(v, -exponent) for v in x]
+
+
 def _period_sharpe(values):
-    from statistics import mean,stdev
-    x=list(values)
-    if len(x)<2 or not all(isfinite(v) for v in x):raise ValueError("invalid periodic returns")
-    sd=stdev(x)
-    return mean(x)/sd if sd>0 else None
+    from statistics import mean, stdev
+    x = _scaled_periodic(values)
+    sd = stdev(x)
+    return _finite_sharpe_result(mean(x)/sd) if sd > 0 else None
+
+
+def _period_moments(values):
+    """Non-excess population central moments, computed without mean absorption.
+
+    Center relative to an observed anchor on the normalized scale first.
+    This retains one-ULP differences when the mean of the original values
+    rounds to one endpoint, and avoids a subnormal standard deviation.
+    """
+    from statistics import mean, pstdev
+    x = _scaled_periodic(values)
+    offsets = [v-x[0] for v in x]
+    mu, sd = mean(offsets), pstdev(offsets)
+    if sd <= 0:
+        raise ValueError("undefined periodic moments")
+    z = [(v-mu)/sd for v in offsets]
+    g = mean(v**3 for v in z)
+    k = mean(v**4 for v in z)
+    # Standardized real observations have non-excess kurtosis >= 1;
+    # remove only arithmetic roundoff at that boundary.
+    if 1-16*2**-52 <= k < 1:
+        k = 1.0
+    return g, k
 
 
 def _aligned_trials(paths):
@@ -361,6 +395,7 @@ def _covariance_stress(paths):
     convex covariance mixtures hold marginal sample variances fixed.
     """
     from statistics import stdev
+    from sys import float_info
     from .risk_advanced import historical_tail_risk, covariance_shrinkage_review
     ids = sorted(paths)
     n = len(paths[ids[0]])
@@ -385,10 +420,15 @@ def _covariance_stress(paths):
     if n > 5000 or k > 128:
         return dict(result, status="above_diagnostic_sample_limit")
     sd = [stdev(paths[name]) for name in ids]
-    constants = [name for name, v in zip(ids, sd) if v == 0]
+    constants = [name for name in ids if all(v == paths[name][0] for v in paths[name])]
     result["constant_paths"] = constants
     if len(constants) == k:
         return dict(result, status="all_paths_constant")
+    # Unlike Sharpe, covariance/volatility has units and cannot simply be
+    # normalized away in the reported receipt. Do not mislabel varying
+    # subnormal-dispersion paths as constant or publish rounded zero risk.
+    if any(name not in constants and v < float_info.min for name, v in zip(ids, sd)):
+        return dict(result, status="unqualified_numeric")
     # Daily rebalance proxy, not a claim these strategies could be traded
     # concurrently or that the same capital was ever allocated this way.
     equal = [fsum(paths[name][i]/k for name in ids) for i in range(n)]
@@ -411,7 +451,7 @@ def _covariance_stress(paths):
 
 def selection_bias_report(paths,*,blocks=8):
     """Conservative raw-trial-count stress on comparable daily closed-return paths."""
-    from statistics import mean,stdev,pstdev
+    from statistics import stdev
     x=_aligned_trials(paths);n=len(next(iter(x.values())))
     result=dict(status="unqualified",observations=n,raw_trial_count=len(x),
                 dependence_verified=False,promotion_allowed=False,execution_authorized=False,
@@ -422,7 +462,7 @@ def selection_bias_report(paths,*,blocks=8):
     if any(v is None for v in sr.values()):return dict(result,reason="constant_trial")
     winner=min(sr,key=lambda k:(-sr[k],k))
     sd=stdev(sr.values());benchmark=expected_max_sharpe(len(x),sd)
-    v=x[winner];mu=mean(v);s=pstdev(v);skew=mean(((r-mu)/s)**3 for r in v);kurt=mean(((r-mu)/s)**4 for r in v)
+    skew,kurt=_period_moments(x[winner])
     psr=probabilistic_sharpe_ratio(sr[winner],n,0,skew,kurt)
     dsr=deflated_sharpe_ratio(sr[winner],n,len(x),skew,kurt,trial_sharpe_std=sd)
     try:pbo=cscv_overfitting(x,blocks=blocks)
