@@ -41,6 +41,7 @@ export default function ApexHeroOrb({ state: controlled, onStateChange, interact
       // framebuffer allocation.
       const viewportWidth = narrowestViewportWidth([
         window.innerWidth,
+        window.outerWidth,
         document.documentElement.clientWidth,
         window.visualViewport?.width,
         window.screen?.width,
