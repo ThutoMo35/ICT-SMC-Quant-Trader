@@ -6,6 +6,12 @@ export const ORB_STAGE_PX = 900;
 export const ORB_MAX_BUFFER_PX = 840;
 const MIN_BUFFER_PX = 90;
 
+/** Pick the narrowest valid viewport signal so zoom/emulation cannot over-allocate. */
+export function narrowestViewportWidth(signals: Array<number | undefined>): number {
+  const valid = signals.filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value > 0);
+  return valid.length ? Math.min(...valid) : 0;
+}
+
 /** Bound the stage by the responsive shell even before its layout box reflows. */
 export function orbScale(clientWidth: number, clientHeight: number, viewportWidth: number): number {
   const width = Number.isFinite(clientWidth) && clientWidth > 0 ? clientWidth : 0;
