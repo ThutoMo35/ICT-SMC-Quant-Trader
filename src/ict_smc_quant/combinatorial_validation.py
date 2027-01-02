@@ -6,7 +6,7 @@ from pathlib import Path
 from importlib.metadata import version
 from statistics import median
 
-from .nested_stage1 import _fit,_metrics,_sha,fingerprint as nested_fingerprint
+from .nested_stage1 import FitResourceDeferred,_fit,_metrics,_sha,fingerprint as nested_fingerprint
 from .stacked_learning import _validate,_digest,_weights,_score
 
 PROTOCOL="fixed-model-cpcv-6-2-v1"
@@ -70,21 +70,43 @@ def validate_cpcv(rows,*,boundaries,lockbox_start,embargo=timedelta(hours=24),fa
     paths=[[] for _ in range(PATHS)]
     next_path=[0]*GROUPS
     split_receipts=[]
+    resource_deferred=False
     for split_id,split in enumerate(splits):
         train,test,indexes=split["train"],split["test"],split["test_groups"]
         assignments={g:next_path[g] for g in indexes}
         for g in indexes:next_path[g]+=1
-        model,converged=_fit(family,param,train)
         receipt=dict(split_id=split_id,test_groups=list(indexes),group_path_assignment=assignments,
             training_n=len(train),test_n=len(test),purged_count=split["purged_count"],
             exclusion_windows=[[a.isoformat(),b.isoformat()] for a,b in split["excluded"]],
             training_sha256=_digest(train),test_sha256=_digest(test),
-            model_weight_sha256=_weights(model),latest_training_resolution=max(r.resolved_at for r in train).isoformat(),
+            model_weight_sha256=None,latest_training_resolution=max(r.resolved_at for r in train).isoformat(),
             future_training_relative_to_test=any(r.issued_at>=test[0].issued_at for r in train),
-            converged=converged,score=None,prior_score=None)
-        if converged:
+            converged=None,score=None,prior_score=None,status="not_attempted")
+        split_receipts.append(receipt)
+        if resource_deferred:
+            continue
+        stage="fit"
+        try:
+            model,converged=_fit(family,param,train)
+            receipt["converged"]=converged
+            stage="weights"
+            receipt["model_weight_sha256"]=_weights(model)
+            if not converged:
+                receipt["status"]="nonconverged"
+                continue
+            stage="metrics"
             score,prior,probs,p0=_metrics(model,test,train)
-            receipt.update(score=score,prior_score=prior)
+        except (FitResourceDeferred,MemoryError):
+            # Retain all assignments, but do not repeatedly request unavailable compute.
+            receipt["status"]="resource_deferred"
+            resource_deferred=True
+            continue
+        except Exception:
+            # A bounded split failed; retain its lineage, never exception text or scores.
+            receipt["status"]=stage+"_failed"
+            continue
+        if converged:
+            receipt.update(score=score,prior_score=prior,status="scored")
             offset=0
             for g in indexes:
                 path=assignments[g]
@@ -94,7 +116,6 @@ def validate_cpcv(rows,*,boundaries,lockbox_start,embargo=timedelta(hours=24),fa
                         resolved_at=r.resolved_at.isoformat(),label=r.label,probability=p,prior_probability=p0,
                         model_weight_sha256=receipt["model_weight_sha256"],training_sha256=receipt["training_sha256"]))
                 offset+=len(grouped[g])
-        split_receipts.append(receipt)
     if next_path!=[PATHS]*GROUPS:
         raise RuntimeError("invalid combinatorial path coverage")
     all_n=sum(len(g) for g in grouped)

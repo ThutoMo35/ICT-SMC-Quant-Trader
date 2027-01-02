@@ -82,14 +82,18 @@ def _split(rows,start,end,gap):
     return train,val
 
 
+class FitResourceDeferred(RuntimeError):
+    """Resource guard declined a fixed, independent model fit."""
+
+
 def _fit(family,param,train):
     from sklearn.exceptions import ConvergenceWarning
     from threadpoolctl import threadpool_limits
     resources=budget(detect())
     if not resources["training_allowed"]:
-        raise RuntimeError("resource guard deferred independent fit")
+        raise FitResourceDeferred("resource guard deferred independent fit")
     if family=="neural_network" and resources["batch_size"]<64:
-        raise RuntimeError("resource guard deferred fixed neural batch")
+        raise FitResourceDeferred("resource guard deferred fixed neural batch")
     model=build(family,dict(resources,workers=1),seed=17)
     if family=="logistic_regression":
         model.set_params(logisticregression__C=param)

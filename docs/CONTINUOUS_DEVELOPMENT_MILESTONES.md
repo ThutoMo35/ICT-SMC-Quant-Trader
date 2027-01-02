@@ -3275,3 +3275,44 @@ Exact v0.3.97 F91 hosted workflows all succeeded (media 53220622153,
 installer 53220622244, historical APEX 53220622208, research 53220622200);
 F92 exact hosted CI pending. No actual market data or separate prospective
 cohort used, no broker/deployment or profitability qualification.
+
+### F92 hosted repair and F93 — complete fixed-CPCV failure receipts (v0.3.99)
+
+The original v0.3.98 tree `4dad5456c5a155dc663b1f8fe4993c0f8d691c7e`
+passed research, installer and quarantined-media workflows (53227171736,
+53227171749, 53227171725); Windows integration 53227171757 / job
+164831429935 failed the actual narrow-viewport framebuffer assertion.
+Three intervening branch commits changed only the orb component, budget helper
+and frontend contract test; preserve them. On exact repaired head
+`99dbb5ce98c94bdd04c504689b8e7286692b7ae1` all four hosted workflows passed
+(53229113832, 53229113887, 53229113902, 53229113852). Windows integration
+job 164837697116 measured 840px at 1920/DPR2, 787px at 640/DPR2 and 530px
+on return to 1440/DPR1, with 19 cockpits and constrained flock recovery
+passing. The original failure is retained, not retrospectively called green.
+The repaired head includes unchanged F92 Python code; physical GPU/PC
+qualification remains open.
+
+F93 uses that repaired head as its exact parent. If a fixed-model CPCV
+split fails during fit, weight fingerprinting or metrics, the former
+validator raised and lost the entire receipt. It now records the failure
+stage without exception text or fictional scores and continues remaining
+independent splits. A typed fit-resource deferral or MemoryError instead
+stops further fits and marks remaining planned splits unattempted.
+Nonconvergence is distinct. All 15 split identities, train/test hashes,
+purge/embargo windows, lexicographic assignments and all five path records
+remain; incomplete paths have null scores, and the complete-path
+distribution is null whenever a path is missing. Explicit interrupts and
+system exits still propagate. No changes to the preregistered parameters,
+lockbox, path mapping, forecast promotion or order authority.
+
+Exact-parent synthetic tests: 16 failed and two existing abort cases
+passed; candidate 18 new tests and 32 focused tests passed. Strict full
+regression, compile, port preflight, dependency check and packaging
+evidence recorded below. No historical or prospective market samples
+were used or retuned.
+
+Strict full regression: 2,597 passed, 5 skipped, 18 warnings (74.54 s);
+port preflight, compileall, pip check and wheel packaging passed. Wheel
+SHA256 `185ade07cad7c768a418e2102353ef02e2bd18fbeed0a7fa9781a524c4c4babe`.
+Exact v0.3.99 hosted CI pending. Nested trial search and calibration
+failure receipts, and full staged optimization qualification remain open.
