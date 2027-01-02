@@ -118,7 +118,7 @@ def _metrics(model,validation,training):
 
 def _paired(cells):
     total=sum(c["n"] for c in cells)
-    if not total:return None
+    if not total or any(c["score"] is None or c["prior_score"] is None for c in cells):return None
     return {kind:{metric:sum(c[kind][metric]*c["n"] for c in cells)/total for metric in ("log_loss","brier")} for kind in ("score","prior_score")}
 
 
@@ -131,8 +131,9 @@ def choose(trials):
     qualified=[]
     for trial in trials:
         folds=trial["inner_folds"]
+        if len(folds)!=3 or not all(f["converged"] for f in folds):continue
         paired=_paired(folds)
-        if all(f["converged"] for f in folds) and _better(paired) and sum(_better(f) for f in folds)>=2:
+        if paired is not None and _better(paired) and sum(_better(f) for f in folds)>=2:
             qualified.append((paired["score"]["log_loss"],trial["parameter"]))
     return min(qualified)[1] if qualified else None
 
@@ -166,6 +167,7 @@ def nested_development(rows,*,folds,lockbox_start,embargo=timedelta(hours=24),fa
             feature_names=names,scope=feature_scope,start=fold.start,end=fold.end)
         drift_reviews.append(dict(drift,sample_basis="matured historical model observations; not live feature stream"))
     evidence=[];oof=[];by_family={f:[] for f in families}
+    resource_deferred=False
     for (fold,train,outer,inner),drift in zip(planned,drift_reviews):
         family_records=[]
         for family in families:
@@ -173,38 +175,70 @@ def nested_development(rows,*,folds,lockbox_start,embargo=timedelta(hours=24),fa
             for param in TRIALS[family]:
                 cells=[]
                 for (a,b),(tr,va) in zip(zip(fold.inner_boundaries,fold.inner_boundaries[1:]),inner):
-                    model,converged=_fit(family,param,tr)
-                    score,prior,_,_=_metrics(model,va,tr)
-                    cells.append(dict(n=len(va),train_n=len(tr),start=a.isoformat(),stop=b.isoformat(),
+                    cell=dict(n=len(va),train_n=len(tr),start=a.isoformat(),stop=b.isoformat(),
                         train_sha256=_digest(tr),validation_sha256=_digest(va),last_train_resolution=max(r.resolved_at for r in tr).isoformat(),
-                        converged=converged,score=score,prior_score=prior))
+                        converged=None,score=None,prior_score=None,status="not_attempted")
+                    cells.append(cell)
+                    if resource_deferred:continue
+                    stage="fit"
+                    try:
+                        model,converged=_fit(family,param,tr)
+                        cell["converged"]=converged
+                        if not converged:
+                            cell["status"]="nonconverged"
+                            continue
+                        stage="metrics"
+                        score,prior,_,_=_metrics(model,va,tr)
+                        cell.update(score=score,prior_score=prior,status="scored")
+                    except (FitResourceDeferred,MemoryError):
+                        cell["status"]="resource_deferred"
+                        resource_deferred=True
+                    except Exception:
+                        cell["status"]=stage+"_failed"
                 trials.append(dict(parameter=param,inner_folds=cells,inner_aggregate=_paired(cells)))
             selected=choose(trials)
             result=dict(family=family,inner_trials=trials,selected_parameter=selected,outer_n=len(outer),
                 outer_score=None,outer_prior_score=None,fit_weight_sha256=None,outer_predictions_sha256=None,
                 outer_probability_reliability=None,outer_prior_reliability=None,
                 outer_status="inner_selection_abstained")
-            if selected is not None:
-                model,converged=_fit(family,selected,train)
-                result["fit_weight_sha256"]=_weights(model)
-                if not converged:
-                    result["outer_status"]="outer_fit_not_converged"
+            if resource_deferred:
+                result["outer_status"]="resource_not_attempted"
+            elif selected is not None:
+                stage="fit"
+                try:
+                    model,converged=_fit(family,selected,train)
+                    stage="weights"
+                    result["fit_weight_sha256"]=_weights(model)
+                    if not converged:
+                        result["outer_status"]="outer_fit_not_converged"
+                    else:
+                        stage="metrics"
+                        score,prior,probabilities,p0=_metrics(model,outer,train)
+                        train_sha=_digest(train);trained_through=max(t.resolved_at for t in train).isoformat()
+                        records=[dict(family=family,parameter=selected,issued_at=r.issued_at.isoformat(),
+                            resolved_at=r.resolved_at.isoformat(),sample_sha256=_digest([r]),actual_label=r.label,
+                            probability=p,prior_probability=p0,model_weight_sha256=result["fit_weight_sha256"],
+                            training_sha256=train_sha,trained_through=trained_through,
+                            outer_start=fold.start.isoformat(),outer_end=fold.end.isoformat())
+                            for r,p in zip(outer,probabilities)]
+                        digest=_sha(records)
+                        # Compute the whole evaluation before publishing any score or OOF rows.
+                        stage="reliability"
+                        labels=[r.label for r in outer]
+                        reliability=binary_reliability_report(probabilities,labels)
+                        prior_reliability=binary_reliability_report([p0]*len(labels),labels)
+                except (FitResourceDeferred,MemoryError):
+                    result["outer_status"]="resource_deferred"
+                    resource_deferred=True
+                except Exception:
+                    result["outer_status"]="outer_"+stage+"_failed"
                 else:
-                    score,prior,probabilities,p0=_metrics(model,outer,train)
-                    train_sha=_digest(train);trained_through=max(t.resolved_at for t in train).isoformat()
-                    records=[dict(family=family,parameter=selected,issued_at=r.issued_at.isoformat(),
-                        resolved_at=r.resolved_at.isoformat(),sample_sha256=_digest([r]),actual_label=r.label,
-                        probability=p,prior_probability=p0,model_weight_sha256=result["fit_weight_sha256"],
-                        training_sha256=train_sha,trained_through=trained_through,
-                        outer_start=fold.start.isoformat(),outer_end=fold.end.isoformat())
-                        for r,p in zip(outer,probabilities)]
-                    result.update(outer_status="scored",outer_score=score,outer_prior_score=prior,outer_predictions_sha256=_sha(records))
-                    # Evaluation-only: the inner chooser never sees this receipt.
-                    labels=[r.label for r in outer]
-                    result["outer_probability_reliability"]=binary_reliability_report(probabilities,labels)
-                    result["outer_prior_reliability"]=binary_reliability_report([p0]*len(labels),labels)
-                    by_family[family].append(dict(n=len(outer),score=score,prior_score=prior))
-                    oof.extend(records)
+                    if converged:
+                        result.update(outer_status="scored",outer_score=score,outer_prior_score=prior,
+                            outer_predictions_sha256=digest,outer_probability_reliability=reliability,
+                            outer_prior_reliability=prior_reliability)
+                        by_family[family].append(dict(n=len(outer),score=score,prior_score=prior))
+                        oof.extend(records)
             family_records.append(result)
         evidence.append(dict(start=fold.start.isoformat(),end=fold.end.isoformat(),inner_boundaries=[t.isoformat() for t in fold.inner_boundaries],
             training_n=len(train),outer_n=len(outer),training_sha256=_digest(train),outer_sha256=_digest(outer),

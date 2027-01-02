@@ -3316,3 +3316,38 @@ port preflight, compileall, pip check and wheel packaging passed. Wheel
 SHA256 `185ade07cad7c768a418e2102353ef02e2bd18fbeed0a7fa9781a524c4c4babe`.
 Exact v0.3.99 hosted CI pending. Nested trial search and calibration
 failure receipts, and full staged optimization qualification remain open.
+
+### F94 — nested model selection and evaluation failure receipts (v0.3.100)
+
+Exact parent v0.3.99 `214a480e8dec698921b16ee46ef1b056673d3bb5`
+passed all four hosted checks (research 53233515297, historical APEX
+53233515329, media 53233515184, installer 53233515336). F93 is verified.
+
+Nested inner nonconvergence formerly still called the prediction/metric
+path; fit/metric errors discarded the report, and the chooser could
+accept two folds although the declared protocol requires three. Each
+inner cell now retains predeclared training/validation hashes and
+chronological boundaries before fitting, distinguishes nonconvergence
+from fit/metric failure, and has null matched scores when unscored.
+Only a complete three-fold converged trial can be selected. An ordinary
+failed trial does not prevent evaluating other independent trials; a
+typed resource guard or MemoryError stops all remaining model evaluations
+across families and outer windows while retaining unattempted cells.
+Outer fit, fingerprint, metrics and reliability failures retain their
+status without inserting partial scores, calibration diagnostics or OOF
+records. Explicit user/process aborts propagate. The existing matched
+outer aggregate remains descriptive when only some outer folds scored;
+the predictive diagnostic still requires all outer folds. No changes to
+purge, embargo, lockbox, model grid, selection objective, risk or order
+authority. No historical or prospective market samples were accessed.
+
+Exact parent: 18 failed and 2 abort tests passed; candidate: 20 new and
+52 focused tests passed. The synthetic fixtures cover real resource-guard
+deferral across families, null scores, complete lineage, ordinary
+independent failure, atomic outer reliability and interrupt propagation.
+
+Strict full regression: 2,617 passed, 5 skipped, 18 warnings (77.35 s).
+Port preflight, compileall, pip check and wheel build passed. Wheel SHA256
+`56cbbdc75ceeb91e34c7cbf9d4b290b84d1d21ef5dc2f56b461787b5e553cdfb`.
+Exact v0.3.100 hosted CI pending. Separate calibration failure receipt
+coverage and stage qualification remain open.
