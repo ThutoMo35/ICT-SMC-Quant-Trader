@@ -3215,3 +3215,33 @@ No actual keychain, terminal, provider or broker connection, no trade or
 risk control change. Local CLI fixtures verify the named F36 families;
 actual physical platform/broker commissioning and F90 hosted CI remain
 separate gates.
+
+### F91 / F23: Sharpe diagnostic numeric and moment validity (v0.3.97)
+
+The published per-period PSR / DSR and minimum track record approximation
+remain unchanged. Reference: [Bailey and López de Prado (2014), DSR,
+eq. 1–2](https://www.davidhbailey.com/dhbpapers/deflated-sharpe.pdf);
+[Bailey and López de Prado (2012), Sharpe Ratio Efficient
+Frontier](https://davidhbailey.com/dhbpapers/sharpe-frontier.pdf).
+On v0.3.96, 50 of 74 new cases failed: malformed/Boolean/unrepresentable
+inputs escaped or were accepted, incompatible central moments could
+produce scores, overflowed intermediate values and near-degenerate
+variance caused invalid results, and a representable negative Gaussian
+tail rounded to zero. Reject invalid inputs and materially incompatible
+non-excess kurtosis/skewness (Pearson inequality with 16 machine-epsilon
+relative rounding tolerance), preserve nonpositive-variance rejection,
+evaluate the polynomial and squared standardized distance with exact
+rational arithmetic on the finite binary64 inputs, use erfc for the
+Gaussian tail, and reject unrepresentable diagnostic hurdles and lengths
+as controlled ValueErrors. No new dependencies, no change to thresholds,
+trial count assumptions, trading risk or authority. Candidate: all 74
+new cases pass; 123 focused validation, selection, trial-family, PDCA and
+covariance cases pass. This is a numerical diagnostic repair, not stage
+2 qualification, actual returns, model promotion or prospective testing.
+Strict full suite: 2,544 passed, five skipped, 18 warnings. Port
+preflight, compileall, pip check and wheel build passed. Wheel SHA256
+`b3a096aa7e3dd1f5f730c9c001db6246e6b66c69880674bc467d509f27f5e65d`.
+Exact v0.3.96 F90 hosted workflows all succeeded (research 53213769220,
+historical APEX 53213769244, installer 53213769172, media 53213769284);
+F91 hosted CI is pending. No actual broker/credential or protected
+prospective cohort accessed by this change.

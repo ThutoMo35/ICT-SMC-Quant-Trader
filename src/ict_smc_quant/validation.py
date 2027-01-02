@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import erf, exp, fsum, hypot, isfinite, log, sqrt
+from fractions import Fraction
+from math import erfc, exp, fsum, hypot, isfinite, log, sqrt
 from numbers import Integral, Real
 from typing import Iterable, Sequence
 
@@ -171,6 +172,53 @@ def binary_reliability_report(probabilities, labels):
                 calibration_verified=False,promotion_allowed=False,execution_authorized=False)
 
 
+def _sharpe_scalar(value):
+    """Accept real finite inputs, never booleans or implicit strings."""
+    try:
+        if isinstance(value, Real) and not isinstance(value, bool) and isfinite(value):
+            v = float(value)
+            if isfinite(v):
+                return v
+    except (TypeError, OverflowError, ValueError):
+        pass
+    raise ValueError("invalid or unrepresentable Sharpe input")
+
+
+def _sharpe_observations(n):
+    if type(n) is not int or n < 2:
+        raise ValueError("invalid observations")
+    _sharpe_scalar(n)
+    return n
+
+
+def _sharpe_variance(observed, skew, kurtosis):
+    """Exact arithmetic on validated binary64 inputs prevents cancellation.
+
+    The population/sample-central-moment convention requires Pearson's
+    inequality (non-excess kurtosis >= skewness squared + 1). Allow only
+    a tiny relative rounding tolerance for empirically computed moments.
+    A nonpositive implied sampling variance remains undefined.
+    """
+    s, g, k = map(Fraction, (observed, _sharpe_scalar(skew), _sharpe_scalar(kurtosis)))
+    lower = 1 + g*g
+    if k < 1 or lower-k > max(lower, k) * Fraction(16 * 2**-52):
+        raise ValueError("incompatible non-excess kurtosis and skewness")
+    variance = 1-g*s+(k-1)*s*s/4
+    if variance <= 0:
+        raise ValueError("nonpositive Sharpe sampling variance")
+    return variance
+
+
+def _finite_sharpe_result(value):
+    try:
+        result = float(value)
+    except OverflowError:
+        raise ValueError("unrepresentable Sharpe diagnostic result") from None
+    if not isfinite(result):
+        raise ValueError("unrepresentable Sharpe diagnostic result")
+    return result
+
+
 def probabilistic_sharpe_ratio(observed_sharpe: float, n_observations: int,
                               benchmark: float=0., skew: float=0., kurtosis: float=3.) -> float:
     """Bailey/López de Prado nonannualized per-period Sharpe approximation.
@@ -178,24 +226,32 @@ def probabilistic_sharpe_ratio(observed_sharpe: float, n_observations: int,
     Kurtosis is non-excess. Independent-observation/asymptotic assumptions
     matter; this is not a probability of future profit or permission.
     """
-    if (not all(isfinite(x) for x in (observed_sharpe,benchmark,skew,kurtosis))
-        or type(n_observations) is not int or n_observations<2 or kurtosis<1):
-        raise ValueError("invalid PSR inputs")
-    scale=1-skew*observed_sharpe+((kurtosis-1)/4)*observed_sharpe**2
-    if scale<=0:raise ValueError("nonpositive Sharpe sampling variance")
-    z=(observed_sharpe-benchmark)*sqrt(n_observations-1)/sqrt(scale)
-    return .5*(1+erf(z/sqrt(2)))
+    s, b = map(_sharpe_scalar, (observed_sharpe, benchmark))
+    n = _sharpe_observations(n_observations)
+    variance = _sharpe_variance(s, skew, kurtosis)
+    gap = Fraction(s)-Fraction(b)
+    # Compute z² without overflowing an intermediate squared Sharpe, or
+    # losing a small positive variance to cancellation. If z² exceeds
+    # binary64 range, the Gaussian tail is already below representable mass.
+    try:
+        magnitude = sqrt(float(gap*gap*(n-1)/variance))
+    except OverflowError:
+        return 1.0 if gap > 0 else 0.0
+    z = -magnitude if gap < 0 else magnitude
+    return .5*erfc(-z/sqrt(2))
 
 
 def expected_max_sharpe(trials, trial_sharpe_std, *, null_mean=0.):
     """Expected maximum approximation of comparable Gaussian null trials."""
     from statistics import NormalDist
-    if type(trials) is not int or not 1<=trials<=10_000_000 or not isfinite(trial_sharpe_std) or trial_sharpe_std<0 or not isfinite(null_mean):
+    sd, mu = map(_sharpe_scalar, (trial_sharpe_std, null_mean))
+    if type(trials) is not int or not 1<=trials<=10_000_000 or sd<0:
         raise ValueError("invalid multiple-testing inputs")
-    if trials==1:return null_mean
+    if trials==1:return mu
     g=.5772156649015329
     nd=NormalDist()
-    return null_mean+trial_sharpe_std*((1-g)*nd.inv_cdf(1-1/trials)+g*nd.inv_cdf(1-1/(trials*exp(1.))))
+    factor=(1-g)*nd.inv_cdf(1-1/trials)+g*nd.inv_cdf(1-1/(trials*exp(1.)))
+    return _finite_sharpe_result(Fraction(mu)+Fraction(sd)*Fraction(factor))
 
 
 def deflated_sharpe_ratio(observed_sharpe: float, n_observations: int,
@@ -208,23 +264,25 @@ def deflated_sharpe_ratio(observed_sharpe: float, n_observations: int,
     comparison should supply aligned trial dispersion explicitly and account
     for dependence. No annualized Sharpe inputs or capital authority.
     """
-    if type(n_observations) is not int or n_observations<2:
-        raise ValueError("invalid observations")
-    sd=1/sqrt(n_observations-1) if trial_sharpe_std is None else trial_sharpe_std
+    n = _sharpe_observations(n_observations)
+    sd=1/sqrt(n-1) if trial_sharpe_std is None else trial_sharpe_std
     benchmark=expected_max_sharpe(trials,sd)
-    return probabilistic_sharpe_ratio(observed_sharpe,n_observations,benchmark,skew,kurtosis)
+    return probabilistic_sharpe_ratio(observed_sharpe,n,benchmark,skew,kurtosis)
 
 
 def minimum_track_record_length(observed_sharpe,n_benchmark=0.,skew=0.,kurtosis=3.,confidence=.95):
     """IID approximation to periods needed for PSR >= confidence, null if SR <= hurdle."""
     from math import ceil
     from statistics import NormalDist
-    if not all(isfinite(x) for x in (observed_sharpe,n_benchmark,skew,kurtosis,confidence)) or kurtosis<1 or not .5<confidence<1:
+    s, b, conf = map(_sharpe_scalar, (observed_sharpe, n_benchmark, confidence))
+    if not .5 < conf < 1:
         raise ValueError("invalid track record inputs")
-    if observed_sharpe<=n_benchmark:return None
-    v=1-skew*observed_sharpe+((kurtosis-1)/4)*observed_sharpe**2
-    if v<=0:raise ValueError("nonpositive Sharpe sampling variance")
-    return max(2,ceil(1+v*(NormalDist().inv_cdf(confidence)/(observed_sharpe-n_benchmark))**2))
+    variance = _sharpe_variance(s, skew, kurtosis)
+    if s<=b:return None
+    gap = Fraction(s)-Fraction(b)
+    periods = 1+variance*(Fraction(NormalDist().inv_cdf(conf))/gap)**2
+    _finite_sharpe_result(periods)
+    return max(2,ceil(periods))
 
 
 def _period_sharpe(values):
