@@ -39,9 +39,13 @@ export default function ApexHeroOrb({ state: controlled, onStateChange, interact
       // through innerWidth, the document root, and visualViewport.  Use the
       // narrowest observed viewport so a narrow layout cannot retain a large
       // framebuffer allocation.
+      const cssViewport = window.innerWidth;
+      const outerViewport = window.outerWidth;
       const viewportWidth = narrowestViewportWidth([
-        window.innerWidth,
-        window.outerWidth,
+        cssViewport,
+        // Chromium's emulation can expose the requested narrow layout only
+        // through outerWidth; ignore ordinary browser chrome differences.
+        outerViewport > 0 && outerViewport < cssViewport * 0.8 ? outerViewport : undefined,
         document.documentElement.clientWidth,
         window.visualViewport?.width,
         window.screen?.width,
