@@ -7,7 +7,9 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone, timedelta
 from dataclasses import asdict
 from pathlib import Path
-from statistics import mean, median
+from statistics import mean
+from fractions import Fraction
+from math import isfinite
 import argparse
 import csv
 import hashlib
@@ -113,23 +115,157 @@ def day_run(root,symbol,day):
             "bars":len(batch.bars),"conflicts":conflicts,"sources":[ks,bs],"episodes":results}
 
 
-def summarise(days,symbol):
-    ep=[e for r in days if r["symbol"]==symbol for e in r["episodes"]]
-    result={}
+COSTS = (0, 6, 12)
+UNAVAILABLE = frozenset(("missing_quotes", "invalid_quote_path",
+    "missing_entry_or_exit", "uncovered_quote_gap", "invalid_protection",
+    "entry_protection_crossed", "unrepresentable_metrics"))
+RESULT_FIELDS = frozenset(("status", "entry", "exit", "exit_time_ms",
+    "entry_spread_bps", "net_bps", "net_r"))
+
+
+def _finite_number(value):
+    return type(value) in (int, float) and isfinite(value)
+
+
+def _checked_outcome(row):
+    """Normalize a serialized ExitOutcome, not a claim of an actual fill."""
+    if type(row) is not dict or set(row) != RESULT_FIELDS:
+        raise ValueError("invalid outcome shape")
+    status = row["status"]
+    if type(status) is not str:
+        raise ValueError("invalid outcome status")
+    bps, net_r = row["net_bps"], row["net_r"]
+    if type(bps) not in (tuple, list) or type(net_r) not in (tuple, list):
+        raise ValueError("invalid metric arrays")
+    if status in UNAVAILABLE or status == "spread_abstention":
+        if bps or net_r or any(row[k] is not None for k in ("entry", "exit", "exit_time_ms")):
+            raise ValueError("unscored outcome has fill fields")
+        spread = row["entry_spread_bps"]
+        if status == "spread_abstention":
+            if not _finite_number(spread) or spread < 0:
+                raise ValueError("invalid spread abstention")
+        elif spread is not None:
+            raise ValueError("unavailable outcome has spread")
+    elif status in ("time_exit", "stop", "target", "break_even_stop"):
+        if (not all(_finite_number(row[k]) and row[k] > 0 for k in ("entry", "exit"))
+                or not _finite_number(row["entry_spread_bps"]) or row["entry_spread_bps"] < 0
+                or type(row["exit_time_ms"]) is not int
+                or len(bps) != len(COSTS) or len(net_r) != len(COSTS)
+                or not all(_finite_number(v) for v in (*bps, *net_r))
+                or any(x < y for values in (bps, net_r) for x, y in zip(values, values[1:]))):
+            raise ValueError("invalid scored outcome")
+    else:
+        raise ValueError("unknown outcome status")
+    return dict(row, net_bps=tuple(bps), net_r=tuple(net_r))
+
+
+def _checked_pair(results):
+    if type(results) is not dict or set(results) != set(VARIANTS):
+        raise ValueError("incomplete paired result")
+    pair = {v: _checked_outcome(results[v]) for v in VARIANTS}
+    ref, fixed, be, gated = (pair[v] for v in VARIANTS)
+    if ref["status"] in UNAVAILABLE:
+        if any(row != ref for row in pair.values()):
+            raise ValueError("mixed paired availability")
+        return pair
+    if ref["status"] != "time_exit" or fixed["status"] not in ("stop", "target", "time_exit"):
+        raise ValueError("invalid paired reference/protection")
+    for row in (fixed, be):
+        if (row["entry"] != ref["entry"] or row["entry_spread_bps"] != ref["entry_spread_bps"]
+                or type(row["exit_time_ms"]) is not int or row["exit_time_ms"] > ref["exit_time_ms"]):
+            raise ValueError("mismatched paired entry or horizon")
+    if fixed["status"] == "time_exit" and fixed != ref:
+        raise ValueError("mismatched timed exit")
+    # Break-even is the same fixed arm unless it closes earlier (same-ms
+    # order is possible). The gate either preserves the fixed result or
+    # explicitly abstains, never manufactures an independent fill.
+    if be["status"] == "break_even_stop":
+        if be["exit_time_ms"] > fixed["exit_time_ms"]:
+            raise ValueError("invalid ratcheted exit chronology")
+    elif be != fixed:
+        raise ValueError("mismatched break-even arm")
+    if gated["status"] == "spread_abstention":
+        if gated["entry_spread_bps"] != ref["entry_spread_bps"]:
+            raise ValueError("mismatched spread abstention")
+    elif gated != fixed:
+        raise ValueError("mismatched spread-gated fill")
+    return pair
+
+
+def _empty_metrics(reason):
+    return [{"cost_bps": c, "mean_bps": None, "win_rate": None,
+             "profit_factor": None, "mean_net_r": None,
+             "profit_factor_status": reason} for c in COSTS]
+
+
+def _invalid_summary():
+    # Do not turn malformed evidence into zero trades, or preserve only
+    # the successful variants of a corrupted paired experiment.
+    return {v: {"trades": None, "statuses": None,
+                "median_entry_spread_bps": None, "metrics": _empty_metrics("invalid_history"),
+                "summary_status": "invalid_history", "summary_reason": "invalid_paired_outcomes",
+                "episodes": None, "unavailable_episodes": None, "spread_abstentions": None}
+            for v in VARIANTS}
+
+
+def _profit_factor(values):
+    if not values:
+        return None, "undefined_no_trades"
+    wins = sum((Fraction(v) for v in values if v > 0), Fraction(0))
+    losses = sum((-Fraction(v) for v in values if v < 0), Fraction(0))
+    if not losses:
+        return None, "undefined_no_losses" if wins else "undefined_flat"
+    try:
+        pf = float(wins/losses)
+        if wins and pf == 0:
+            return None, "unrepresentable"
+        return pf, "defined"
+    except OverflowError:
+        return None, "unrepresentable"
+
+
+def summarise(days, symbol):
+    """Summarize only structurally valid paired historical diagnostics.
+
+    Availability is distinct from a legitimate strategy spread abstention.
+    Preserve the v1 per-variant fields, with explicit quality/coverage
+    and profit-factor states. No source attestation or broker fills inferred.
+    """
+    try:
+        ep = []
+        for day in days:
+            if type(day) is not dict or type(day.get("symbol")) is not str:
+                return _invalid_summary()
+            if day["symbol"] != symbol:
+                continue
+            if type(day.get("episodes")) not in (list, tuple):
+                return _invalid_summary()
+            for event in day["episodes"]:
+                if type(event) is not dict:
+                    return _invalid_summary()
+                ep.append(_checked_pair(event.get("results")))
+    except (ValueError, TypeError, OverflowError):
+        return _invalid_summary()
+    result = {}
     for v in VARIANTS:
-        all_results=[e["results"][v] for e in ep]
-        filled=[r for r in all_results if r["net_bps"]]
-        table=[]
-        for i,c in enumerate((0,6,12)):
-            x=[r["net_bps"][i] for r in filled]
-            losses=[-y for y in x if y<0]
-            table.append({"cost_bps":c,"mean_bps":mean(x) if x else None,
-                "win_rate":sum(y>0 for y in x)/len(x) if x else None,
-                "profit_factor":sum(y for y in x if y>0)/sum(losses) if losses else None,
-                "mean_net_r":mean(r["net_r"][i] for r in filled) if x else None})
-        result[v]={"trades":len(filled),"statuses":dict(Counter(x["status"] for x in all_results)),
-            "median_entry_spread_bps":median(r["entry_spread_bps"] for r in filled) if filled else None,
-            "metrics":table}
+        all_results = [e[v] for e in ep]
+        filled = [r for r in all_results if r["net_bps"]]
+        table = []
+        for i, c in enumerate(COSTS):
+            x = [r["net_bps"][i] for r in filled]
+            pf, pf_status = _profit_factor(x)
+            table.append({"cost_bps": c, "mean_bps": mean(x) if x else None,
+                "win_rate": sum(y > 0 for y in x)/len(x) if x else None,
+                "profit_factor": pf, "mean_net_r": mean(r["net_r"][i] for r in filled) if x else None,
+                "profit_factor_status": pf_status})
+        spreads = sorted(r["entry_spread_bps"] for r in filled)
+        n = len(spreads)
+        middle = mean(spreads[(n-1)//2:n//2+1]) if n else None
+        result[v] = {"trades": len(filled), "statuses": dict(Counter(x["status"] for x in all_results)),
+            "median_entry_spread_bps": middle, "metrics": table,
+            "summary_status": "valid" if ep else "empty", "summary_reason": None,
+            "episodes": len(ep), "unavailable_episodes": sum(r["status"] in UNAVAILABLE for r in all_results),
+            "spread_abstentions": sum(r["status"] == "spread_abstention" for r in all_results)}
     return result
 
 

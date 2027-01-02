@@ -3527,3 +3527,38 @@ Strict full regression 2,768 passed, 5 skipped, 18 warnings
 and wheel build passed. Wheel SHA256
 `2866642140a59b164c96410f7dd288327f3a0502535bc72f137e29d3d57ab585`.
 Exact v0.3.105 hosted CI pending.
+
+F99 v0.3.105 exact head `01331725ff919ff0040a60b53e5243b6cf9f73c6`
+passed all four hosted checks: research 53269529053, historical APEX
+53269529054, media 53269529021, installer 53269529027.
+
+F100 hardens the existing historical quote validation script's
+paired profitability summary. Validate each serialized four-arm
+ExitOutcome before aggregating: required fields, three fixed cost
+scenarios, finite positive execution prices, finite metrics, cost
+monotonicity, compatible statuses, common entry/spread/horizon,
+and fixed/break-even/gated arm relationships. An unavailable
+window must be unavailable for every arm; an intentional spread
+abstention remains distinct and does not erase the denominator.
+An invalid pair invalidates all four summaries instead of silently
+counting surviving arms. Sanitized quality status and null metrics
+distinguish corrupt evidence from valid empty/no-fill histories.
+Profit factor is the exact ratio of represented gains and losses,
+with explicit no-trade, no-loss, flat, and unrepresentable states.
+The existing per-variant fields and 0/6/12-bps protocol are retained.
+
+50 exact-parent failures, 51 new regressions and 148 focused pass.
+A 1,000-episode synthetic replay smoke produced 980 scored and 20
+unavailable on the three common variants, 537 scored and 443
+spread abstentions for the spread gate; legacy counts, dispositions,
+spread medians and finite metrics preserved (max metric difference
+1.11e-16). Complete JSON roundtrip verified. No market archives,
+sealed forward outcomes, broker orders or authority changed.
+Structural validation is not source attestation. Duplicate day/
+episode identities and preregistered calendar/plan coverage remain
+open; actual execution shortfall still unqualified.
+Strict full regression 2,819 passed, 5 skipped, 18 warnings
+(78.58s); compileall, dependency check, 12 desktop-port tests
+and wheel build passed. Wheel SHA256
+`99ce1f124a0416d44fb2dda398fd329db314d56616eb009436a24b7d0fe0df5e`.
+Exact v0.3.106 hosted CI pending.
